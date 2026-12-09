@@ -19,12 +19,14 @@ import {
   sectionCrud,
   reorderSections,
   bannerCrud,
+  reorderBanners,
   eventCrud,
   documentCrud,
   seoCrud,
   galleryCrud,
   listGalleryItems,
   addGalleryItem,
+  updateGalleryItem,
   removeGalleryItem,
   mediaCrud,
   uploadMedia,
@@ -47,6 +49,7 @@ import {
 import {
   listAllPermissions,
   roleCrud,
+  updateRoleSafe,
   deleteRoleSafe,
   userCrud,
   teacherCrud,
@@ -105,6 +108,7 @@ router.delete('/website/sections/:id', requirePermission('website.page.delete'),
 // Banners
 router.get('/website/banners', requirePermission('website.view'), bannerCrud.list);
 router.post('/website/banners', requirePermission('website.page.create'), bannerCrud.create);
+router.put('/website/banners/reorder', requirePermission('website.page.edit'), reorderBanners);
 router.put('/website/banners/:id', requirePermission('website.page.edit'), bannerCrud.update);
 router.delete('/website/banners/:id', requirePermission('website.page.delete'), bannerCrud.remove);
 
@@ -121,6 +125,7 @@ router.put('/website/galleries/:id', requirePermission('website.media.manage'), 
 router.delete('/website/galleries/:id', requirePermission('website.media.manage'), galleryCrud.remove);
 router.get('/website/galleries/:id/items', requirePermission('website.view'), listGalleryItems);
 router.post('/website/galleries/:id/items', requirePermission('website.media.manage'), addGalleryItem);
+router.put('/website/galleries/:id/items/:itemId', requirePermission('website.media.manage'), updateGalleryItem);
 router.delete('/website/galleries/:id/items/:itemId', requirePermission('website.media.manage'), removeGalleryItem);
 
 // Media Library
@@ -177,7 +182,7 @@ router.delete('/school/students/:id', requirePermission('school.students.manage'
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);
 router.get('/rbac/roles', requirePermission('rbac.manage'), roleCrud.list);
 router.post('/rbac/roles', requirePermission('rbac.manage'), roleCrud.create);
-router.put('/rbac/roles/:id', requirePermission('rbac.manage'), roleCrud.update);
+router.put('/rbac/roles/:id', requirePermission('rbac.manage'), updateRoleSafe);
 router.delete('/rbac/roles/:id', requirePermission('rbac.manage'), deleteRoleSafe);
 
 router.get('/rbac/users', requirePermission('rbac.manage'), userCrud.list);

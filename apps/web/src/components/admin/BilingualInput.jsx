@@ -21,7 +21,7 @@ export function BilingualInput({
   const cls = (invalid, extra = '') =>
     `w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition ${extra} ${
       invalid
-        ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+        ? 'border-rose-500 focus:ring-rose-200'
         : 'border-slate-300 focus:ring-[#1d6ef5]'
     }`;
 

@@ -14,6 +14,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Save,
+  Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
@@ -27,6 +29,7 @@ import {
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
 import { adminFetch } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -52,6 +55,7 @@ export default function ContentManagementPage() {
   const [editing, setEditing] = useState(null);
   const [step, setStep] = useState(1);
   const [step1Error, setStep1Error] = useState(false);
+  const [savingStep, setSavingStep] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [blocks, setBlocks] = useState([createBlock('content')]);
   const [revisions, setRevisions] = useState([]);
@@ -107,33 +111,58 @@ export default function ContentManagementPage() {
     );
   };
 
-  const goToStep2 = () => {
+  const persistContent = async () => {
+    const serializedBody = blocksToBilingualHtml(blocks);
+    const payload = {
+      ...form,
+      body: serializedBody,
+      contentBlocks: blocks,
+      categoryId: form.categoryId || null,
+    };
+    let savedId = editing;
+    if (editing === 'new') {
+      const res = await adminFetch('/admin/website/contents', { method: 'POST', body: JSON.stringify(payload) });
+      savedId = res.data?._id;
+      if (savedId) setEditing(savedId);
+    } else {
+      await adminFetch(`/admin/website/contents/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
+    }
+    return savedId;
+  };
+
+  const saveStep1 = async (advanceToStep2 = false) => {
+    if (savingStep) return;
     if (!form.title?.en?.trim() || !form.title?.km?.trim()) {
       setStep1Error(true);
       toast.error('Please fill in all required fields');
       return;
     }
     setStep1Error(false);
-    setStep(2);
+    setSavingStep(true);
+    const wasNew = editing === 'new';
+    try {
+      await persistContent();
+      load();
+      if (advanceToStep2) {
+        toast.success('Step 1 saved — continuing to Step 2');
+        setStep(2);
+      } else {
+        toast.success(wasNew ? 'Step 1 saved' : 'Step 1 updated');
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSavingStep(false);
+    }
   };
+
+  const goToStep2 = () => saveStep1(true);
 
   const save = async (e, publishNow = false) => {
     if (e) e.preventDefault();
+    const wasNew = editing === 'new';
     try {
-      const serializedBody = blocksToBilingualHtml(blocks);
-      const payload = {
-        ...form,
-        body: serializedBody,
-        contentBlocks: blocks,
-        categoryId: form.categoryId || null,
-      };
-      let savedId = editing;
-      if (editing === 'new') {
-        const res = await adminFetch('/admin/website/contents', { method: 'POST', body: JSON.stringify(payload) });
-        savedId = res.data?._id;
-      } else {
-        await adminFetch(`/admin/website/contents/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
-      }
+      const savedId = await persistContent();
       if (publishNow && savedId && hasPermission('website.content.publish')) {
         if (hasPermission('website.content.approve')) {
           await adminFetch(`/admin/website/contents/${savedId}/approve`, {
@@ -141,10 +170,13 @@ export default function ContentManagementPage() {
             body: JSON.stringify({ approvalStatus: 'approved' }),
           });
         }
-        await adminFetch(`/admin/website/contents/${savedId}/publish`, { method: 'PATCH' });
+        await adminFetch(`/admin/website/contents/${savedId}/publish`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'published' }),
+        });
         toast.success('Content saved & published live!');
       } else {
-        toast.success(editing === 'new' ? 'Content created' : 'Content updated');
+        toast.success(wasNew ? 'Content created' : 'Content updated');
       }
       setEditing(null);
       load();
@@ -285,13 +317,33 @@ export default function ContentManagementPage() {
                 </button>
               )}
               {step === 1 ? (
-                <button
-                  type="button"
-                  onClick={goToStep2}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition"
-                >
-                  Next: Edit Content <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={savingStep}
+                    onClick={() => saveStep1(false)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition disabled:opacity-60"
+                  >
+                    {savingStep ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    Save Step 1
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingStep}
+                    onClick={goToStep2}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-60"
+                  >
+                    {savingStep ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
+                      </>
+                    ) : (
+                      <>
+                        Next: Edit Content <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -330,7 +382,7 @@ export default function ContentManagementPage() {
               ) : (
                 revisions.map((rev) => (
                   <div key={rev._id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 text-xs">
-                    <span>Version {rev.version} • {new Date(rev.createdAt).toLocaleString()}</span>
+                    <span>Version {rev.version} • {formatDateTime(rev.createdAt)}</span>
                     <button
                       type="button"
                       onClick={() => restoreRevision(rev._id)}
@@ -478,7 +530,7 @@ export default function ContentManagementPage() {
                   categoryLabel={activeCategoryName}
                   coverImage={form.featuredImage}
                   blocks={blocks}
-                  onEditStep2={() => setStep(2)}
+                  onEditStep2={goToStep2}
                 />
               </div>
             </div>

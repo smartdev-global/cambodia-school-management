@@ -11,6 +11,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Save,
+  Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
@@ -24,6 +26,7 @@ import {
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
 import { adminFetch } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
 
 const TEMPLATES = [
@@ -51,6 +54,7 @@ export default function PageManagementPage() {
   const [editing, setEditing] = useState(null);
   const [step, setStep] = useState(1);
   const [step1Error, setStep1Error] = useState(false);
+  const [savingStep, setSavingStep] = useState(false);
   const [form, setForm] = useState(EMPTY_PAGE);
   const [blocks, setBlocks] = useState([createBlock('content')]);
   const [revisions, setRevisions] = useState([]);
@@ -105,32 +109,58 @@ export default function PageManagementPage() {
     setShowRevisions(false);
   };
 
-  const goToStep2 = () => {
+  const persistPage = async () => {
+    const serializedContent = blocksToBilingualHtml(blocks);
+    const payload = {
+      ...form,
+      content: serializedContent,
+      contentBlocks: blocks,
+    };
+    let savedId = editing;
+    if (editing === 'new') {
+      const res = await adminFetch('/admin/website/pages', { method: 'POST', body: JSON.stringify(payload) });
+      savedId = res.data?._id;
+      if (savedId) setEditing(savedId);
+    } else {
+      await adminFetch(`/admin/website/pages/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
+    }
+    return savedId;
+  };
+
+  const saveStep1 = async (advanceToStep2 = false) => {
+    if (savingStep) return;
     if (!form.title?.en?.trim() || !form.title?.km?.trim()) {
       setStep1Error(true);
       toast.error('Please fill in all required fields');
       return;
     }
     setStep1Error(false);
-    setStep(2);
+    setSavingStep(true);
+    const wasNew = editing === 'new';
+    try {
+      await persistPage();
+      loadPages();
+      if (advanceToStep2) {
+        toast.success('Step 1 saved — continuing to Step 2');
+        setStep(2);
+      } else {
+        toast.success(wasNew ? 'Step 1 saved' : 'Step 1 updated');
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSavingStep(false);
+    }
   };
+
+  const goToStep2 = () => saveStep1(true);
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    const wasNew = editing === 'new';
     try {
-      const serializedContent = blocksToBilingualHtml(blocks);
-      const payload = {
-        ...form,
-        content: serializedContent,
-        contentBlocks: blocks,
-      };
-      if (editing === 'new') {
-        await adminFetch('/admin/website/pages', { method: 'POST', body: JSON.stringify(payload) });
-        toast.success('Page created');
-      } else {
-        await adminFetch(`/admin/website/pages/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
-        toast.success('Page updated');
-      }
+      await persistPage();
+      toast.success(wasNew ? 'Page created' : 'Page updated');
       setEditing(null);
       loadPages();
     } catch (err) {
@@ -228,13 +258,33 @@ export default function PageManagementPage() {
                 </button>
               )}
               {step === 1 ? (
-                <button
-                  type="button"
-                  onClick={goToStep2}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition"
-                >
-                  Next: Edit Content <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={savingStep}
+                    onClick={() => saveStep1(false)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition disabled:opacity-60"
+                  >
+                    {savingStep ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    Save Step 1
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingStep}
+                    onClick={goToStep2}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-60"
+                  >
+                    {savingStep ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
+                      </>
+                    ) : (
+                      <>
+                        Next: Edit Content <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -264,7 +314,7 @@ export default function PageManagementPage() {
               ) : (
                 revisions.map((rev) => (
                   <div key={rev._id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 text-xs">
-                    <span>Version {rev.version} • {new Date(rev.createdAt).toLocaleString()}</span>
+                    <span>Version {rev.version} • {formatDateTime(rev.createdAt)}</span>
                     <button
                       type="button"
                       onClick={() => restoreRevision(rev._id)}
@@ -419,7 +469,7 @@ export default function PageManagementPage() {
                   categoryLabel={form.template?.replace(/_/g, ' ')}
                   coverImage={form.featuredImage}
                   blocks={blocks}
-                  onEditStep2={() => setStep(2)}
+                  onEditStep2={goToStep2}
                 />
               </div>
             </div>

@@ -171,8 +171,33 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="animate-pulse text-slate-500 text-sm font-medium">Loading Admin Console...</div>
+      <div className="min-h-screen bg-gradient-to-br from-[#140d36] via-[#1e1348] to-[#311e8a] flex flex-col items-center justify-center p-6">
+        <motion.div
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col items-center gap-3 text-center"
+        >
+          <img
+            src="/images/school-logo.jpg"
+            alt="RoboTech Academy Siem Reap"
+            className="w-16 h-16 rounded-2xl object-cover border-2 border-[#e6f26e] shadow-2xl"
+          />
+          <div className="text-sm font-bold text-white tracking-wide">
+            RoboTech Academy Siem Reap
+          </div>
+          <div className="w-32 h-1 rounded-full bg-white/15 overflow-hidden">
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: '100%' }}
+              transition={{ repeat: Infinity, duration: 1.1, ease: 'easeInOut' }}
+              className="h-full w-full rounded-full bg-gradient-to-r from-[#6d4aff] via-[#17b5c8] to-[#e6f26e]"
+            />
+          </div>
+          <div className="text-[11px] font-medium text-slate-300 tracking-wide">
+            Loading Admin Console...
+          </div>
+        </motion.div>
       </div>
     );
   }
@@ -330,8 +355,8 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               <MenuIcon className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
-              <span className="hidden sm:inline font-medium text-slate-500">Admin Console</span>
-              <span className="hidden sm:inline">/</span>
+              {/* <span className="hidden sm:inline font-medium text-slate-500">Admin Console</span>
+              <span className="hidden sm:inline">/</span> */}
               <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs truncate">
                 {title}
               </span>
@@ -577,7 +602,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   value={profileForm.fullName}
                   onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                    profileErr && !profileForm.fullName.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                    profileErr && !profileForm.fullName.trim() ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />
               </div>
@@ -591,7 +616,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   value={profileForm.email}
                   onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                    profileErr && !isValidEmail(profileForm.email) ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                    profileErr && !isValidEmail(profileForm.email) ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />
                 {profileErr && !isValidEmail(profileForm.email) && (
@@ -678,7 +703,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   value={passwordForm.currentPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                    passwordErr && passwordForm.currentPassword.length < 6 ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                    passwordErr && passwordForm.currentPassword.length < 6 ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />
               </div>
@@ -692,7 +717,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   value={passwordForm.newPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                    passwordErr && passwordForm.newPassword.length < 6 ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                    passwordErr && passwordForm.newPassword.length < 6 ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />
               </div>
@@ -707,7 +732,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                     passwordErr && (passwordForm.confirmPassword.length < 6 || passwordForm.confirmPassword !== passwordForm.newPassword)
-                      ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                      ? 'border-rose-500 focus:ring-rose-200'
                       : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />

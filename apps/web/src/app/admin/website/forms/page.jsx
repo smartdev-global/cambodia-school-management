@@ -437,7 +437,7 @@ export default function DynamicFormsPage() {
                       placeholder="e.g. Scholarship Application"
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                         showErrors && !activeForm.title?.en?.trim()
-                          ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                          ? 'border-rose-500 focus:ring-rose-200'
                           : 'border-slate-300 focus:ring-[#1d6ef5]'
                       }`}
                     />
@@ -563,7 +563,7 @@ export default function DynamicFormsPage() {
                     <div
                       key={field.id}
                       className={`rounded-2xl border p-4 transition bg-white ${
-                        labelMissing ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 hover:border-slate-300'
+                        labelMissing ? 'border-rose-400' : 'border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       {/* Card Top Row */}
@@ -694,7 +694,7 @@ export default function DynamicFormsPage() {
                             placeholder="Field Label"
                             className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none focus:ring-2 ${
                               labelMissing
-                                ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                                ? 'border-rose-500 focus:ring-rose-200'
                                 : 'border-slate-300 focus:ring-[#1d6ef5]'
                             }`}
                           />

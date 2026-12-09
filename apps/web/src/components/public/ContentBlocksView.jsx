@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
-import { resolveMediaUrl } from '@/lib/api';
+import { resolveMediaUrl, resolveVideoEmbed } from '@/lib/api';
 
 export function ContentBlocksView({ blocks = [], lang = 'en' }) {
   return (
@@ -108,9 +108,21 @@ export function ContentBlocksView({ blocks = [], lang = 'en' }) {
         }
 
         if (block.type === 'video' && block.url) {
+          const embed = resolveVideoEmbed(block.url);
           return (
-            <div key={block.id || idx} className="my-4 rounded-2xl overflow-hidden border border-slate-200 shadow-sm" style={wrapperStyle}>
-              <iframe src={block.url} title={text || 'Video'} className="w-full h-72 sm:h-96" allowFullScreen />
+            <div key={block.id || idx} className="my-4 rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-black" style={wrapperStyle}>
+              {embed.kind === 'video' ? (
+                <video src={embed.src} controls className="w-full max-h-96 bg-black" />
+              ) : (
+                <iframe
+                  src={embed.src}
+                  title={text || 'Video'}
+                  className="w-full aspect-video"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              )}
+              {text && <div className="px-4 py-2 bg-white text-xs text-slate-600 border-t border-slate-100">{text}</div>}
             </div>
           );
         }

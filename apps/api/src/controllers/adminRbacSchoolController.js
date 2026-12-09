@@ -28,6 +28,26 @@ export const roleCrud = createCrudHandlers({
   },
 });
 
+export async function updateRoleSafe(req, res, next) {
+  try {
+    const role = await Role.findOne({ _id: req.params.id, deletedAt: null });
+    if (!role) return sendError(res, 'Role not found', 404);
+    const isSuperAdmin =
+      role.slug === 'superadmin' || String(role.name || '').toLowerCase().replace(/\s+/g, '') === 'superadmin';
+    if (isSuperAdmin) {
+      return sendError(res, 'SuperAdmin role has full permissions and cannot be edited', 403);
+    }
+    if (req.body.name !== undefined) role.name = req.body.name;
+    if (req.body.description !== undefined) role.description = req.body.description;
+    if (Array.isArray(req.body.permissions)) role.permissions = req.body.permissions;
+    await role.save();
+    await logAudit(req, 'UPDATE', 'role', role._id);
+    return sendSuccess(res, role, 'Role updated');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function deleteRoleSafe(req, res, next) {
   try {
     const role = await Role.findOne({ _id: req.params.id, deletedAt: null });

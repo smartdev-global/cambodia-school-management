@@ -314,4 +314,84 @@ describe('Cambodia School CMS & API v1 Integration Tests', () => {
     });
     assert.equal(valid.status, 201);
   });
+
+  test('Banner dual images, highlight fields, and reorder endpoint persist cleanly', async () => {
+    const b1 = await request(app)
+      .post('/api/v1/admin/website/banners')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: { km: 'កសាង', en: 'Building' },
+        highlightTitle: { km: 'អ្នកដឹកនាំអនាគត', en: 'Future Leaders' },
+        tagline: { km: 'ឧត្តមភាព', en: 'Inspiring Excellence,' },
+        imageUrl: '/uploads/banners/web-1.jpg',
+        mobileImageUrl: '/uploads/banners/app-1.jpg',
+        placement: 'hero',
+        order: 1,
+        status: 'published',
+      });
+    assert.equal(b1.status, 201);
+    assert.equal(b1.body.data.mobileImageUrl, '/uploads/banners/app-1.jpg');
+    assert.equal(b1.body.data.highlightTitle.en, 'Future Leaders');
+
+    const b2 = await request(app)
+      .post('/api/v1/admin/website/banners')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: { km: 'ទីពីរ', en: 'Second Banner' },
+        imageUrl: '/uploads/banners/web-2.jpg',
+        placement: 'hero',
+        order: 2,
+        status: 'published',
+      });
+    assert.equal(b2.status, 201);
+
+    const reorder = await request(app)
+      .put('/api/v1/admin/website/banners/reorder')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        items: [
+          { id: b2.body.data._id, order: 1 },
+          { id: b1.body.data._id, order: 2 },
+        ],
+      });
+    assert.equal(reorder.status, 200);
+  });
+
+  test('Gallery item update endpoint updates item caption/media and invalidates public cache', async () => {
+    const gal = await request(app)
+      .post('/api/v1/admin/website/galleries')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: { km: 'ពិធី', en: 'Science Fair' },
+        type: 'photo',
+        status: 'published',
+      });
+    assert.equal(gal.status, 201);
+
+    const item = await request(app)
+      .post(`/api/v1/admin/website/galleries/${gal.body.data._id}/items`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        mediaUrl: '/uploads/galleries/photo1.jpg',
+        caption: { km: 'ចាស់', en: 'Old Caption' },
+      });
+    assert.equal(item.status, 201);
+
+    const updated = await request(app)
+      .put(`/api/v1/admin/website/galleries/${gal.body.data._id}/items/${item.body.data._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        mediaUrl: '/uploads/galleries/photo2.jpg',
+        caption: { km: 'ថ្មី', en: 'Updated Caption' },
+      });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.mediaUrl, '/uploads/galleries/photo2.jpg');
+    assert.equal(updated.body.data.caption.en, 'Updated Caption');
+
+    const pub = await request(app).get('/api/v1/public/galleries?type=photo');
+    assert.equal(pub.status, 200);
+    const foundGal = (pub.body.data || []).find((g) => g._id === gal.body.data._id);
+    assert.ok(foundGal);
+    assert.equal(foundGal.items[0].caption.en, 'Updated Caption');
+  });
 });

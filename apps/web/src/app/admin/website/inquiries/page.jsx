@@ -5,6 +5,7 @@ import { Trash2, UserPlus, Download } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -67,7 +68,7 @@ export default function InquiriesPage() {
         ? inq.responses.map((r) => `${r.label?.en || r.name}: ${Array.isArray(r.value) ? r.value.join(', ') : r.value}`).join(' | ')
         : inq.message;
       return [
-        new Date(inq.createdAt).toLocaleDateString(),
+        formatDate(inq.createdAt),
         inq.type,
         inq.formTitle || inq.formSlug || '',
         inq.status,

@@ -16,6 +16,7 @@ import {
   getPublicForms,
   getPublicFormBySlug,
   getCambodiaAddresses,
+  reverseGeocodePublic,
   submitPublicInquiry,
   inquiryCreateSchema,
 } from '../../controllers/publicController.js';
@@ -40,6 +41,7 @@ router.get('/seo', getPublicSeo);
 router.get('/forms', getPublicForms);
 router.get('/forms/:slug', getPublicFormBySlug);
 router.get('/cambodia-addresses', getCambodiaAddresses);
+router.get('/cambodia-addresses/reverse-geocode', reverseGeocodePublic);
 router.post('/inquiries', inquiryLimiter, validateBody(inquiryCreateSchema), submitPublicInquiry);
 
 export default router;

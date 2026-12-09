@@ -12,6 +12,8 @@ import {
   Check,
   Calendar,
   MapPin,
+  Save,
+  Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
@@ -25,6 +27,7 @@ import {
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
 import { adminFetch } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
 
 const INITIAL = {
@@ -46,6 +49,7 @@ export default function EventsManagementPage() {
   const [editing, setEditing] = useState(null);
   const [step, setStep] = useState(1);
   const [step1Error, setStep1Error] = useState(false);
+  const [savingStep, setSavingStep] = useState(false);
   const [previewEvent, setPreviewEvent] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -86,32 +90,58 @@ export default function EventsManagementPage() {
     );
   };
 
-  const goToStep2 = () => {
+  const persistEvent = async () => {
+    const serializedBody = blocksToBilingualHtml(blocks);
+    const payload = {
+      ...form,
+      body: serializedBody,
+      contentBlocks: blocks,
+    };
+    let savedId = editing;
+    if (editing === 'new') {
+      const res = await adminFetch('/admin/website/events', { method: 'POST', body: JSON.stringify(payload) });
+      savedId = res.data?._id;
+      if (savedId) setEditing(savedId);
+    } else {
+      await adminFetch(`/admin/website/events/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
+    }
+    return savedId;
+  };
+
+  const saveStep1 = async (advanceToStep2 = false) => {
+    if (savingStep) return;
     if (!form.title?.en?.trim() || !form.title?.km?.trim() || !form.startDate) {
       setStep1Error(true);
       toast.error('Please fill in all required fields');
       return;
     }
     setStep1Error(false);
-    setStep(2);
+    setSavingStep(true);
+    const wasNew = editing === 'new';
+    try {
+      await persistEvent();
+      load();
+      if (advanceToStep2) {
+        toast.success('Step 1 saved — continuing to Step 2');
+        setStep(2);
+      } else {
+        toast.success(wasNew ? 'Step 1 saved' : 'Step 1 updated');
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSavingStep(false);
+    }
   };
+
+  const goToStep2 = () => saveStep1(true);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    const wasNew = editing === 'new';
     try {
-      const serializedBody = blocksToBilingualHtml(blocks);
-      const payload = {
-        ...form,
-        body: serializedBody,
-        contentBlocks: blocks,
-      };
-      if (editing === 'new') {
-        await adminFetch('/admin/website/events', { method: 'POST', body: JSON.stringify(payload) });
-        toast.success('Event created');
-      } else {
-        await adminFetch(`/admin/website/events/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
-        toast.success('Event updated');
-      }
+      await persistEvent();
+      toast.success(wasNew ? 'Event created' : 'Event updated');
       setEditing(null);
       load();
     } catch (err) {
@@ -187,13 +217,33 @@ export default function EventsManagementPage() {
 
             <div className="flex items-center gap-2">
               {step === 1 ? (
-                <button
-                  type="button"
-                  onClick={goToStep2}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition"
-                >
-                  Next: Edit Content <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={savingStep}
+                    onClick={() => saveStep1(false)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition disabled:opacity-60"
+                  >
+                    {savingStep ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    Save Step 1
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingStep}
+                    onClick={goToStep2}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-60"
+                  >
+                    {savingStep ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
+                      </>
+                    ) : (
+                      <>
+                        Next: Edit Content <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -269,7 +319,7 @@ export default function EventsManagementPage() {
                       onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                       className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition ${
                         step1Error && !form.startDate
-                          ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                          ? 'border-rose-500 focus:ring-rose-200'
                           : 'border-slate-300 focus:ring-blue-600'
                       }`}
                     />
@@ -339,7 +389,7 @@ export default function EventsManagementPage() {
                   dateLabel={form.startDate ? form.startDate.slice(0, 10) : ''}
                   coverImage={form.coverImage}
                   blocks={blocks}
-                  onEditStep2={() => setStep(2)}
+                  onEditStep2={goToStep2}
                 />
               </div>
             </div>
@@ -398,7 +448,7 @@ export default function EventsManagementPage() {
                       <td className="py-3 text-xs text-slate-600 space-y-0.5">
                         <div className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                          {new Date(ev.startDate).toLocaleDateString()}
+                          {formatDate(ev.startDate)}
                         </div>
                         {ev.location?.en && (
                           <div className="flex items-center gap-1 text-slate-500">

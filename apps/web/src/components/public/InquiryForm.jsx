@@ -113,7 +113,7 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
   const fieldCls = (invalid) =>
     `w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 transition ${
       invalid
-        ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+        ? 'border-rose-500 focus:ring-rose-200'
         : 'border-slate-300 focus:ring-[#1d6ef5]'
     }`;
 
@@ -240,7 +240,7 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
               ) : field.type === 'single_choice' ? (
                 <div
                   className={`rounded-lg border p-3 space-y-2 ${
-                    invalid ? 'border-rose-500 bg-rose-50/40' : 'border-slate-200 bg-slate-50/40'
+                    invalid ? 'border-rose-500' : 'border-slate-200 bg-slate-50/40'
                   }`}
                 >
                   {(field.options || []).map((opt, idx) => (
@@ -260,7 +260,7 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
               ) : field.type === 'multiple_choice' ? (
                 <div
                   className={`rounded-lg border p-3 space-y-2 ${
-                    invalid ? 'border-rose-500 bg-rose-50/40' : 'border-slate-200 bg-slate-50/40'
+                    invalid ? 'border-rose-500' : 'border-slate-200 bg-slate-50/40'
                   }`}
                 >
                   {(field.options || []).map((opt, idx) => {
