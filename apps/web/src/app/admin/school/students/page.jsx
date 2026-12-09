@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Lock, SquarePen, Trash2 } from 'lucide-react';
+import { Plus, Lock, SquarePen, Trash2, Download } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
+import { isValidPhone } from '@/lib/validators';
+import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
 
 const INITIAL = {
   studentCode: '',
@@ -14,6 +16,22 @@ const INITIAL = {
   fullNameEn: '',
   gender: 'female',
   gradeLevel: 'Grade 1',
+  academicYear: '2026-2027',
+  programTrack: 'bilingual',
+  studyShift: 'full_day',
+  classroom: '',
+  tuitionFeeUsd: 0,
+  cambodiaAddress: {
+    provinceCode: '',
+    provinceName: { km: '', en: '' },
+    districtCode: '',
+    districtName: { km: '', en: '' },
+    communeCode: '',
+    communeName: { km: '', en: '' },
+    villageCode: '',
+    villageName: { km: '', en: '' },
+    streetDetail: '',
+  },
   guardianName: '',
   guardianPhone: '',
   tuitionStatus: 'paid',
@@ -25,16 +43,39 @@ export default function StudentsManagementPage() {
   const { toast } = useToast();
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
+  const [tuitionFilter, setTuitionFilter] = useState('');
+  const [shiftFilter, setShiftFilter] = useState('');
   const [form, setForm] = useState(INITIAL);
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
-    const res = await adminFetch(`/admin/school/students?limit=50&search=${encodeURIComponent(search)}`);
+    const qs = new URLSearchParams({ limit: '100', search });
+    if (tuitionFilter) qs.set('tuitionStatus', tuitionFilter);
+    if (shiftFilter) qs.set('studyShift', shiftFilter);
+    const res = await adminFetch(`/admin/school/students?${qs.toString()}`);
     setStudents(res.data || []);
   };
-  useEffect(() => { load().catch(() => {}); }, [search]);
+  useEffect(() => { load().catch(() => {}); }, [search, tuitionFilter, shiftFilter]);
+
+  const exportCsv = () => {
+    const headers = ['Code', 'Name (EN)', 'Name (KM)', 'Gender', 'Academic Year', 'Grade', 'Room', 'Program', 'Shift', 'Guardian', 'Phone', 'Tuition USD', 'Tuition Status', 'Enrollment'];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = students.map((s) => [
+      s.studentCode, s.fullNameEn, s.fullNameKm, s.gender, s.academicYear || '2026-2027',
+      s.gradeLevel, s.classroom || '', s.programTrack || 'bilingual', s.studyShift || 'full_day',
+      s.guardianName, s.guardianPhone, s.tuitionFeeUsd ?? 0, s.tuitionStatus, s.enrollmentStatus || 'active',
+    ].map(esc).join(','));
+    const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `students-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const inputCls = (invalid, extra = '') =>
     `w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition ${extra} ${
@@ -50,9 +91,13 @@ export default function StudentsManagementPage() {
       !form.fullNameKm.trim() ||
       !form.gradeLevel.trim() ||
       !form.guardianName.trim() ||
-      !form.guardianPhone.trim()
+      !isValidPhone(form.guardianPhone)
     ) {
-      toast.error('Please fill in all required student fields');
+      toast.error(
+        form.guardianPhone.trim() && !isValidPhone(form.guardianPhone)
+          ? 'Please enter a valid guardian phone number (e.g. 012 345 678)'
+          : 'Please fill in all required student fields'
+      );
       return;
     }
     try {
@@ -101,13 +146,42 @@ export default function StudentsManagementPage() {
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Grade Level <span className="text-rose-500">*</span></label>
             <input required placeholder="Grade Level" value={form.gradeLevel} onChange={(e) => setForm({ ...form, gradeLevel: e.target.value })} className={inputCls(showErrors && !form.gradeLevel.trim())} />
           </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Academic Year</label>
+              <input placeholder="2026-2027" value={form.academicYear} onChange={(e) => setForm({ ...form, academicYear: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Classroom</label>
+              <input placeholder="e.g. Room 101" value={form.classroom} onChange={(e) => setForm({ ...form, classroom: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <select value={form.programTrack} onChange={(e) => setForm({ ...form, programTrack: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="bilingual">Program: Bilingual</option>
+              <option value="khmer_moeys">Program: Khmer MoEYS</option>
+              <option value="english_iep">Program: English IEP</option>
+            </select>
+            <select value={form.studyShift} onChange={(e) => setForm({ ...form, studyShift: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="full_day">Shift: Full Day</option>
+              <option value="morning">Shift: Morning</option>
+              <option value="afternoon">Shift: Afternoon</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Annual / Term Tuition (USD)</label>
+            <input type="number" min="0" value={form.tuitionFeeUsd} onChange={(e) => setForm({ ...form, tuitionFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Guardian Name <span className="text-rose-500">*</span></label>
             <input required placeholder="Guardian Name" value={form.guardianName} onChange={(e) => setForm({ ...form, guardianName: e.target.value })} className={inputCls(showErrors && !form.guardianName.trim())} />
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Guardian Phone <span className="text-rose-500">*</span></label>
-            <input required placeholder="Guardian Phone" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} className={inputCls(showErrors && !form.guardianPhone.trim())} />
+            <input required placeholder="e.g. 012 345 678" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} className={inputCls(showErrors && !isValidPhone(form.guardianPhone))} />
+            {showErrors && !isValidPhone(form.guardianPhone) && (
+              <p className="text-[11px] text-rose-600 mt-1">Valid phone number required (e.g. 012 345 678)</p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -132,6 +206,11 @@ export default function StudentsManagementPage() {
             value={form.photoUrl}
             onChange={(photoUrl) => setForm({ ...form, photoUrl })}
           />
+          <CambodiaAddressPicker
+            label="Student Address (Cambodia MEF)"
+            value={form.cambodiaAddress}
+            onChange={(cambodiaAddress) => setForm({ ...form, cambodiaAddress })}
+          />
           <div className="flex gap-2">
             <button type="submit" className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition">
               <Plus className="w-4 h-4" /> {editingId ? 'Save Changes' : 'Enroll Student'}
@@ -145,14 +224,43 @@ export default function StudentsManagementPage() {
         </form>
 
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 overflow-x-auto">
-          <div className="mb-3">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search students by code, name, or grade..."
-              className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search code, name, grade, phone..."
+                className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <select
+                value={shiftFilter}
+                onChange={(e) => setShiftFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"
+              >
+                <option value="">All Shifts</option>
+                <option value="full_day">Full Day</option>
+                <option value="morning">Morning</option>
+                <option value="afternoon">Afternoon</option>
+              </select>
+              <select
+                value={tuitionFilter}
+                onChange={(e) => setTuitionFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"
+              >
+                <option value="">All Tuition</option>
+                <option value="paid">Paid</option>
+                <option value="partial">Partial</option>
+                <option value="unpaid">Unpaid</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700"
+            >
+              <Download className="w-3.5 h-3.5" /> Export CSV
+            </button>
           </div>
           <table className="w-full text-left text-sm">
             <thead>
@@ -188,8 +296,20 @@ export default function StudentsManagementPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="py-2.5 text-xs">{s.gradeLevel}</td>
-                  <td className="py-2.5 text-xs">{s.guardianName} • {s.guardianPhone}</td>
+                  <td className="py-2.5 text-xs">
+                    <div className="font-semibold text-slate-800">{s.gradeLevel}{s.classroom ? ` • ${s.classroom}` : ''}</div>
+                    <div className="text-[11px] text-slate-500 capitalize">
+                      {(s.programTrack || 'bilingual').replace(/_/g, ' ')} • {(s.studyShift || 'full_day').replace(/_/g, ' ')}
+                    </div>
+                  </td>
+                  <td className="py-2.5 text-xs">
+                    <div>{s.guardianName} • {s.guardianPhone}</div>
+                    {formatCambodiaAddress(s.cambodiaAddress, 'en') && (
+                      <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[200px]">
+                        {formatCambodiaAddress(s.cambodiaAddress, 'en')}
+                      </div>
+                    )}
+                  </td>
                   <td className="py-2.5 space-x-1">
                     <StatusBadge status={s.tuitionStatus} />
                     <StatusBadge status={s.enrollmentStatus || 'active'} />
@@ -203,6 +323,12 @@ export default function StudentsManagementPage() {
                           fullNameKm: s.fullNameKm || '',
                           fullNameEn: s.fullNameEn || '',
                           gradeLevel: s.gradeLevel || '',
+                          academicYear: s.academicYear || '2026-2027',
+                          programTrack: s.programTrack || 'bilingual',
+                          studyShift: s.studyShift || 'full_day',
+                          classroom: s.classroom || '',
+                          tuitionFeeUsd: s.tuitionFeeUsd ?? 0,
+                          cambodiaAddress: s.cambodiaAddress || INITIAL.cambodiaAddress,
                           guardianName: s.guardianName || '',
                           guardianPhone: s.guardianPhone || '',
                           tuitionStatus: s.tuitionStatus || 'paid',

@@ -15,6 +15,7 @@ import {
   getPublicSeo,
   getPublicForms,
   getPublicFormBySlug,
+  getCambodiaAddresses,
   submitPublicInquiry,
   inquiryCreateSchema,
 } from '../../controllers/publicController.js';
@@ -38,6 +39,7 @@ router.get('/teachers', getPublicTeachers);
 router.get('/seo', getPublicSeo);
 router.get('/forms', getPublicForms);
 router.get('/forms/:slug', getPublicFormBySlug);
+router.get('/cambodia-addresses', getCambodiaAddresses);
 router.post('/inquiries', inquiryLimiter, validateBody(inquiryCreateSchema), submitPublicInquiry);
 
 export default router;

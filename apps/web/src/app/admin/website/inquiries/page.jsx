@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Trash2, UserPlus } from 'lucide-react';
+import { Trash2, UserPlus, Download } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
@@ -59,8 +59,50 @@ export default function InquiriesPage() {
     }
   };
 
+  const exportCsv = () => {
+    const headers = ['Date', 'Type', 'Form', 'Status', 'Full Name', 'Phone', 'Email', 'Student', 'Grade', 'Message / Responses'];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = inquiries.map((inq) => {
+      const respText = Array.isArray(inq.responses) && inq.responses.length > 0
+        ? inq.responses.map((r) => `${r.label?.en || r.name}: ${Array.isArray(r.value) ? r.value.join(', ') : r.value}`).join(' | ')
+        : inq.message;
+      return [
+        new Date(inq.createdAt).toLocaleDateString(),
+        inq.type,
+        inq.formTitle || inq.formSlug || '',
+        inq.status,
+        inq.fullName,
+        inq.phone,
+        inq.email,
+        inq.studentName,
+        inq.gradeApplying,
+        respText,
+      ].map(esc).join(',');
+    });
+    const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `inquiries-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <AdminShell title="Contact & Admission Inquiries" subtitle="Review, update status, and delete incoming inquiries">
+    <AdminShell
+      title="Contact & Admission Inquiries"
+      subtitle="Review, update status, export CSV, and enroll incoming inquiries"
+      actions={
+        <button
+          type="button"
+          onClick={exportCsv}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-sm"
+        >
+          <Download className="w-3.5 h-3.5" /> Export CSV
+        </button>
+      }
+    >
       <div className="bg-white rounded-xl border border-slate-200 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex gap-2">

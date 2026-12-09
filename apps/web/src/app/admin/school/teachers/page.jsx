@@ -8,6 +8,7 @@ import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
+import { isValidEmail, isValidPhone } from '@/lib/validators';
 
 const INITIAL = {
   staffCode: '',
@@ -16,6 +17,8 @@ const INITIAL = {
   department: 'primary',
   qualifications: { km: '', en: '' },
   bio: { km: '', en: '' },
+  email: '',
+  phone: '',
   photoUrl: '',
   isPublicApproved: false,
 };
@@ -38,14 +41,24 @@ export default function TeachersManagementPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setShowErrors(true);
+    const emailInvalid = Boolean(form.email?.trim()) && !isValidEmail(form.email);
+    const phoneInvalid = Boolean(form.phone?.trim()) && !isValidPhone(form.phone);
     if (
       !form.staffCode.trim() ||
       !form.fullName?.en?.trim() ||
       !form.fullName?.km?.trim() ||
       !form.position?.en?.trim() ||
-      !form.position?.km?.trim()
+      !form.position?.km?.trim() ||
+      emailInvalid ||
+      phoneInvalid
     ) {
-      toast.error('Please fill in all required staff fields');
+      toast.error(
+        emailInvalid
+          ? 'Please enter a valid staff email address'
+          : phoneInvalid
+          ? 'Please enter a valid staff phone number'
+          : 'Please fill in all required staff fields'
+      );
       return;
     }
     try {
@@ -109,6 +122,42 @@ export default function TeachersManagementPage() {
           <BilingualInput label="Position / Title" required showError={showErrors} value={form.position} onChange={(position) => setForm({ ...form, position })} />
           <BilingualInput label="Qualifications" value={form.qualifications} onChange={(qualifications) => setForm({ ...form, qualifications })} />
           <BilingualInput label="Short Bio" multiline value={form.bio} onChange={(bio) => setForm({ ...form, bio })} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Private Email (HR)</label>
+              <input
+                type="email"
+                placeholder="teacher@school.edu.kh"
+                value={form.email || ''}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                  showErrors && form.email?.trim() && !isValidEmail(form.email)
+                    ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                    : 'border-slate-300 focus:ring-[#1d6ef5]'
+                }`}
+              />
+              {showErrors && form.email?.trim() && !isValidEmail(form.email) && (
+                <p className="text-[11px] text-rose-600 mt-1">Invalid email address</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Private Phone (HR)</label>
+              <input
+                type="tel"
+                placeholder="012 345 678"
+                value={form.phone || ''}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                  showErrors && form.phone?.trim() && !isValidPhone(form.phone)
+                    ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                    : 'border-slate-300 focus:ring-[#1d6ef5]'
+                }`}
+              />
+              {showErrors && form.phone?.trim() && !isValidPhone(form.phone) && (
+                <p className="text-[11px] text-rose-600 mt-1">Invalid phone number</p>
+              )}
+            </div>
+          </div>
           <ImageUploadField
             label="Profile Photo"
             folder="teachers"

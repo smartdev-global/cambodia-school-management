@@ -214,6 +214,19 @@ const options = {
       '/public/forms/{slug}': {
         get: { tags: ['Public Website'], summary: 'Get active dynamic form schema by slug', parameters: [slugParam], responses: { 200: { description: 'OK' }, 404: { description: 'Not found' } } },
       },
+      '/public/cambodia-addresses': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'Get Cambodia administrative divisions (Province, District, Commune, Village) from MEF dataset',
+          parameters: [
+            { name: 'level', in: 'query', schema: { type: 'string', enum: ['provinces', 'districts', 'communes', 'villages'] } },
+            { name: 'provinceCode', in: 'query', schema: { type: 'string' } },
+            { name: 'districtCode', in: 'query', schema: { type: 'string' } },
+            { name: 'communeCode', in: 'query', schema: { type: 'string' } },
+          ],
+          responses: { 200: { description: 'OK' } },
+        },
+      },
       '/public/inquiries': {
         post: {
           tags: ['Public Website'],
@@ -230,6 +243,14 @@ const options = {
       '/admin/website/settings': {
         get: { tags: ['Admin - Overview & Settings'], security: bearer, summary: 'Get school website settings', responses: { 200: { description: 'OK' } } },
         put: { tags: ['Admin - Overview & Settings'], security: bearer, summary: 'Update school website settings', responses: { 200: { description: 'Updated' } } },
+      },
+      '/admin/website/cambodia-addresses/sync': {
+        post: {
+          tags: ['Admin - Overview & Settings'],
+          security: bearer,
+          summary: 'Sync all Cambodia Province/District/Commune/Village records from MEF API into MongoDB',
+          responses: { 200: { description: 'Synced into database' } },
+        },
       },
       '/admin/website/seo': crudCollection('Admin - Overview & Settings', 'SEO rules'),
       '/admin/website/seo/{id}': crudItem('Admin - Overview & Settings', 'SEO rule'),

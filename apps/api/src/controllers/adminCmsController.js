@@ -26,10 +26,12 @@ import { createCrudHandlers } from '../utils/crudFactory.js';
 import { sanitizeBilingualHtml } from '../utils/sanitize.js';
 import { ensureUniqueSlug } from '../utils/pagination.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
+import { isValidEmail, isValidPhone } from '../utils/validators.js';
 import { invalidateCacheByPrefix, triggerNextRevalidate } from '../config/cache.js';
 import { logAudit } from '../middlewares/audit.js';
 import { uploadRoot } from '../middlewares/upload.js';
 import { DEFAULT_FORM_TEMPLATES, FORM_FIELD_TYPES } from '../models/WebsiteForm.js';
+import { syncCambodiaAddressesToDb } from '../utils/cambodiaAddress.js';
 
 async function saveRevision(entityType, doc, userId) {
   const latest = await WebsiteRevision.findOne({ entityType, entityId: doc._id })
@@ -550,6 +552,12 @@ export async function getAdminSettings(_req, res, next) {
 
 export async function updateAdminSettings(req, res, next) {
   try {
+    if (req.body.email && !isValidEmail(req.body.email)) {
+      return sendError(res, 'Please enter a valid contact email address', 400);
+    }
+    if (req.body.phone && !isValidPhone(req.body.phone)) {
+      return sendError(res, 'Please enter a valid school phone number', 400);
+    }
     const updated = await WebsiteSettings.findOneAndUpdate(
       { key: 'default' },
       { ...req.body, key: 'default', updatedBy: req.user?.id || null },
@@ -797,6 +805,16 @@ export async function deleteForm(req, res, next) {
     invalidateCacheByPrefix('public:');
     triggerNextRevalidate(['cms', 'forms']);
     return sendSuccess(res, { id: form._id }, 'Dynamic form deleted');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function syncCambodiaAddresses(req, res, next) {
+  try {
+    const result = await syncCambodiaAddressesToDb();
+    await logAudit(req, 'SYNC_CAMBODIA_ADDRESSES', 'cambodia_address', null, result);
+    return sendSuccess(res, result, `Synced ${result.count} Cambodia address records into database`);
   } catch (err) {
     return next(err);
   }

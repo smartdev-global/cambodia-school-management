@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import './globals.css';
 import { Providers } from '@/components/Providers';
+import { fetchPublicApi } from '@/lib/api';
 
 export const metadata = {
   title: 'RoboTech Academy Siem Reap | សាលារៀន រ៉ូបូតិច អាខាដេមី សៀមរាប',
@@ -10,7 +11,12 @@ export const metadata = {
 export default async function RootLayout({ children }) {
   const cookieStore = await cookies();
   const savedLang = cookieStore.get('school_lang')?.value;
-  const initialLang = savedLang === 'km' ? 'km' : 'en';
+  let initialLang = savedLang === 'km' || savedLang === 'en' ? savedLang : null;
+  if (!initialLang) {
+    const settingsRes = await fetchPublicApi('/settings', { revalidate: 60 });
+    const defLang = settingsRes?.data?.defaultLanguage;
+    initialLang = defLang === 'km' ? 'km' : 'en';
+  }
 
   return (
     <html lang={initialLang} suppressHydrationWarning>

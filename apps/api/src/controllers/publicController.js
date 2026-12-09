@@ -20,6 +20,8 @@ import { DEFAULT_FORM_TEMPLATES } from '../models/WebsiteForm.js';
 import { getCache, setCache } from '../config/cache.js';
 import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { parsePagination } from '../utils/pagination.js';
+import { isValidEmail, isValidPhone } from '../utils/validators.js';
+import { getCambodiaAddressIndex } from '../utils/cambodiaAddress.js';
 
 function isPublishedNowFilter() {
   const now = new Date();
@@ -408,6 +410,29 @@ export async function getPublicFormBySlug(req, res, next) {
   }
 }
 
+export async function getCambodiaAddresses(req, res, next) {
+  try {
+    const level = String(req.query.level || 'provinces').toLowerCase();
+    const index = await getCambodiaAddressIndex();
+
+    if (level === 'districts') {
+      const code = String(req.query.provinceCode || '');
+      return sendSuccess(res, index.districtsByProvince[code] || []);
+    }
+    if (level === 'communes') {
+      const code = String(req.query.districtCode || '');
+      return sendSuccess(res, index.communesByDistrict[code] || []);
+    }
+    if (level === 'villages') {
+      const code = String(req.query.communeCode || '');
+      return sendSuccess(res, index.villagesByCommune[code] || []);
+    }
+    return sendSuccess(res, index.provinces || []);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function submitPublicInquiry(req, res, next) {
   try {
     const body = req.body || {};
@@ -428,8 +453,11 @@ export async function submitPublicInquiry(req, res, next) {
         if (field.required && isEmpty) {
           missingFields.push(field.label?.en || field.label?.km || field.name);
         }
-        if (!isEmpty && field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val).trim())) {
+        if (!isEmpty && field.type === 'email' && !isValidEmail(val)) {
           return sendError(res, `Invalid email address in "${field.label?.en || field.name}"`, 400);
+        }
+        if (!isEmpty && field.type === 'phone' && !isValidPhone(val)) {
+          return sendError(res, `Invalid phone number in "${field.label?.en || field.name}"`, 400);
         }
         responses.push({
           fieldId: field.id,
@@ -478,8 +506,11 @@ export async function submitPublicInquiry(req, res, next) {
     if (String(body.fullName || '').trim().length < 2) {
       return sendError(res, 'Full name is required (min 2 chars)', 400);
     }
-    if (String(body.phone || '').trim().length < 6) {
-      return sendError(res, 'Phone number is required (min 6 chars)', 400);
+    if (!isValidPhone(body.phone || '')) {
+      return sendError(res, 'Please enter a valid phone number (e.g. 012 345 678 or +855 23 888 999)', 400);
+    }
+    if (body.email && !isValidEmail(body.email)) {
+      return sendError(res, 'Please enter a valid email address', 400);
     }
     if (String(body.message || '').trim().length < 5) {
       return sendError(res, 'Message is required (min 5 chars)', 400);

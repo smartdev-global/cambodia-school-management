@@ -6,6 +6,13 @@ import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { makeSlug, parsePagination } from '../utils/pagination.js';
 import { invalidateCacheByPrefix } from '../config/cache.js';
 import { logAudit } from '../middlewares/audit.js';
+import { isValidEmail, isValidPhone } from '../utils/validators.js';
+
+function badRequest(msg) {
+  const err = new Error(msg);
+  err.statusCode = 400;
+  return err;
+}
 
 export function listAllPermissions(_req, res) {
   return sendSuccess(res, PERMISSIONS);
@@ -41,6 +48,7 @@ export const userCrud = createCrudHandlers({
   searchFields: ['fullName', 'email'],
   populate: 'role',
   beforeCreate: async (payload) => {
+    if (!isValidEmail(payload.email || '')) throw badRequest('Please enter a valid email address');
     const rawPassword = payload.password || 'School@123';
     const salt = await bcrypt.genSalt(10);
     payload.passwordHash = await bcrypt.hash(rawPassword, salt);
@@ -48,6 +56,9 @@ export const userCrud = createCrudHandlers({
     return payload;
   },
   beforeUpdate: async (payload) => {
+    if (payload.email !== undefined && !isValidEmail(payload.email)) {
+      throw badRequest('Please enter a valid email address');
+    }
     if (payload.password) {
       const salt = await bcrypt.genSalt(10);
       payload.passwordHash = await bcrypt.hash(payload.password, salt);
@@ -62,6 +73,16 @@ export const teacherCrud = createCrudHandlers({
   resourceName: 'teacher',
   searchFields: ['staffCode', 'fullName.en', 'fullName.km', 'department'],
   defaultSort: { displayOrder: 1, createdAt: -1 },
+  beforeCreate: async (payload) => {
+    if (payload.email && !isValidEmail(payload.email)) throw badRequest('Please enter a valid teacher email address');
+    if (payload.phone && !isValidPhone(payload.phone)) throw badRequest('Please enter a valid teacher phone number');
+    return payload;
+  },
+  beforeUpdate: async (payload) => {
+    if (payload.email && !isValidEmail(payload.email)) throw badRequest('Please enter a valid teacher email address');
+    if (payload.phone && !isValidPhone(payload.phone)) throw badRequest('Please enter a valid teacher phone number');
+    return payload;
+  },
 });
 
 export async function toggleTeacherPublicApproval(req, res, next) {
@@ -84,7 +105,17 @@ export async function toggleTeacherPublicApproval(req, res, next) {
 export const studentCrud = createCrudHandlers({
   Model: Student,
   resourceName: 'student',
-  searchFields: ['studentCode', 'fullNameEn', 'fullNameKm', 'gradeLevel'],
+  searchFields: ['studentCode', 'fullNameEn', 'fullNameKm', 'gradeLevel', 'classroom', 'guardianPhone'],
+  beforeCreate: async (payload) => {
+    if (!isValidPhone(payload.guardianPhone || '')) throw badRequest('Please enter a valid guardian phone number');
+    return payload;
+  },
+  beforeUpdate: async (payload) => {
+    if (payload.guardianPhone !== undefined && !isValidPhone(payload.guardianPhone)) {
+      throw badRequest('Please enter a valid guardian phone number');
+    }
+    return payload;
+  },
 });
 
 export async function listAuditLogs(req, res, next) {

@@ -39,16 +39,16 @@ export function TeachersView({ teachers = [] }) {
             {lang === 'km' ? 'មិនទាន់មានទិន្នន័យគ្រូបង្រៀនសម្រាប់បង្ហាញទេ។' : 'No public teacher profiles available yet.'}
           </div>
         ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
         {teachers.map((teacher, i) => (
-          <Reveal key={teacher._id} delay={(i % 6) * 70}>
-            <div className="group h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
+          <Reveal key={teacher._id} delay={(i % 6) * 70} className="h-full">
+            <div className="group flex flex-col h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
               {teacher.photoUrl && (
-                <div className="h-64 overflow-hidden bg-slate-100">
+                <div className="h-64 overflow-hidden bg-slate-100 shrink-0">
                   <img src={resolveMediaUrl(teacher.photoUrl)} alt={t(teacher.fullName, lang)} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
               )}
-              <div className="p-6">
+              <div className="p-6 flex-1 flex flex-col">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold uppercase">
                   {teacher.department?.replace('_', ' ')}
                 </span>

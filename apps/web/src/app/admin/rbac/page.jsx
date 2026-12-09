@@ -6,6 +6,7 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
+import { isValidEmail } from '@/lib/validators';
 
 const EMPTY_USER = { fullName: '', email: '', password: '', role: '', isActive: true };
 
@@ -77,8 +78,12 @@ export default function RbacManagementPage() {
   const saveUser = async (e) => {
     e.preventDefault();
     setUserErrors(true);
-    if (!userForm.fullName.trim() || !userForm.email.trim() || (!editingUserId && !userForm.password.trim())) {
-      toast.error('Please fill in all required staff account fields');
+    if (!userForm.fullName.trim() || !isValidEmail(userForm.email) || (!editingUserId && !userForm.password.trim())) {
+      toast.error(
+        userForm.email.trim() && !isValidEmail(userForm.email)
+          ? 'Please enter a valid staff email address'
+          : 'Please fill in all required staff account fields'
+      );
       return;
     }
     try {
@@ -153,7 +158,10 @@ export default function RbacManagementPage() {
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Email Address <span className="text-rose-500">*</span></label>
-              <input required type="email" placeholder="Email Address" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${userErrors && !userForm.email.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'}`} />
+              <input required type="email" placeholder="Email Address" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${userErrors && !isValidEmail(userForm.email) ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'}`} />
+              {userErrors && !isValidEmail(userForm.email) && (
+                <p className="text-[11px] text-rose-600 mt-1">Valid email address is required</p>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Password {!editingUserId && <span className="text-rose-500">*</span>}</label>

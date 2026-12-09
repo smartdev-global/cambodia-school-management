@@ -17,5 +17,6 @@ export { WebsiteMedia } from './WebsiteMedia.js';
 export { WebsiteDocument } from './WebsiteDocument.js';
 export { WebsiteInquiry } from './WebsiteInquiry.js';
 export { WebsiteForm } from './WebsiteForm.js';
+export { CambodiaAddress } from './CambodiaAddress.js';
 export { WebsiteSeo } from './WebsiteSeo.js';
 export { WebsiteRevision } from './WebsiteRevision.js';

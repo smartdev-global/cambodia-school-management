@@ -36,11 +36,13 @@ import {
   UserCog,
   KeyRound,
   ClipboardList,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { isValidEmail } from '@/lib/validators';
 
 const SIDEBAR_MENUS = [
   {
@@ -122,6 +124,22 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordErr, setPasswordErr] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [quickQuery, setQuickQuery] = useState('');
+  const [quickOpen, setQuickOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickOpen(true);
+        document.getElementById('admin-quick-search')?.focus();
+      } else if (e.key === 'Escape') {
+        setQuickOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const routePerm = (() => {
     if (requiredPermission) return requiredPermission;
@@ -321,6 +339,46 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <div className="relative hidden xl:block w-60">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="admin-quick-search"
+                type="text"
+                value={quickQuery}
+                onFocus={() => setQuickOpen(true)}
+                onBlur={() => setTimeout(() => setQuickOpen(false), 160)}
+                onChange={(e) => {
+                  setQuickQuery(e.target.value);
+                  setQuickOpen(true);
+                }}
+                placeholder="Quick jump (Ctrl+K)..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]"
+              />
+              {quickOpen && (
+                <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 max-h-72 overflow-y-auto z-50">
+                  {SIDEBAR_MENUS.flatMap((g) => (g.children ? g.children : [g]))
+                    .filter((item) => (!item.perm || hasPermission(item.perm)) && item.label.toLowerCase().includes(quickQuery.trim().toLowerCase()))
+                    .map((item) => {
+                      const ItemIcon = item.icon;
+                      return (
+                        <button
+                          key={item.href}
+                          type="button"
+                          onMouseDown={() => {
+                            setQuickOpen(false);
+                            setQuickQuery('');
+                            router.push(item.href);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1d6ef5] flex items-center gap-2"
+                        >
+                          <ItemIcon className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
             {actions}
             <Link
               href="/"
@@ -470,8 +528,8 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               onSubmit={async (e) => {
                 e.preventDefault();
                 setProfileErr(true);
-                if (!profileForm.fullName.trim() || !profileForm.email.trim()) {
-                  toast.error('Please fill in all required profile fields');
+                if (!profileForm.fullName.trim() || !isValidEmail(profileForm.email)) {
+                  toast.error('Please enter a valid name and email address');
                   return;
                 }
                 setSavingProfile(true);
@@ -533,9 +591,12 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   value={profileForm.email}
                   onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                    profileErr && !profileForm.email.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                    profileErr && !isValidEmail(profileForm.email) ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />
+                {profileErr && !isValidEmail(profileForm.email) && (
+                  <p className="text-[11px] text-rose-600 mt-1">Please enter a valid email address</p>
+                )}
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setProfileModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">

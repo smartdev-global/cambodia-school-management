@@ -1,11 +1,12 @@
 'use client';
 
+import { MapPin, Phone, Mail, Clock, Send } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { t, resolveMediaUrl } from '@/lib/api';
 import { InquiryForm } from './InquiryForm';
 import { ContentBlocksView } from './ContentBlocksView';
 
-export function CmsPageView({ page }) {
+export function CmsPageView({ page, settings = null }) {
   const { lang } = useLanguage();
 
   return (
@@ -41,6 +42,69 @@ export function CmsPageView({ page }) {
             />
           )}
         </div>
+
+        {page.template === 'contact' && settings && (
+          <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="text-lg font-extrabold text-[#0a2558]">
+                {lang === 'km' ? 'ព័ត៌មានទំនាក់ទំនងសាលារៀន' : 'Campus Contact Details'}
+              </h3>
+              <div className="space-y-3 text-sm text-slate-600">
+                {t(settings.address, lang) && (
+                  <div className="flex items-start gap-3">
+                    <MapPin className="w-4 h-4 text-[#1d6ef5] shrink-0 mt-1" />
+                    <span>{t(settings.address, lang)}</span>
+                  </div>
+                )}
+                {settings.phone && (
+                  <div className="flex items-center gap-3">
+                    <Phone className="w-4 h-4 text-[#1d6ef5] shrink-0" />
+                    <a href={`tel:${settings.phone}`} className="font-semibold text-slate-800 hover:text-[#1d6ef5]">
+                      {settings.phone}
+                    </a>
+                  </div>
+                )}
+                {settings.email && (
+                  <div className="flex items-center gap-3">
+                    <Mail className="w-4 h-4 text-[#1d6ef5] shrink-0" />
+                    <a href={`mailto:${settings.email}`} className="font-semibold text-slate-800 hover:text-[#1d6ef5]">
+                      {settings.email}
+                    </a>
+                  </div>
+                )}
+                {t(settings.workingHours, lang) && (
+                  <div className="flex items-center gap-3">
+                    <Clock className="w-4 h-4 text-[#1d6ef5] shrink-0" />
+                    <span>{t(settings.workingHours, lang)}</span>
+                  </div>
+                )}
+              </div>
+              {settings.socialLinks?.telegram && (
+                <a
+                  href={settings.socialLinks.telegram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-bold shadow-sm transition"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {lang === 'km' ? 'ទាក់ទងតាម Telegram' : 'Chat with Us on Telegram'}
+                </a>
+              )}
+            </div>
+
+            {settings.mapEmbedUrl && (
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm min-h-[280px]">
+                <iframe
+                  src={settings.mapEmbedUrl}
+                  title="School Campus Map"
+                  className="w-full h-full min-h-[280px] border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {(page.formSlug || page.template === 'contact' || page.template === 'admissions') && (
           <div className="mt-8">

@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { Lock, Mail, ArrowRight, Eye, EyeOff, ShieldCheck, Globe, LayoutTemplate } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
+import { isValidEmail } from '@/lib/validators';
 
 const DEMO_ACCOUNTS = [
   { label: 'Super Admin', email: 'admin@cambodiaschool.edu.kh', pass: 'Admin@123' },
@@ -25,7 +26,7 @@ export default function AdminLoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
-  const emailInvalid = showErrors && !email.trim();
+  const emailInvalid = showErrors && !isValidEmail(email);
   const passwordInvalid = showErrors && password.length < 6;
 
   useEffect(() => {
@@ -37,8 +38,8 @@ export default function AdminLoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setShowErrors(true);
-    if (!email.trim() || password.length < 6) {
-      toast.error('Please enter your email and password (min 6 chars)');
+    if (!isValidEmail(email) || password.length < 6) {
+      toast.error('Please enter a valid email address and password (min 6 chars)');
       return;
     }
     setSubmitting(true);

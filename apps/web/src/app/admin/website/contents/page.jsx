@@ -117,7 +117,7 @@ export default function ContentManagementPage() {
     setStep(2);
   };
 
-  const save = async (e) => {
+  const save = async (e, publishNow = false) => {
     if (e) e.preventDefault();
     try {
       const serializedBody = blocksToBilingualHtml(blocks);
@@ -127,12 +127,24 @@ export default function ContentManagementPage() {
         contentBlocks: blocks,
         categoryId: form.categoryId || null,
       };
+      let savedId = editing;
       if (editing === 'new') {
-        await adminFetch('/admin/website/contents', { method: 'POST', body: JSON.stringify(payload) });
-        toast.success('Content created');
+        const res = await adminFetch('/admin/website/contents', { method: 'POST', body: JSON.stringify(payload) });
+        savedId = res.data?._id;
       } else {
         await adminFetch(`/admin/website/contents/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
-        toast.success('Content updated');
+      }
+      if (publishNow && savedId && hasPermission('website.content.publish')) {
+        if (hasPermission('website.content.approve')) {
+          await adminFetch(`/admin/website/contents/${savedId}/approve`, {
+            method: 'PATCH',
+            body: JSON.stringify({ approvalStatus: 'approved' }),
+          });
+        }
+        await adminFetch(`/admin/website/contents/${savedId}/publish`, { method: 'PATCH' });
+        toast.success('Content saved & published live!');
+      } else {
+        toast.success(editing === 'new' ? 'Content created' : 'Content updated');
       }
       setEditing(null);
       load();
@@ -291,11 +303,20 @@ export default function ContentManagementPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={save}
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition"
+                    onClick={(e) => save(e, false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition"
                   >
-                    Submit &amp; Save
+                    Save Draft
                   </button>
+                  {hasPermission('website.content.publish') && (
+                    <button
+                      type="button"
+                      onClick={(e) => save(e, true)}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                    >
+                      Save &amp; Publish Live
+                    </button>
+                  )}
                 </>
               )}
             </div>

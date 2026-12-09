@@ -42,6 +42,7 @@ import {
   updateForm,
   resetFormTemplate,
   deleteForm,
+  syncCambodiaAddresses,
 } from '../../controllers/adminCmsController.js';
 import {
   listAllPermissions,
@@ -143,6 +144,7 @@ router.delete('/website/seo/:id', requirePermission('website.seo.manage'), seoCr
 // Settings
 router.get('/website/settings', requirePermission('website.view'), getAdminSettings);
 router.put('/website/settings', requirePermission('website.settings.manage'), updateAdminSettings);
+router.post('/website/cambodia-addresses/sync', requirePermission('website.settings.manage'), syncCambodiaAddresses);
 
 // Inquiries
 router.get('/website/inquiries', requirePermission('website.inquiries.manage'), inquiryCrud.list);

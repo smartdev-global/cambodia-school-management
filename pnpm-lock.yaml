@@ -10,6 +10,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@sothikhorn/cambodia-gazetteer':
+        specifier: ^2.2.0
+        version: 2.2.0
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3
@@ -642,6 +645,10 @@ packages:
 
   '@sinonjs/fake-timers@10.3.0':
     resolution: {integrity: sha512-V4BG07kuYSUkTCSBHG8G8TNhM+F19jXFWnQtzj+we8DrkpSBCee9Z3Ms8yiGer/dlmhe35/Xdgyo3/0rQKg7YA==}
+
+  '@sothikhorn/cambodia-gazetteer@2.2.0':
+    resolution: {integrity: sha512-grumks9wwddA9qUSE9i5rI5HyFEk3hf6kYxQUYaH29lNyyCwFfG6BdYZNEvo1ECO1Zsm6OGj7lTuUk3RnHOdjg==}
+    engines: {node: '>=18'}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -3337,6 +3344,8 @@ snapshots:
   '@sinonjs/fake-timers@10.3.0':
     dependencies:
       '@sinonjs/commons': 3.0.1
+
+  '@sothikhorn/cambodia-gazetteer@2.2.0': {}
 
   '@standard-schema/spec@1.1.0': {}
 

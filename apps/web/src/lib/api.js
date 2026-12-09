@@ -21,6 +21,7 @@ export async function fetchPublicApi(path, { tags = ['cms'], revalidate = 30 } =
   try {
     const res = await fetch(`${API_BASE}/public${path}`, {
       next: { tags, revalidate },
+      signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;
     return await res.json();

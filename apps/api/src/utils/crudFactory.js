@@ -27,6 +27,9 @@ export function createCrudHandlers({
         if (req.query.department) filter.department = req.query.department;
         if (req.query.tuitionStatus) filter.tuitionStatus = req.query.tuitionStatus;
         if (req.query.enrollmentStatus) filter.enrollmentStatus = req.query.enrollmentStatus;
+        if (req.query.studyShift) filter.studyShift = req.query.studyShift;
+        if (req.query.programTrack) filter.programTrack = req.query.programTrack;
+        if (req.query.gradeLevel) filter.gradeLevel = req.query.gradeLevel;
         if (req.query.isPublicApproved === 'true' || req.query.isPublicApproved === 'false') {
           filter.isPublicApproved = req.query.isPublicApproved === 'true';
         }

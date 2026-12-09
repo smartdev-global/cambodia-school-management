@@ -17,6 +17,8 @@ import {
   ArrowRight,
   ArrowUp,
   GraduationCap,
+  Send,
+  SquarePen,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { t, resolveMediaUrl } from '@/lib/api';
@@ -370,5 +372,72 @@ export function ScrollToTopButton() {
         </motion.button>
       )}
     </AnimatePresence>
+  );
+}
+
+export function FloatingContactBar({ settings }) {
+  const { lang } = useLanguage();
+  const pathname = usePathname();
+  const [hasAdminToken, setHasAdminToken] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHasAdminToken(Boolean(localStorage.getItem('school_access_token')));
+    } catch {
+      setHasAdminToken(false);
+    }
+  }, []);
+
+  const editHref =
+    pathname === '/'
+      ? '/admin/website/homepage'
+      : pathname.startsWith('/news')
+      ? '/admin/website/contents'
+      : pathname.startsWith('/events')
+      ? '/admin/website/events'
+      : pathname.startsWith('/forms')
+      ? '/admin/website/forms'
+      : pathname.startsWith('/teachers')
+      ? '/admin/school/teachers'
+      : '/admin/website/pages';
+
+  const telegramUrl = settings?.socialLinks?.telegram;
+  const phone = settings?.phone;
+  if (!telegramUrl && !phone && !hasAdminToken) return null;
+
+  return (
+    <div className="fixed bottom-5 left-5 z-40 flex flex-wrap items-center gap-2">
+      {telegramUrl && (
+        <a
+          href={telegramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-bold shadow-xl border border-white/20 transition-transform hover:-translate-y-0.5"
+        >
+          <Send className="w-3.5 h-3.5" />
+          <span>{lang === 'km' ? 'សួរតាម Telegram' : 'Telegram'}</span>
+        </a>
+      )}
+      {phone && (
+        <a
+          href={`tel:${phone}`}
+          className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-[#facc15] text-xs font-bold shadow-xl border border-white/15 transition-transform hover:-translate-y-0.5"
+          title={phone}
+        >
+          <Phone className="w-3.5 h-3.5" />
+          <span>{lang === 'km' ? 'ហៅទូរស័ព្ទ' : 'Call'}</span>
+        </a>
+      )}
+      {hasAdminToken && (
+        <Link
+          href={editHref}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#facc15] hover:bg-yellow-300 text-[#0a2558] text-xs font-extrabold shadow-xl border border-black/10 transition-transform hover:-translate-y-0.5"
+          title="Edit this section in Admin Console"
+        >
+          <SquarePen className="w-3.5 h-3.5" />
+          <span>{lang === 'km' ? 'កែប្រែទំព័រនេះ' : 'Edit Content'}</span>
+        </Link>
+      )}
+    </div>
   );
 }

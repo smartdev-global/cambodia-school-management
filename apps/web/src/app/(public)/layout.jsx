@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { fetchPublicApi, resolveMediaUrl } from '@/lib/api';
-import { PublicHeader, PublicFooter } from '@/components/public/PublicShell';
+import { PublicHeader, PublicFooter, FloatingContactBar } from '@/components/public/PublicShell';
 import { SmoothScrollProvider, PageLoader } from '@/components/public/Motion';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +46,7 @@ export default async function PublicLayout({ children }) {
         <PublicHeader settings={settings} menus={headerMenus} />
         <main className="flex-1">{children}</main>
         <PublicFooter settings={settings} footerMenus={footerMenus} />
+      <FloatingContactBar settings={settings} />
       </div>
     </SmoothScrollProvider>
   );

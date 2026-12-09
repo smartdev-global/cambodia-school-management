@@ -285,4 +285,33 @@ describe('Cambodia School CMS & API v1 Integration Tests', () => {
     assert.equal(pub.status, 200);
     assert.equal(pub.body.data.contentBlocks.length, 3);
   });
+
+  test('Email and Cambodian phone validation rejects invalid formats and accepts valid ones', async () => {
+    const badPhone = await request(app).post('/api/v1/public/inquiries').send({
+      type: 'contact',
+      fullName: 'Sokha Parent',
+      phone: 'abc-not-a-phone',
+      email: 'parent@example.com',
+      message: 'Testing invalid phone format',
+    });
+    assert.equal(badPhone.status, 400);
+
+    const badEmail = await request(app).post('/api/v1/public/inquiries').send({
+      type: 'contact',
+      fullName: 'Sokha Parent',
+      phone: '012 345 678',
+      email: 'bad@email',
+      message: 'Testing invalid email format',
+    });
+    assert.equal(badEmail.status, 400);
+
+    const valid = await request(app).post('/api/v1/public/inquiries').send({
+      type: 'contact',
+      fullName: 'Sokha Parent',
+      phone: '+855 12 345 678',
+      email: 'parent@cambodiaschool.edu.kh',
+      message: 'Valid Cambodian phone and email inquiry',
+    });
+    assert.equal(valid.status, 201);
+  });
 });

@@ -5,6 +5,7 @@ import { Send } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { t } from '@/lib/api';
+import { isValidEmail, isValidPhone } from '@/lib/validators';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 
@@ -88,17 +89,26 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
     setValues((prev) => ({ ...prev, [field.name]: val }));
   };
 
-  const isFieldInvalid = (field) => {
-    if (!showErrors) return false;
+  const getFieldError = (field) => {
+    if (!showErrors) return '';
     const val = getFieldValue(field);
-    if (field.required) {
-      if (Array.isArray(val) ? val.length === 0 : String(val ?? '').trim() === '') return true;
+    const label = t(field.label, lang) || field.name;
+    const isEmpty = Array.isArray(val) ? val.length === 0 : String(val ?? '').trim() === '';
+    if (field.required && isEmpty) {
+      return lang === 'km' ? `សូមបំពេញ ${label}` : `${label} is required`;
     }
-    if (field.type === 'email' && String(val ?? '').trim() !== '') {
-      return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val).trim());
+    if (!isEmpty && field.type === 'email' && !isValidEmail(val)) {
+      return lang === 'km' ? 'សូមបញ្ចូលអ៊ីមែលឱ្យបានត្រឹមត្រូវ' : 'Please enter a valid email address';
     }
-    return false;
+    if (!isEmpty && field.type === 'phone' && !isValidPhone(val)) {
+      return lang === 'km'
+        ? 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ (ឧ. 012 345 678 ឬ +855 23 888 999)'
+        : 'Please enter a valid phone number (e.g. 012 345 678 or +855 23 888 999)';
+    }
+    return '';
   };
+
+  const isFieldInvalid = (field) => Boolean(getFieldError(field));
 
   const fieldCls = (invalid) =>
     `w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 transition ${
@@ -113,10 +123,10 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
 
     const hasError = fields.some((f) => {
       const val = getFieldValue(f);
-      if (f.required && (Array.isArray(val) ? val.length === 0 : String(val ?? '').trim() === '')) return true;
-      if (f.type === 'email' && String(val ?? '').trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val).trim())) {
-        return true;
-      }
+      const isEmpty = Array.isArray(val) ? val.length === 0 : String(val ?? '').trim() === '';
+      if (f.required && isEmpty) return true;
+      if (!isEmpty && f.type === 'email' && !isValidEmail(val)) return true;
+      if (!isEmpty && f.type === 'phone' && !isValidPhone(val)) return true;
       return false;
     });
 
@@ -297,7 +307,7 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
 
               {invalid && (
                 <p className="text-[11px] text-rose-600 mt-1">
-                  {lang === 'km' ? `សូមបំពេញ ${label}` : `${label} is required`}
+                  {getFieldError(field)}
                 </p>
               )}
             </div>
