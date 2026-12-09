@@ -1,0 +1,2 @@
+# cambodia-school-management
+A modern and comprehensive School Website Content Management System designed for Cambodian schools. Administrators can dynamically manage website pages, school profiles, announcements, news, events, academic programs, courses, teachers, galleries, admissions, banners, menus, and contact information through a powerful admin dashboard without modifying source code. Supports Khmer and English languages with responsive design and SEO optimization.

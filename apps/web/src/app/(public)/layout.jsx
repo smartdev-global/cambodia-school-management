@@ -1,0 +1,52 @@
+import Link from 'next/link';
+import { fetchPublicApi, resolveMediaUrl } from '@/lib/api';
+import { PublicHeader, PublicFooter } from '@/components/public/PublicShell';
+import { SmoothScrollProvider, PageLoader } from '@/components/public/Motion';
+
+export const dynamic = 'force-dynamic';
+
+export default async function PublicLayout({ children }) {
+  const [settingsRes, headerRes, footerRes] = await Promise.all([
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 30 }),
+    fetchPublicApi('/menus?location=header', { tags: ['cms', 'menu'], revalidate: 30 }),
+    fetchPublicApi('/menus?location=footer', { tags: ['cms', 'menu'], revalidate: 30 }),
+  ]);
+
+  const settings = settingsRes?.data || {};
+  const headerMenus = headerRes?.data || [];
+  const footerMenus = footerRes?.data || [];
+
+  if (settings.maintenanceMode) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-[#140d36] via-[#1e1348] to-[#311e8a] text-white flex items-center justify-center p-6">
+        <div className="max-w-lg text-center space-y-4 bg-white/10 backdrop-blur border border-white/15 rounded-3xl p-10">
+          <div className="text-xs font-bold uppercase tracking-widest text-[#e6f26e]">Scheduled Maintenance</div>
+          <h1 className="text-2xl font-extrabold">{settings.schoolName?.en || 'School Website'}</h1>
+          <p className="text-sm text-slate-200">
+            Our website is currently undergoing scheduled maintenance. Please check back shortly.
+          </p>
+          <p className="text-sm text-slate-200 font-khmer">
+            គេហទំព័រកំពុងធ្វើការថែទាំប្រព័ន្ធបណ្តោះអាសន្ន។ សូមអភ័យទោសចំពោះការរអាក់រអួល។
+          </p>
+          <Link href="/admin/login" className="inline-block mt-4 text-xs font-semibold text-[#e6f26e] hover:underline">
+            Admin Login →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <SmoothScrollProvider>
+      <PageLoader
+        logoUrl={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
+        schoolName={settings?.schoolName?.en || 'RoboTech Academy Siem Reap'}
+      />
+      <div className="min-h-screen flex flex-col bg-slate-50">
+        <PublicHeader settings={settings} menus={headerMenus} />
+        <main className="flex-1">{children}</main>
+        <PublicFooter settings={settings} footerMenus={footerMenus} />
+      </div>
+    </SmoothScrollProvider>
+  );
+}

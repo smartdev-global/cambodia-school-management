@@ -1,0 +1,803 @@
+import fs from 'fs';
+import path from 'path';
+import { z } from 'zod';
+import {
+  WebsiteSettings,
+  WebsiteMenu,
+  WebsitePage,
+  WebsitePageSection,
+  WebsiteCategory,
+  WebsiteContent,
+  WebsiteBanner,
+  WebsiteEvent,
+  WebsiteGallery,
+  WebsiteGalleryItem,
+  WebsiteMedia,
+  WebsiteDocument,
+  WebsiteInquiry,
+  WebsiteForm,
+  WebsiteSeo,
+  WebsiteRevision,
+  AuditLog,
+  TeacherStaff,
+  Student,
+} from '../models/index.js';
+import { createCrudHandlers } from '../utils/crudFactory.js';
+import { sanitizeBilingualHtml } from '../utils/sanitize.js';
+import { ensureUniqueSlug } from '../utils/pagination.js';
+import { sendSuccess, sendError } from '../utils/apiResponse.js';
+import { invalidateCacheByPrefix, triggerNextRevalidate } from '../config/cache.js';
+import { logAudit } from '../middlewares/audit.js';
+import { uploadRoot } from '../middlewares/upload.js';
+import { DEFAULT_FORM_TEMPLATES, FORM_FIELD_TYPES } from '../models/WebsiteForm.js';
+
+async function saveRevision(entityType, doc, userId) {
+  const latest = await WebsiteRevision.findOne({ entityType, entityId: doc._id })
+    .sort({ version: -1 })
+    .lean();
+  const nextVersion = (latest?.version || 0) + 1;
+  await WebsiteRevision.create({
+    entityType,
+    entityId: doc._id,
+    version: nextVersion,
+    snapshot: doc.toObject(),
+    changedBy: userId || null,
+  });
+}
+
+export async function getWebsiteOverview(_req, res, next) {
+  try {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const [
+      menusTotal,
+      pagesPublished,
+      pagesDraft,
+      contentsPublished,
+      contentsPending,
+      eventsTotal,
+      galleriesTotal,
+      mediaTotal,
+      newInquiries,
+      inquiriesTotal,
+      teachersApproved,
+      teachersTotal,
+      studentsTotal,
+      recentLogs,
+      upcomingEvents,
+    ] = await Promise.all([
+      WebsiteMenu.countDocuments({ deletedAt: null }),
+      WebsitePage.countDocuments({ deletedAt: null, status: 'published' }),
+      WebsitePage.countDocuments({ deletedAt: null, status: 'draft' }),
+      WebsiteContent.countDocuments({ deletedAt: null, status: 'published' }),
+      WebsiteContent.countDocuments({ deletedAt: null, approvalStatus: 'pending_review' }),
+      WebsiteEvent.countDocuments({ deletedAt: null }),
+      WebsiteGallery.countDocuments({ deletedAt: null }),
+      WebsiteMedia.countDocuments({ deletedAt: null }),
+      WebsiteInquiry.countDocuments({ status: 'new', deletedAt: null }),
+      WebsiteInquiry.countDocuments({ deletedAt: null }),
+      TeacherStaff.countDocuments({ deletedAt: null, isPublicApproved: true }),
+      TeacherStaff.countDocuments({ deletedAt: null }),
+      Student.countDocuments({ deletedAt: null }),
+      AuditLog.find().sort({ createdAt: -1 }).limit(6).lean(),
+      WebsiteEvent.find({
+        deletedAt: null,
+        $or: [
+          { endDate: { $gte: startOfToday } },
+          { endDate: null, startDate: { $gte: startOfToday } },
+        ],
+      })
+        .sort({ startDate: 1 })
+        .limit(3)
+        .lean(),
+    ]);
+
+    return sendSuccess(res, {
+      stats: {
+        menusTotal,
+        pagesPublished,
+        pagesDraft,
+        contentsPublished,
+        contentsPending,
+        eventsTotal,
+        galleriesTotal,
+        mediaTotal,
+        newInquiries,
+        inquiriesTotal,
+        teachersApproved,
+        teachersTotal,
+        studentsTotal,
+      },
+      recentLogs,
+      upcomingEvents,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Menus
+export const menuCrud = createCrudHandlers({
+  Model: WebsiteMenu,
+  resourceName: 'menu',
+  searchFields: ['label.en', 'label.km', 'url'],
+  defaultSort: { location: 1, order: 1 },
+  populate: 'targetPageId targetCategoryId',
+});
+
+export async function reorderMenus(req, res, next) {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items)) return sendError(res, 'items array is required', 400);
+    await Promise.all(
+      items.map((item) =>
+        WebsiteMenu.updateOne(
+          { _id: item.id, deletedAt: null },
+          { order: item.order, ...(item.parentId !== undefined ? { parentId: item.parentId || null } : {}) }
+        )
+      )
+    );
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'menu']);
+    await logAudit(req, 'REORDER', 'menu', 'batch');
+    return sendSuccess(res, null, 'Menus reordered');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Pages
+export const pageCrud = createCrudHandlers({
+  Model: WebsitePage,
+  resourceName: 'page',
+  searchFields: ['title.en', 'title.km', 'slug'],
+  beforeCreate: async (payload) => {
+    payload.slug = await ensureUniqueSlug(WebsitePage, payload.slug || payload.title?.en || payload.title?.km);
+    if (payload.content) payload.content = sanitizeBilingualHtml(payload.content);
+    if (payload.status === 'published' && !payload.publishedAt) payload.publishedAt = new Date();
+    return payload;
+  },
+  beforeUpdate: async (payload) => {
+    if (payload.content) payload.content = sanitizeBilingualHtml(payload.content);
+    if (payload.status === 'published' && !payload.publishedAt) payload.publishedAt = new Date();
+    return payload;
+  },
+  afterMutation: async (doc, _action, req) => {
+    await saveRevision('page', doc, req.user?.id);
+  },
+});
+
+export async function getPageRevisions(req, res, next) {
+  try {
+    const revisions = await WebsiteRevision.find({ entityType: 'page', entityId: req.params.id })
+      .populate('changedBy', 'fullName email')
+      .sort({ version: -1 })
+      .lean();
+    return sendSuccess(res, revisions);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restorePageRevision(req, res, next) {
+  try {
+    const rev = await WebsiteRevision.findOne({
+      _id: req.params.revisionId,
+      entityType: 'page',
+      entityId: req.params.id,
+    }).lean();
+    if (!rev) return sendError(res, 'Revision not found', 404);
+
+    const page = await WebsitePage.findOne({ _id: req.params.id, deletedAt: null });
+    if (!page) return sendError(res, 'Page not found', 404);
+
+    page.title = rev.snapshot.title;
+    page.excerpt = rev.snapshot.excerpt;
+    page.content = rev.snapshot.content;
+    page.contentBlocks = rev.snapshot.contentBlocks || [];
+    page.template = rev.snapshot.template;
+    page.updatedBy = req.user?.id || null;
+    await page.save();
+    await saveRevision('page', page, req.user?.id);
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'page']);
+    return sendSuccess(res, page, 'Revision restored');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Categories
+export const categoryCrud = createCrudHandlers({
+  Model: WebsiteCategory,
+  resourceName: 'category',
+  searchFields: ['name.en', 'name.km', 'slug'],
+  defaultSort: { order: 1 },
+  populate: 'parentId',
+  beforeCreate: async (payload) => {
+    payload.slug = await ensureUniqueSlug(WebsiteCategory, payload.slug || payload.name?.en || payload.name?.km);
+    return payload;
+  },
+});
+
+// Contents (Articles, News, Announcements)
+function userHasPerm(req, perm) {
+  if (req.user?.role?.slug === 'super-admin') return true;
+  return Array.isArray(req.user?.permissions) && req.user.permissions.includes(perm);
+}
+
+export const contentCrud = createCrudHandlers({
+  Model: WebsiteContent,
+  resourceName: 'content',
+  searchFields: ['title.en', 'title.km', 'slug'],
+  populate: 'categoryId authorId',
+  beforeCreate: async (payload, req) => {
+    payload.slug = await ensureUniqueSlug(WebsiteContent, payload.slug || payload.title?.en || payload.title?.km);
+    if (payload.body) payload.body = sanitizeBilingualHtml(payload.body);
+    if (!payload.authorId) payload.authorId = req.user?.id || null;
+
+    const wantsPublish = payload.status === 'published' || payload.status === 'scheduled';
+    if (wantsPublish && !userHasPerm(req, 'website.content.publish')) {
+      payload.status = 'draft';
+    }
+    if (payload.status === 'published') {
+      if (payload.approvalStatus !== 'approved') {
+        if (userHasPerm(req, 'website.content.approve')) {
+          payload.approvalStatus = 'approved';
+          payload.approvedBy = req.user?.id || null;
+          payload.approvedAt = new Date();
+        } else {
+          const err = new Error('Content must be approved before publishing');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
+      if (!payload.publishedAt) payload.publishedAt = new Date();
+    }
+    return payload;
+  },
+  beforeUpdate: async (payload, existing, req) => {
+    if (payload.body) payload.body = sanitizeBilingualHtml(payload.body);
+    const nextStatus = payload.status ?? existing.status;
+    const wantsPublish = nextStatus === 'published' || nextStatus === 'scheduled';
+    if (payload.status && wantsPublish && !userHasPerm(req, 'website.content.publish')) {
+      const err = new Error('Forbidden: insufficient permissions to publish content');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (nextStatus === 'published') {
+      const nextApproval = payload.approvalStatus ?? existing.approvalStatus;
+      if (nextApproval !== 'approved') {
+        if (userHasPerm(req, 'website.content.approve')) {
+          payload.approvalStatus = 'approved';
+          payload.approvedBy = req.user?.id || null;
+          payload.approvedAt = new Date();
+        } else {
+          const err = new Error('Content must be approved before publishing');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
+      if (!payload.publishedAt && !existing.publishedAt) payload.publishedAt = new Date();
+    }
+    return payload;
+  },
+  afterMutation: async (doc, _action, req) => {
+    await saveRevision('content', doc, req.user?.id);
+  },
+});
+
+export async function submitContentForReview(req, res, next) {
+  try {
+    const content = await WebsiteContent.findOne({ _id: req.params.id, deletedAt: null });
+    if (!content) return sendError(res, 'Content not found', 404);
+    content.approvalStatus = 'pending_review';
+    content.updatedBy = req.user?.id || null;
+    await content.save();
+    await logAudit(req, 'SUBMIT_REVIEW', 'content', content._id);
+    return sendSuccess(res, content, 'Content submitted for review');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function approveContent(req, res, next) {
+  try {
+    const content = await WebsiteContent.findOne({ _id: req.params.id, deletedAt: null });
+    if (!content) return sendError(res, 'Content not found', 404);
+    const { approvalStatus } = req.body;
+    if (!['approved', 'rejected', 'pending_review'].includes(approvalStatus)) {
+      return sendError(res, 'Invalid approvalStatus', 400);
+    }
+    content.approvalStatus = approvalStatus;
+    if (approvalStatus === 'approved') {
+      content.approvedBy = req.user?.id || null;
+      content.approvedAt = new Date();
+    }
+    await content.save();
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'content']);
+    await logAudit(req, 'APPROVE', 'content', content._id, { approvalStatus });
+    return sendSuccess(res, content, `Content marked as ${approvalStatus}`);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function publishContent(req, res, next) {
+  try {
+    const content = await WebsiteContent.findOne({ _id: req.params.id, deletedAt: null });
+    if (!content) return sendError(res, 'Content not found', 404);
+    const { status, publishedAt } = req.body;
+    if (!['draft', 'published', 'scheduled'].includes(status)) {
+      return sendError(res, 'Invalid status', 400);
+    }
+    content.status = status;
+    if (status === 'published') {
+      content.approvalStatus = 'approved';
+      content.publishedAt = publishedAt ? new Date(publishedAt) : new Date();
+    } else if (status === 'scheduled' && publishedAt) {
+      content.publishedAt = new Date(publishedAt);
+    }
+    await content.save();
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'content']);
+    await logAudit(req, 'PUBLISH', 'content', content._id, { status });
+    return sendSuccess(res, content, `Content ${status}`);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Homepage Sections
+export const sectionCrud = createCrudHandlers({
+  Model: WebsitePageSection,
+  resourceName: 'homepage-section',
+  searchFields: ['sectionType', 'title.en', 'title.km'],
+  defaultSort: { order: 1 },
+});
+
+export async function reorderSections(req, res, next) {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items)) return sendError(res, 'items array is required', 400);
+    await Promise.all(
+      items.map((item) =>
+        WebsitePageSection.updateOne({ _id: item.id, deletedAt: null }, { order: item.order })
+      )
+    );
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'homepage']);
+    return sendSuccess(res, null, 'Homepage sections reordered');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Banners, Events, Documents, SEO
+export const bannerCrud = createCrudHandlers({
+  Model: WebsiteBanner,
+  resourceName: 'banner',
+  searchFields: ['title.en', 'title.km'],
+  defaultSort: { order: 1 },
+});
+
+export const eventCrud = createCrudHandlers({
+  Model: WebsiteEvent,
+  resourceName: 'event',
+  searchFields: ['title.en', 'title.km', 'slug'],
+  defaultSort: { startDate: 1 },
+  beforeCreate: async (payload) => {
+    payload.slug = await ensureUniqueSlug(WebsiteEvent, payload.slug || payload.title?.en || payload.title?.km);
+    return payload;
+  },
+});
+
+export const documentCrud = createCrudHandlers({
+  Model: WebsiteDocument,
+  resourceName: 'document',
+  searchFields: ['title.en', 'title.km'],
+});
+
+export const seoCrud = createCrudHandlers({
+  Model: WebsiteSeo,
+  resourceName: 'seo',
+  searchFields: ['routeKey', 'metaTitle.en', 'metaTitle.km'],
+});
+
+// Galleries & Items
+export const galleryCrud = createCrudHandlers({
+  Model: WebsiteGallery,
+  resourceName: 'gallery',
+  searchFields: ['title.en', 'title.km', 'slug'],
+  defaultSort: { order: 1, createdAt: -1 },
+  beforeCreate: async (payload) => {
+    payload.slug = await ensureUniqueSlug(WebsiteGallery, payload.slug || payload.title?.en || payload.title?.km);
+    return payload;
+  },
+});
+
+export async function listGalleryItems(req, res, next) {
+  try {
+    const items = await WebsiteGalleryItem.find({ galleryId: req.params.id, deletedAt: null })
+      .sort({ order: 1 })
+      .lean();
+    return sendSuccess(res, items);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function addGalleryItem(req, res, next) {
+  try {
+    const created = await WebsiteGalleryItem.create({
+      ...req.body,
+      galleryId: req.params.id,
+      createdBy: req.user?.id || null,
+    });
+    invalidateCacheByPrefix('public:');
+    return sendSuccess(res, created, 'Gallery item added', 201);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function removeGalleryItem(req, res, next) {
+  try {
+    await WebsiteGalleryItem.updateOne(
+      { _id: req.params.itemId, galleryId: req.params.id },
+      { deletedAt: new Date() }
+    );
+    invalidateCacheByPrefix('public:');
+    return sendSuccess(res, null, 'Gallery item removed');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Media Library
+export const mediaCrud = createCrudHandlers({
+  Model: WebsiteMedia,
+  resourceName: 'media',
+  searchFields: ['originalName', 'folder'],
+});
+
+export async function uploadMedia(req, res, next) {
+  try {
+    if (!req.file) return sendError(res, 'File is required', 400);
+    const url = `/uploads/${req.file.filename}`;
+    const media = await WebsiteMedia.create({
+      filename: req.file.filename,
+      originalName: req.file.originalname,
+      mimeType: req.file.mimetype,
+      size: req.file.size,
+      url,
+      folder: req.body.folder || 'general',
+      alt: { km: req.body.altKm || '', en: req.body.altEn || '' },
+      createdBy: req.user?.id || null,
+    });
+    await logAudit(req, 'UPLOAD', 'media', media._id, { filename: req.file.filename });
+    return sendSuccess(res, media, 'File uploaded', 201);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateMediaItem(req, res, next) {
+  try {
+    const media = await WebsiteMedia.findOne({ _id: req.params.id, deletedAt: null });
+    if (!media) return sendError(res, 'Media not found', 404);
+
+    if (req.file) {
+      const oldPath = path.join(uploadRoot, media.filename);
+      if (fs.existsSync(oldPath)) {
+        fs.unlinkSync(oldPath);
+      }
+      media.filename = req.file.filename;
+      media.mimeType = req.file.mimetype;
+      media.size = req.file.size;
+      media.url = `/uploads/${req.file.filename}`;
+      if (!req.body.originalName) {
+        media.originalName = req.file.originalname;
+      }
+    }
+
+    if (typeof req.body.originalName === 'string' && req.body.originalName.trim()) {
+      media.originalName = req.body.originalName.trim();
+    }
+    if (typeof req.body.folder === 'string' && req.body.folder.trim()) {
+      media.folder = req.body.folder.trim();
+    }
+    media.updatedBy = req.user?.id || null;
+    await media.save();
+
+    invalidateCacheByPrefix('public:');
+    await logAudit(req, 'UPDATE', 'media', media._id, { originalName: media.originalName });
+    return sendSuccess(res, media, 'Media updated');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteMediaFile(req, res, next) {
+  try {
+    const media = await WebsiteMedia.findOne({ _id: req.params.id, deletedAt: null });
+    if (!media) return sendError(res, 'Media not found', 404);
+    const filePath = path.join(uploadRoot, media.filename);
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    media.deletedAt = new Date();
+    await media.save();
+    invalidateCacheByPrefix('public:');
+    await logAudit(req, 'DELETE', 'media', media._id, { filename: media.filename });
+    return sendSuccess(res, null, 'Media deleted');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Settings
+export async function getAdminSettings(_req, res, next) {
+  try {
+    const settings = await WebsiteSettings.findOne({ key: 'default', deletedAt: null }).lean();
+    return sendSuccess(res, settings || {});
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateAdminSettings(req, res, next) {
+  try {
+    const updated = await WebsiteSettings.findOneAndUpdate(
+      { key: 'default' },
+      { ...req.body, key: 'default', updatedBy: req.user?.id || null },
+      { new: true, upsert: true }
+    );
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'settings']);
+    await logAudit(req, 'UPDATE', 'settings', updated._id);
+    return sendSuccess(res, updated, 'Website settings saved');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Inquiries
+export const inquiryUpdateSchema = z.object({
+  status: z.enum(['new', 'in_progress', 'resolved']).optional(),
+  adminNotes: z.string().max(3000).optional(),
+  handledBy: z.string().nullable().optional(),
+});
+
+export const inquiryCrud = createCrudHandlers({
+  Model: WebsiteInquiry,
+  resourceName: 'inquiry',
+  searchFields: ['fullName', 'email', 'phone', 'subject', 'studentName'],
+});
+
+export async function getContentRevisions(req, res, next) {
+  try {
+    const revisions = await WebsiteRevision.find({ entityType: 'content', entityId: req.params.id })
+      .populate('changedBy', 'fullName email')
+      .sort({ version: -1 })
+      .lean();
+    return sendSuccess(res, revisions);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restoreContentRevision(req, res, next) {
+  try {
+    const rev = await WebsiteRevision.findOne({
+      _id: req.params.revisionId,
+      entityType: 'content',
+      entityId: req.params.id,
+    }).lean();
+    if (!rev) return sendError(res, 'Revision not found', 404);
+
+    const content = await WebsiteContent.findOne({ _id: req.params.id, deletedAt: null });
+    if (!content) return sendError(res, 'Content not found', 404);
+
+    content.title = rev.snapshot.title;
+    content.excerpt = rev.snapshot.excerpt;
+    content.body = rev.snapshot.body;
+    content.contentBlocks = rev.snapshot.contentBlocks || [];
+    content.updatedBy = req.user?.id || null;
+    await content.save();
+    await saveRevision('content', content, req.user?.id);
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'content']);
+    return sendSuccess(res, content, 'Content revision restored');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function convertInquiryToStudent(req, res, next) {
+  try {
+    const inquiry = await WebsiteInquiry.findById(req.params.id);
+    if (!inquiry) return sendError(res, 'Inquiry not found', 404);
+
+    const studentName = inquiry.studentName?.trim() || inquiry.fullName;
+    const student = await Student.create({
+      studentCode: `STU-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
+      fullNameKm: studentName,
+      fullNameEn: studentName,
+      gradeLevel: inquiry.gradeApplying || 'Grade 1',
+      guardianName: inquiry.fullName,
+      guardianPhone: inquiry.phone,
+      tuitionStatus: 'unpaid',
+      enrollmentStatus: 'active',
+      createdBy: req.user?.id || null,
+    });
+
+    inquiry.status = 'resolved';
+    inquiry.handledBy = req.user?.id || null;
+    inquiry.adminNotes = `${inquiry.adminNotes ? `${inquiry.adminNotes}\n` : ''}Converted to student ${student.studentCode}`.trim();
+    await inquiry.save();
+
+    await logAudit(req, 'CONVERT_TO_STUDENT', 'inquiry', inquiry._id, { studentId: student._id, studentCode: student.studentCode });
+    return sendSuccess(res, { inquiry, student }, 'Inquiry converted to student record', 201);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Dynamic Forms
+const bilingualOptionalSchema = z.object({
+  km: z.string().optional().default(''),
+  en: z.string().optional().default(''),
+});
+
+const formFieldOptionSchema = z.object({
+  value: z.string().min(1).max(120),
+  label: bilingualOptionalSchema.optional().default({ km: '', en: '' }),
+});
+
+const formFieldSchema = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().min(1).max(120),
+  type: z.enum(FORM_FIELD_TYPES).default('short_text'),
+  label: bilingualOptionalSchema.optional().default({ km: '', en: '' }),
+  placeholder: bilingualOptionalSchema.optional().default({ km: '', en: '' }),
+  required: z.boolean().optional().default(false),
+  width: z.enum(['half', 'full']).optional().default('half'),
+  options: z.array(formFieldOptionSchema).optional().default([]),
+  sortOrder: z.number().int().optional().default(0),
+});
+
+export const websiteFormSchema = z.object({
+  slug: z.string().max(120).optional().default(''),
+  title: z.object({
+    km: z.string().optional().default(''),
+    en: z.string().min(1, 'Form title (EN) is required'),
+  }),
+  description: bilingualOptionalSchema.optional().default({ km: '', en: '' }),
+  submitLabel: bilingualOptionalSchema.optional().default({ km: '', en: 'Submit Inquiry' }),
+  successTitle: bilingualOptionalSchema.optional().default({ km: '', en: '' }),
+  successMessage: bilingualOptionalSchema.optional().default({ km: '', en: '' }),
+  inquiryType: z.enum(['contact', 'admission', 'custom']).optional().default('custom'),
+  status: z.enum(['active', 'inactive']).optional().default('active'),
+  fields: z.array(formFieldSchema).min(1, 'At least one form field is required'),
+});
+
+export async function ensureDefaultForms() {
+  for (const [slug, tpl] of Object.entries(DEFAULT_FORM_TEMPLATES)) {
+    const existing = await WebsiteForm.findOne({ slug, deletedAt: null }).lean();
+    if (!existing) {
+      await WebsiteForm.create(tpl);
+    }
+  }
+}
+
+export async function listForms(req, res, next) {
+  try {
+    await ensureDefaultForms();
+    const forms = await WebsiteForm.find({ deletedAt: null })
+      .sort({ isSystem: -1, updatedAt: -1 })
+      .lean();
+    return sendSuccess(res, forms);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getFormById(req, res, next) {
+  try {
+    const form = await WebsiteForm.findOne({ _id: req.params.id, deletedAt: null }).lean();
+    if (!form) return sendError(res, 'Form not found', 404);
+    return sendSuccess(res, form);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function createForm(req, res, next) {
+  try {
+    const payload = { ...req.body };
+    payload.slug = await ensureUniqueSlug(WebsiteForm, payload.slug || payload.title.en);
+    payload.fields = (payload.fields || []).map((f, idx) => ({ ...f, sortOrder: idx }));
+    payload.createdBy = req.user?.id || null;
+    payload.updatedBy = req.user?.id || null;
+    const created = await WebsiteForm.create(payload);
+    await logAudit(req, 'CREATE_FORM', 'form', created._id, { slug: created.slug });
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'forms']);
+    return sendSuccess(res, created, 'Dynamic form created', 201);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateForm(req, res, next) {
+  try {
+    const form = await WebsiteForm.findOne({ _id: req.params.id, deletedAt: null });
+    if (!form) return sendError(res, 'Form not found', 404);
+
+    const payload = { ...req.body };
+    if (!form.isSystem && payload.slug && payload.slug !== form.slug) {
+      payload.slug = await ensureUniqueSlug(WebsiteForm, payload.slug, form._id);
+    } else {
+      delete payload.slug;
+    }
+    payload.fields = (payload.fields || []).map((f, idx) => ({ ...f, sortOrder: idx }));
+    payload.updatedBy = req.user?.id || null;
+
+    Object.assign(form, payload);
+    await form.save();
+    await logAudit(req, 'UPDATE_FORM', 'form', form._id, { slug: form.slug });
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'forms']);
+    return sendSuccess(res, form, 'Dynamic form updated');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function resetFormTemplate(req, res, next) {
+  try {
+    const form = await WebsiteForm.findOne({ _id: req.params.id, deletedAt: null });
+    if (!form) return sendError(res, 'Form not found', 404);
+    const tpl = DEFAULT_FORM_TEMPLATES[form.slug];
+    if (!tpl) {
+      return sendError(res, 'No built-in template exists for this custom form', 400);
+    }
+    form.title = tpl.title;
+    form.description = tpl.description;
+    form.submitLabel = tpl.submitLabel;
+    form.successTitle = tpl.successTitle;
+    form.successMessage = tpl.successMessage;
+    form.fields = tpl.fields;
+    form.status = 'active';
+    form.updatedBy = req.user?.id || null;
+    await form.save();
+    await logAudit(req, 'RESET_FORM_TEMPLATE', 'form', form._id, { slug: form.slug });
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'forms']);
+    return sendSuccess(res, form, 'Form template reset to default');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteForm(req, res, next) {
+  try {
+    const form = await WebsiteForm.findOne({ _id: req.params.id, deletedAt: null });
+    if (!form) return sendError(res, 'Form not found', 404);
+    if (form.isSystem) {
+      return sendError(res, 'Built-in system forms cannot be deleted. You can edit or reset them instead.', 400);
+    }
+    form.deletedAt = new Date();
+    form.updatedBy = req.user?.id || null;
+    await form.save();
+    await logAudit(req, 'DELETE_FORM', 'form', form._id, { slug: form.slug });
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'forms']);
+    return sendSuccess(res, { id: form._id }, 'Dynamic form deleted');
+  } catch (err) {
+    return next(err);
+  }
+}

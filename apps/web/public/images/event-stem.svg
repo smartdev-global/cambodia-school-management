@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0d253b"/>
+  <circle cx="400" cy="210" r="115" stroke="#c9972c" stroke-width="6" stroke-dasharray="14 10"/>
+  <rect x="335" y="155" width="130" height="110" rx="20" fill="#1a4369" stroke="#f3e5c0" stroke-width="3"/>
+  <circle cx="375" cy="195" r="12" fill="#e2b44e"/>
+  <circle cx="425" cy="195" r="12" fill="#e2b44e"/>
+  <rect x="368" y="225" width="64" height="12" rx="6" fill="#f3e5c0"/>
+  <text x="400" y="415" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="26" font-weight="700">Annual STEM &amp; Robotics Fair</text>
+</svg>

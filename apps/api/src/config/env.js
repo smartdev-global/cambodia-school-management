@@ -1,0 +1,23 @@
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+export const env = {
+  port: Number(process.env.PORT || 5000),
+  nodeEnv: process.env.NODE_ENV || 'development',
+  mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cambodia_school_cms',
+  jwtSecret: process.env.JWT_SECRET || 'dev-school-cms-jwt-secret-key-2026',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'dev-school-cms-refresh-secret-key-2026',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+  uploadDir: process.env.UPLOAD_DIR || 'uploads',
+  maxFileSizeMb: Number(process.env.MAX_FILE_SIZE_MB || 10),
+  nextRevalidateUrl: process.env.NEXT_REVALIDATE_URL || 'http://localhost:3000/api/revalidate',
+  revalidateSecret: process.env.REVALIDATE_SECRET || 'school-cms-revalidate-secret',
+};

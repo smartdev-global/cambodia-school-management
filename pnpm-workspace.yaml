@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+onlyBuiltDependencies:
+  - mongodb-memory-server
+  - sharp
+ignoredBuiltDependencies:
+  - "@scarf/scarf"

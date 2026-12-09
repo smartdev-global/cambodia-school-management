@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" fill="none">
+  <rect width="500" height="500" fill="#112f4b"/>
+  <circle cx="250" cy="180" r="72" fill="#f3e5c0"/>
+  <path d="M135 420c0-64 52-115 115-115s115 51 115 115" fill="#38bdf8" fill-opacity="0.75"/>
+  <text x="250" y="468" text-anchor="middle" fill="#f3e5c0" font-family="sans-serif" font-size="20" font-weight="700">Senior STEM Teacher</text>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0f2942"/>
+  <circle cx="660" cy="100" r="140" fill="#c9972c" fill-opacity="0.18"/>
+  <circle cx="400" cy="210" r="90" fill="#c9972c"/>
+  <circle cx="400" cy="210" r="70" fill="#f3e5c0"/>
+  <path d="M355 290l45-25 45 25v110l-45-30-45 30V290z" fill="#e2b44e"/>
+  <text x="400" y="222" text-anchor="middle" fill="#0f2942" font-family="sans-serif" font-size="42" font-weight="800">1st</text>
+  <text x="400" y="445" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="24" font-weight="700">National Math Olympiad Gold</text>
+</svg>

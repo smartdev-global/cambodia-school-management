@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0a1d30"/>
+  <circle cx="400" cy="220" r="80" fill="#c9972c"/>
+  <polygon points="380,185 440,220 380,255" fill="#0f2942"/>
+  <text x="400" y="425" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="24" font-weight="700">Campus Virtual Tour 2026</text>
+</svg>

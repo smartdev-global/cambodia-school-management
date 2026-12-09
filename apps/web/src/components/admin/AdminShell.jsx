@@ -1,0 +1,668 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AdminPageTransition } from './AdminMotion';
+import { ImageUploadField } from './ImageUploadField';
+import {
+  LayoutDashboard,
+  Menu as MenuIcon,
+  FileText,
+  FolderTree,
+  Newspaper,
+  LayoutTemplate,
+  Image as ImageIcon,
+  CalendarDays,
+  Images,
+  FolderOpen,
+  FileSpreadsheet,
+  Inbox,
+  SearchCheck,
+  Settings,
+  Users,
+  GraduationCap,
+  ShieldCheck,
+  LogOut,
+  ExternalLink,
+  Globe,
+  X,
+  ChevronDown,
+  Layers,
+  PenTool,
+  Sliders,
+  School,
+  UserCog,
+  KeyRound,
+  ClipboardList,
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { useToast } from '@/context/ToastContext';
+import { adminFetch, resolveMediaUrl } from '@/lib/api';
+
+const SIDEBAR_MENUS = [
+  {
+    id: 'overview',
+    label: 'Website Overview',
+    href: '/admin/website',
+    icon: LayoutDashboard,
+    perm: 'website.view',
+  },
+  {
+    id: 'structure',
+    label: 'Website Structure',
+    icon: Layers,
+    children: [
+      { label: 'Menu Management', href: '/admin/website/menus', icon: MenuIcon, perm: 'website.menu.view' },
+      { label: 'Page Management', href: '/admin/website/pages', icon: FileText, perm: 'website.page.view' },
+      { label: 'Homepage Builder', href: '/admin/website/homepage', icon: LayoutTemplate, perm: 'website.view' },
+      { label: 'Banner Management', href: '/admin/website/banners', icon: ImageIcon, perm: 'website.view' },
+    ],
+  },
+  {
+    id: 'content',
+    label: 'Content & Media',
+    icon: PenTool,
+    children: [
+      { label: 'Category Management', href: '/admin/website/categories', icon: FolderTree, perm: 'website.view' },
+      { label: 'Content Management', href: '/admin/website/contents', icon: Newspaper, perm: 'website.view' },
+      { label: 'News & Events', href: '/admin/website/events', icon: CalendarDays, perm: 'website.view' },
+      { label: 'Gallery Management', href: '/admin/website/galleries', icon: Images, perm: 'website.view' },
+      { label: 'Media Library', href: '/admin/website/media', icon: FolderOpen, perm: 'website.view' },
+      { label: 'Document Management', href: '/admin/website/documents', icon: FileSpreadsheet, perm: 'website.view' },
+    ],
+  },
+  {
+    id: 'inquiries-seo',
+    label: 'Inquiries & Settings',
+    icon: Sliders,
+    children: [
+      { label: 'Contact Inquiries', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage' },
+      { label: 'Dynamic Forms', href: '/admin/website/forms', icon: ClipboardList, perm: 'website.inquiries.manage' },
+      { label: 'SEO Management', href: '/admin/website/seo', icon: SearchCheck, perm: 'website.seo.manage' },
+      { label: 'Website Settings', href: '/admin/website/settings', icon: Settings, perm: 'website.settings.manage' },
+    ],
+  },
+  {
+    id: 'school',
+    label: 'School Management',
+    icon: School,
+    children: [
+      { label: 'Teachers & Staff', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Students (Private)', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
+    ],
+  },
+  {
+    id: 'rbac',
+    label: 'Roles & Permissions',
+    href: '/admin/rbac',
+    icon: ShieldCheck,
+    perm: 'rbac.manage',
+  },
+];
+
+export function AdminShell({ title, subtitle, actions, requiredPermission, children }) {
+  const { user, loading, logout, refreshUser, hasPermission } = useAuth();
+  const { lang, toggleLang } = useLanguage();
+  const { toast } = useToast();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState({ fullName: '', email: '', avatarUrl: '' });
+  const [profileErr, setProfileErr] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [passwordErr, setPasswordErr] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const routePerm = (() => {
+    if (requiredPermission) return requiredPermission;
+    for (const m of SIDEBAR_MENUS) {
+      if (m.href === pathname) return m.perm;
+      const child = m.children?.find((c) => c.href === pathname);
+      if (child) return child.perm;
+    }
+    return null;
+  })();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace('/admin/login');
+    }
+  }, [loading, user, router]);
+
+  // Auto-expand only the parent menu that contains the current route
+  useEffect(() => {
+    const activeParent = SIDEBAR_MENUS.find((m) =>
+      m.children?.some((c) => pathname === c.href)
+    );
+    setOpenMenuId(activeParent ? activeParent.id : null);
+  }, [pathname]);
+
+  const toggleMenu = (id) => {
+    setOpenMenuId((prev) => (prev === id ? null : id));
+  };
+
+  if (loading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="animate-pulse text-slate-500 text-sm font-medium">Loading Admin Console...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed lg:sticky lg:top-0 lg:h-screen lg:shrink-0 inset-y-0 left-0 z-50 w-68 bg-gradient-to-b from-[#0a2558] to-[#06183b] text-slate-200 flex flex-col transition-transform duration-200 border-r border-white/10 shadow-xl ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="h-18 px-5 py-3 flex items-center justify-between border-b border-white/10 shrink-0">
+          <Link href="/admin/website" className="flex items-center gap-3">
+            <img
+              src="/images/school-logo.jpg"
+              alt="SmartEdu School"
+              className="w-10 h-10 rounded-xl object-cover border-2 border-[#facc15]/70 shadow-sm shrink-0"
+            />
+            <div>
+              <div className="text-sm font-extrabold text-white leading-tight tracking-tight">SmartEdu</div>
+              <div className="text-[11px] text-[#facc15] font-medium">School Management</div>
+            </div>
+          </Link>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-300">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Collapsible Main & Sub Navigation */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+          {SIDEBAR_MENUS.map((menu) => {
+            const MainIcon = menu.icon;
+
+            // Direct single link
+            if (menu.href) {
+              if (menu.perm && !hasPermission(menu.perm)) return null;
+              const active = pathname === menu.href;
+              return (
+                <Link
+                  key={menu.id}
+                  href={menu.href}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+                    active
+                      ? 'bg-[#1d6ef5] text-white shadow-md shadow-blue-950/40'
+                      : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <MainIcon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{menu.label}</span>
+                </Link>
+              );
+            }
+
+            // Dropdown parent menu with sub-items
+            const visibleChildren = (menu.children || []).filter(
+              (c) => !c.perm || hasPermission(c.perm)
+            );
+            if (visibleChildren.length === 0) return null;
+
+            const isChildActive = visibleChildren.some((c) => pathname === c.href);
+            const isOpen = openMenuId === menu.id;
+
+            return (
+              <div key={menu.id} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleMenu(menu.id)}
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+                    isChildActive
+                      ? 'bg-white/10 text-white'
+                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <MainIcon className={`w-4 h-4 shrink-0 ${isChildActive ? 'text-blue-400' : ''}`} />
+                    <span className="truncate">{menu.label}</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-blue-400' : ''
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden ml-4 pl-3 border-l border-slate-800 space-y-0.5 py-0.5"
+                    >
+                      {visibleChildren.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const active = pathname === sub.href;
+                        return (
+                          <Link
+                            key={sub.href}
+                            href={sub.href}
+                            onClick={() => setSidebarOpen(false)}
+                            className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all ${
+                              active
+                                ? 'bg-[#1d6ef5] text-white font-semibold shadow-md shadow-blue-950/40'
+                                : 'text-slate-300/80 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            <SubIcon className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
+                            <span className="truncate">{sub.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Tagline + Sign Out (Pic 1) */}
+        <div className="p-4 border-t border-white/10 bg-black/15 shrink-0 space-y-3">
+          <div className="text-center">
+            <div className="text-xs font-bold text-[#facc15]">Better Education</div>
+            <div className="text-[11px] text-slate-300/80">A Brighter Future</div>
+          </div>
+          <button
+            onClick={() => {
+              logout();
+              router.push('/admin/login');
+            }}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign Out
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0 bg-[#f4f7fc]">
+        <header className="h-16 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 lg:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600"
+            >
+              <MenuIcon className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
+              <span className="hidden sm:inline font-medium text-slate-500">Admin Console</span>
+              <span className="hidden sm:inline">/</span>
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs truncate">
+                {title}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {actions}
+            <Link
+              href="/"
+              target="_blank"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
+            >
+              Public Website <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+            </Link>
+            <button
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1 rounded-full bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold"
+              title="Toggle Language"
+            >
+              <span className={`px-2.5 py-1 rounded-full transition ${lang === 'en' ? 'bg-[#2563eb] text-white shadow-sm' : 'text-slate-600'}`}>
+                English
+              </span>
+              <span className={`px-2.5 py-1 rounded-full font-khmer transition ${lang === 'km' ? 'bg-[#2563eb] text-white shadow-sm' : 'text-slate-600'}`}>
+                ខ្មែរ
+              </span>
+            </button>
+            <div className="relative hidden md:block pl-2 border-l border-slate-200">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((v) => !v)}
+                className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-slate-100 transition"
+              >
+                {user.avatarUrl ? (
+                  <img
+                    src={resolveMediaUrl(user.avatarUrl)}
+                    alt={user.fullName}
+                    className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0a2558] to-[#1d6ef5] text-[#facc15] flex items-center justify-center text-xs font-extrabold shrink-0">
+                    {user.fullName?.charAt(0) || 'A'}
+                  </div>
+                )}
+                <div className="leading-tight text-left">
+                  <div className="text-xs font-bold text-slate-800 max-w-[110px] truncate">{user.fullName}</div>
+                  <div className="text-[10px] text-slate-500">{user.role?.name}</div>
+                </div>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              <AnimatePresence>
+                {profileOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                    transition={{ duration: 0.18 }}
+                    className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setProfileForm({
+                          fullName: user.fullName || '',
+                          email: user.email || '',
+                          avatarUrl: user.avatarUrl || '',
+                        });
+                        setProfileErr(false);
+                        setProfileModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <UserCog className="w-3.5 h-3.5 text-[#1d6ef5]" /> Edit Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                        setPasswordErr(false);
+                        setPasswordModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <KeyRound className="w-3.5 h-3.5 text-[#1d6ef5]" /> Change Password
+                    </button>
+                    {hasPermission('website.settings.manage') && (
+                      <Link
+                        href="/admin/website/settings"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Settings className="w-3.5 h-3.5 text-[#1d6ef5]" /> Website Settings
+                      </Link>
+                    )}
+                    <div className="my-1 border-t border-slate-100" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        logout();
+                        router.push('/admin/login');
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Sign Out
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+          <AdminPageTransition routeKey={pathname}>
+            {routePerm && !hasPermission(routePerm) ? (
+              <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center max-w-lg mx-auto mt-10 shadow-sm">
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <h2 className="text-base font-bold text-slate-900">Access Denied</h2>
+                <p className="text-sm text-slate-600 mt-1">
+                  Your role ({user.role?.name}) does not have permission (<code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded">{routePerm}</code>) to view this module.
+                </p>
+                <Link
+                  href="/admin/website"
+                  className="inline-flex items-center gap-1.5 mt-5 px-4 py-2 rounded-xl bg-[#0a2558] text-white text-xs font-semibold hover:bg-[#154296]"
+                >
+                  Back to Overview
+                </Link>
+              </div>
+            ) : (
+              children
+            )}
+          </AdminPageTransition>
+        </main>
+      </div>
+
+      {/* EDIT PROFILE MODAL */}
+      <AnimatePresence>
+        {profileModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            onClick={() => setProfileModalOpen(false)}
+          >
+            <motion.form
+              noValidate
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setProfileErr(true);
+                if (!profileForm.fullName.trim() || !profileForm.email.trim()) {
+                  toast.error('Please fill in all required profile fields');
+                  return;
+                }
+                setSavingProfile(true);
+                try {
+                  await adminFetch('/auth/profile', {
+                    method: 'PUT',
+                    body: JSON.stringify(profileForm),
+                  });
+                  await refreshUser();
+                  toast.success('Profile updated');
+                  setProfileModalOpen(false);
+                } catch (err) {
+                  toast.error(err.message);
+                } finally {
+                  setSavingProfile(false);
+                }
+              }}
+              initial={{ opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 10 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-bold text-[#0a2558]">Edit Profile</h3>
+                <button type="button" onClick={() => setProfileModalOpen(false)} className="text-slate-400 hover:text-slate-700">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <ImageUploadField
+                label="Profile Photo (Optional)"
+                folder="avatars"
+                uploadEndpoint="/auth/avatar"
+                value={profileForm.avatarUrl}
+                onChange={(url) => setProfileForm({ ...profileForm, avatarUrl: url })}
+              />
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Full Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={profileForm.fullName}
+                  onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                  className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                    profileErr && !profileForm.fullName.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Email Address <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={profileForm.email}
+                  onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                  className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                    profileErr && !profileForm.email.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                  }`}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setProfileModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  Cancel
+                </button>
+                <button type="submit" disabled={savingProfile} className="px-4 py-2 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-60 transition">
+                  {savingProfile ? 'Saving...' : 'Save Profile'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* CHANGE PASSWORD MODAL */}
+      <AnimatePresence>
+        {passwordModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            onClick={() => setPasswordModalOpen(false)}
+          >
+            <motion.form
+              noValidate
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPasswordErr(true);
+                if (
+                  passwordForm.currentPassword.length < 6 ||
+                  passwordForm.newPassword.length < 6 ||
+                  passwordForm.newPassword !== passwordForm.confirmPassword
+                ) {
+                  toast.error(
+                    passwordForm.newPassword !== passwordForm.confirmPassword
+                      ? 'New passwords do not match'
+                      : 'Please fill in all password fields (min 6 chars)'
+                  );
+                  return;
+                }
+                setSavingPassword(true);
+                try {
+                  await adminFetch('/auth/password', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                      currentPassword: passwordForm.currentPassword,
+                      newPassword: passwordForm.newPassword,
+                    }),
+                  });
+                  toast.success('Password changed successfully');
+                  setPasswordModalOpen(false);
+                } catch (err) {
+                  toast.error(err.message);
+                } finally {
+                  setSavingPassword(false);
+                }
+              }}
+              initial={{ opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 10 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-bold text-[#0a2558]">Change Password</h3>
+                <button type="button" onClick={() => setPasswordModalOpen(false)} className="text-slate-400 hover:text-slate-700">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Current Password <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={passwordForm.currentPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                  className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                    passwordErr && passwordForm.currentPassword.length < 6 ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  New Password <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={passwordForm.newPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                  className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                    passwordErr && passwordForm.newPassword.length < 6 ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Confirm New Password <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                  className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                    passwordErr && (passwordForm.confirmPassword.length < 6 || passwordForm.confirmPassword !== passwordForm.newPassword)
+                      ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                      : 'border-slate-300 focus:ring-[#1d6ef5]'
+                  }`}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setPasswordModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  Cancel
+                </button>
+                <button type="submit" disabled={savingPassword} className="px-4 py-2 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-60 transition">
+                  {savingPassword ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

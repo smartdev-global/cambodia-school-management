@@ -1,0 +1,560 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import gsap from 'gsap';
+import { motion } from 'framer-motion';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+} from 'recharts';
+import {
+  FileText,
+  Newspaper,
+  Inbox,
+  Users,
+  GraduationCap,
+  CalendarDays,
+  Plus,
+  ArrowRight,
+  ExternalLink,
+  Sparkles,
+  Zap,
+  TrendingUp,
+  Activity,
+} from 'lucide-react';
+import { AdminShell } from '@/components/admin/AdminShell';
+import { AdminCard, AdminCounter } from '@/components/admin/AdminMotion';
+import { adminFetch } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
+
+function formatAuditAction(action = '', resource = '') {
+  const clean = String(action)
+    .toLowerCase()
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+  return clean || resource || 'Activity';
+}
+
+function MiniSparkline({ color = '#1d6ef5', points = '0,22 18,16 34,20 52,10 70,14 88,4' }) {
+  return (
+    <svg viewBox="0 0 92 28" className="w-14 h-6 shrink-0 overflow-visible">
+      <polyline
+        fill="none"
+        stroke={color}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+    </svg>
+  );
+}
+
+export default function WebsiteOverviewPage() {
+  const { hasPermission } = useAuth();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const heroRef = useRef(null);
+
+  useEffect(() => {
+    adminFetch('/admin/website/overview')
+      .then((res) => setData(res.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (loading || !heroRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.dash-hero-item', {
+        y: 18,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    }, heroRef);
+    return () => ctx.revert();
+  }, [loading]);
+
+  const stats = data?.stats || {};
+  const upcomingEvents = data?.upcomingEvents || [];
+  const recentLogs = data?.recentLogs || [];
+
+  const kpiCards = [
+    {
+      label: 'Total Students',
+      value: stats.studentsTotal ?? 0,
+      badge: 'Private',
+      icon: GraduationCap,
+      href: '/admin/school/students',
+      iconBg: 'bg-[#1d6ef5] text-white',
+      sparkColor: '#1d6ef5',
+      points: '0,22 18,17 34,19 52,11 70,13 88,5',
+      perm: 'school.students.manage',
+    },
+    {
+      label: 'Public Teachers',
+      value: stats.teachersApproved ?? 0,
+      badge: `${stats.teachersTotal ?? 0} total`,
+      icon: Users,
+      href: '/admin/school/teachers',
+      iconBg: 'bg-indigo-600 text-white',
+      sparkColor: '#6366f1',
+      points: '0,20 18,22 34,14 52,16 70,9 88,6',
+      perm: 'school.teachers.manage',
+    },
+    {
+      label: 'Published Pages',
+      value: stats.pagesPublished ?? 0,
+      badge: `${stats.contentsPublished ?? 0} articles`,
+      icon: FileText,
+      href: '/admin/website/pages',
+      iconBg: 'bg-emerald-500 text-white',
+      sparkColor: '#10b981',
+      points: '0,24 18,18 34,20 52,12 70,8 88,4',
+      perm: 'website.page.view',
+    },
+    {
+      label: 'New Inquiries',
+      value: stats.newInquiries ?? 0,
+      badge: `${stats.inquiriesTotal ?? 0} total`,
+      icon: Inbox,
+      href: '/admin/website/inquiries',
+      iconBg: 'bg-amber-500 text-white',
+      sparkColor: '#f59e0b',
+      points: '0,18 18,21 34,13 52,17 70,10 88,7',
+      perm: 'website.inquiries.manage',
+    },
+  ].filter((c) => !c.perm || hasPermission(c.perm));
+
+  const quickActions = [
+    {
+      label: 'New Page',
+      href: '/admin/website/pages',
+      icon: FileText,
+      tileBg: 'bg-blue-50 text-[#1d6ef5] border-blue-100',
+      perm: 'website.page.create',
+    },
+    {
+      label: 'New Article',
+      href: '/admin/website/contents',
+      icon: Newspaper,
+      tileBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+      perm: 'website.content.create',
+    },
+    {
+      label: 'Add Event',
+      href: '/admin/website/events',
+      icon: CalendarDays,
+      tileBg: 'bg-indigo-50 text-indigo-600 border-indigo-100',
+      perm: 'website.content.create',
+    },
+    {
+      label: 'Enroll Student',
+      href: '/admin/school/students',
+      icon: Plus,
+      tileBg: 'bg-amber-50 text-amber-600 border-amber-100',
+      perm: 'school.students.manage',
+    },
+  ].filter((q) => !q.perm || hasPermission(q.perm));
+
+  const areaData = [
+    { name: 'Pages', count: stats.pagesPublished || 0 },
+    { name: 'Articles', count: stats.contentsPublished || 0 },
+    { name: 'Menus', count: stats.menusTotal || 0 },
+    { name: 'Events', count: stats.eventsTotal || 0 },
+    { name: 'Media', count: stats.mediaTotal || 0 },
+    { name: 'Inquiries', count: stats.inquiriesTotal || 0 },
+  ];
+
+  const breakdown = [
+    { name: 'Pages', val: stats.pagesPublished || 0, color: '#1d6ef5', dot: 'bg-[#1d6ef5]' },
+    { name: 'Articles', val: stats.contentsPublished || 0, color: '#10b981', dot: 'bg-emerald-500' },
+    { name: 'Events', val: stats.eventsTotal || 0, color: '#facc15', dot: 'bg-[#facc15]' },
+    { name: 'Media', val: stats.mediaTotal || 0, color: '#0a2558', dot: 'bg-[#0a2558]' },
+  ];
+
+  return (
+    <AdminShell
+      title="Dashboard"
+      subtitle="SmartEdu School Management & Dynamic Website CMS"
+    >
+      {loading ? (
+        <div className="space-y-5">
+          <div className="h-44 rounded-3xl bg-white border border-slate-200 animate-pulse" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="h-28 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="h-56 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* HERO WELCOME BANNER */}
+          <div
+            ref={heroRef}
+            className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-7 lg:p-9 shadow-lg"
+          >
+            <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
+            <div className="pointer-events-none absolute right-24 bottom-0 w-44 h-44 rounded-full bg-[#facc15]/20 blur-2xl" />
+            <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="max-w-2xl">
+                <span className="dash-hero-item inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-[#facc15] mb-3">
+                  <Sparkles className="w-3.5 h-3.5" /> Integrated School &amp; CMS Console
+                </span>
+                <h1 className="dash-hero-item text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+                  Welcome to <span className="text-[#facc15]">SmartEdu</span> School Management System
+                </h1>
+                <p className="dash-hero-item text-sm text-blue-100/90 mt-2 max-w-xl">
+                  Manage your dynamic bilingual school website, academic events, admissions inquiries, and private student records in one unified workspace.
+                </p>
+                <div className="dash-hero-item mt-5 flex flex-wrap gap-3">
+                  <Link
+                    href="/admin/website/contents"
+                    className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#facc15] hover:bg-yellow-300 hover:-translate-y-0.5 text-[#0a2558] text-xs font-extrabold shadow-md transition-all"
+                  >
+                    Get Started <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </Link>
+                  <Link
+                    href="/"
+                    target="_blank"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> View Public Site
+                  </Link>
+                </div>
+              </div>
+              <div className="dash-hero-item hidden lg:grid grid-cols-2 gap-2.5 w-full max-w-[330px] shrink-0">
+                <Link
+                  href="/admin/website/contents"
+                  className="bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 transition group"
+                >
+                  <div className="text-[11px] font-medium text-blue-100/90">Pending Review</div>
+                  <div className="text-2xl font-extrabold text-[#facc15] mt-0.5">
+                    <AdminCounter value={stats.contentsPending ?? 0} />
+                  </div>
+                  <div className="text-[10px] font-semibold text-white/80 group-hover:text-white mt-1">
+                    Review queue →
+                  </div>
+                </Link>
+                <Link
+                  href="/admin/website/inquiries"
+                  className="bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 transition group"
+                >
+                  <div className="text-[11px] font-medium text-blue-100/90">New Inquiries</div>
+                  <div className="text-2xl font-extrabold text-white mt-0.5">
+                    <AdminCounter value={stats.newInquiries ?? 0} />
+                  </div>
+                  <div className="text-[10px] font-semibold text-white/80 group-hover:text-white mt-1">
+                    Open inbox →
+                  </div>
+                </Link>
+                <Link
+                  href="/admin/website/pages"
+                  className="bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 transition group"
+                >
+                  <div className="text-[11px] font-medium text-blue-100/90">Draft Pages</div>
+                  <div className="text-2xl font-extrabold text-white mt-0.5">
+                    <AdminCounter value={(stats.pagesDraft ?? 0) + (stats.contentsDraft ?? 0)} />
+                  </div>
+                  <div className="text-[10px] font-semibold text-white/80 group-hover:text-white mt-1">
+                    Manage drafts →
+                  </div>
+                </Link>
+                <Link
+                  href="/admin/website/events"
+                  className="bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 transition group"
+                >
+                  <div className="text-[11px] font-medium text-blue-100/90">Upcoming Events</div>
+                  <div className="text-2xl font-extrabold text-[#facc15] mt-0.5">
+                    <AdminCounter value={upcomingEvents.length} />
+                  </div>
+                  <div className="text-[10px] font-semibold text-white/80 group-hover:text-white mt-1">
+                    Event schedule →
+                  </div>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* 4 KPI CARDS WITH ANIMATED COUNTERS & HOVER LIFT */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {kpiCards.map((card, i) => {
+              const Icon = card.icon;
+              return (
+                <AdminCard key={card.label} delay={i * 75}>
+                  <Link
+                    href={card.href}
+                    className="bg-white rounded-2xl border border-slate-200/80 p-5 hover:shadow-lg hover:border-[#1d6ef5]/50 transition-all flex items-center justify-between gap-3 h-full"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${card.iconBg}`}>
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold text-slate-500 leading-tight">{card.label}</div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-2xl font-extrabold text-[#0a2558] leading-none">
+                            <AdminCounter value={card.value} />
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold whitespace-nowrap">
+                            {card.badge}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <MiniSparkline color={card.sparkColor} points={card.points} />
+                  </Link>
+                </AdminCard>
+              );
+            })}
+          </div>
+
+          {/* MIDDLE ROW: RECHARTS AREA CHART + RECENT ACTIVITIES + UPCOMING EVENTS */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <AdminCard delay={120} hoverLift={false} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-[#1d6ef5]" />
+                  <h2 className="text-sm font-extrabold text-[#0a2558]">CMS &amp; Academic Overview</h2>
+                </div>
+                <span className="text-[11px] font-semibold text-slate-400">Live Metrics</span>
+              </div>
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={areaData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="smartEduBlue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#1d6ef5" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#1d6ef5" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '12px',
+                        boxShadow: '0 8px 20px rgba(10,37,88,0.08)',
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="count"
+                      stroke="#1d6ef5"
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill="url(#smartEduBlue)"
+                      animationDuration={1100}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </AdminCard>
+
+            <AdminCard delay={180} hoverLift={false} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#facc15]" />
+                  <h2 className="text-sm font-extrabold text-[#0a2558]">Recent Activities</h2>
+                </div>
+                {hasPermission('rbac.manage') && (
+                  <Link href="/admin/rbac" className="text-xs font-bold text-[#1d6ef5] hover:underline">
+                    View All →
+                  </Link>
+                )}
+              </div>
+              {recentLogs.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">No recent activity logged yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {recentLogs.slice(0, 4).map((log, idx) => (
+                    <motion.div
+                      key={log._id}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.25, delay: idx * 0.06 }}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#1d6ef5] flex items-center justify-center shrink-0">
+                          <Activity className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 truncate">
+                            {formatAuditAction(log.action, log.resource)}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">{log.userEmail || 'System'}</div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </AdminCard>
+
+            <AdminCard delay={240} hoverLift={false} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <CalendarDays className="w-4 h-4 text-[#1d6ef5]" />
+                  <h2 className="text-sm font-extrabold text-[#0a2558]">Upcoming Events</h2>
+                </div>
+                <Link href="/admin/website/events" className="text-xs font-bold text-[#1d6ef5] hover:underline">
+                  View All →
+                </Link>
+              </div>
+              {upcomingEvents.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">No upcoming events scheduled.</p>
+              ) : (
+                <div className="space-y-3">
+                  {upcomingEvents.map((ev, idx) => (
+                    <motion.div
+                      key={ev._id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, delay: idx * 0.07 }}
+                    >
+                      <Link
+                        href="/admin/website/events"
+                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-slate-50/70 transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#0a2558] flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[10px] font-bold uppercase text-[#1d6ef5]">
+                              {new Date(ev.startDate).toLocaleString('en', { month: 'short' })}
+                            </span>
+                            <span className="text-sm font-extrabold leading-none">
+                              {new Date(ev.startDate).getDate()}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">{ev.title?.en}</div>
+                            <div className="text-[11px] text-slate-500 truncate">{ev.location?.en || 'Campus'}</div>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[10px] font-bold shrink-0">
+                          Upcoming
+                        </span>
+                      </Link>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </AdminCard>
+          </div>
+
+          {/* BOTTOM ROW: QUICK ACTIONS + BRIGHTER FUTURE BANNER + RECHARTS DONUT */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <AdminCard delay={280} hoverLift={false} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-4">
+                <Zap className="w-4 h-4 text-[#1d6ef5]" />
+                <h2 className="text-sm font-extrabold text-[#0a2558]">Quick Actions</h2>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+                {quickActions.map((qa) => {
+                  const Icon = qa.icon;
+                  return (
+                    <motion.div key={qa.label} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                      <Link
+                        href={qa.href}
+                        className={`flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl border text-center transition ${qa.tileBg}`}
+                      >
+                        <Icon className="w-5 h-5" />
+                        <span className="text-[11px] font-bold">{qa.label}</span>
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </AdminCard>
+
+            <AdminCard delay={320} className="lg:col-span-4 rounded-2xl bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-6 flex flex-col justify-between shadow-md">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#facc15]">
+                  SmartEdu International CMS
+                </div>
+                <h3 className="text-xl font-extrabold mt-1 leading-snug">
+                  Building a Brighter Future Together
+                </h3>
+                <p className="text-xs text-blue-100/90 mt-1.5">
+                  Quality Education • Strong Values • Global Opportunities
+                </p>
+              </div>
+              <div className="mt-5">
+                <Link
+                  href="/admin/website/homepage"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#facc15] hover:bg-yellow-300 text-[#0a2558] text-xs font-extrabold transition"
+                >
+                  Homepage Builder <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </AdminCard>
+
+            <AdminCard delay={360} hoverLift={false} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <Zap className="w-4 h-4 text-[#facc15]" />
+                <h2 className="text-sm font-extrabold text-[#0a2558]">Content Statistics</h2>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="w-28 h-28 shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={breakdown}
+                        dataKey="val"
+                        nameKey="name"
+                        innerRadius={28}
+                        outerRadius={44}
+                        paddingAngle={3}
+                        animationDuration={1000}
+                      >
+                        {breakdown.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '11px' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex-1 space-y-2 text-xs">
+                  {breakdown.map((b) => (
+                    <div key={b.name} className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-slate-600">
+                        <span className={`w-2.5 h-2.5 rounded-full ${b.dot}`} />
+                        {b.name}
+                      </span>
+                      <span className="font-extrabold text-[#0a2558]">
+                        <AdminCounter value={b.val} />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </AdminCard>
+          </div>
+        </div>
+      )}
+    </AdminShell>
+  );
+}

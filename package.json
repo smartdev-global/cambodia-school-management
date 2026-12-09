@@ -1,0 +1,13 @@
+{
+  "name": "cambodia-school-management",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --stream dev",
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "seed": "pnpm --filter api seed",
+    "test": "pnpm --filter api test"
+  }
+}

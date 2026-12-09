@@ -1,0 +1,288 @@
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { seedDatabase } from '../src/seeds/seedData.js';
+import { clearAllCache } from '../src/config/cache.js';
+
+let mongoServer;
+let app;
+let adminToken;
+let authorToken;
+
+describe('Cambodia School CMS & API v1 Integration Tests', () => {
+  before(async () => {
+    process.env.NODE_ENV = 'test';
+    mongoServer = await MongoMemoryServer.create();
+    await mongoose.connect(mongoServer.getUri());
+    await seedDatabase({ clearExisting: true });
+    app = createApp();
+
+    const adminRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@cambodiaschool.edu.kh', password: 'Admin@123' });
+    adminToken = adminRes.body.data.accessToken;
+
+    const authorRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'author@cambodiaschool.edu.kh', password: 'Author@123' });
+    authorToken = authorRes.body.data.accessToken;
+  });
+
+  after(async () => {
+    clearAllCache();
+    await mongoose.disconnect();
+    if (mongoServer) await mongoServer.stop();
+  });
+
+  test('Health and OpenAPI Swagger spec are available', async () => {
+    const health = await request(app).get('/api/v1/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.body.success, true);
+
+    const docs = await request(app).get('/api/docs.json');
+    assert.equal(docs.status, 200);
+    assert.equal(docs.body.openapi, '3.0.3');
+  });
+
+  test('Public endpoints hide draft content and private teacher/student fields', async () => {
+    const contentsRes = await request(app).get('/api/v1/public/contents');
+    assert.equal(contentsRes.status, 200);
+    const slugs = contentsRes.body.data.map((c) => c.slug);
+    assert.ok(slugs.includes('grade-12-national-math-olympiad-gold'));
+    assert.ok(!slugs.includes('internal-draft-article'));
+
+    const draftBySlug = await request(app).get('/api/v1/public/contents/internal-draft-article');
+    assert.equal(draftBySlug.status, 404);
+
+    const teachersRes = await request(app).get('/api/v1/public/teachers');
+    assert.equal(teachersRes.status, 200);
+    assert.equal(teachersRes.body.data.length, 3);
+    for (const t of teachersRes.body.data) {
+      assert.equal(t.salaryUsd, undefined);
+      assert.equal(t.phone, undefined);
+      assert.equal(t.email, undefined);
+    }
+  });
+
+  test('RBAC blocks unauthorized and lower-privilege actions', async () => {
+    const unauth = await request(app).get('/api/v1/admin/school/students');
+    assert.equal(unauth.status, 401);
+
+    const authorStudents = await request(app)
+      .get('/api/v1/admin/school/students')
+      .set('Authorization', `Bearer ${authorToken}`);
+    assert.equal(authorStudents.status, 403);
+
+    const authorCreateContent = await request(app)
+      .post('/api/v1/admin/website/contents')
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({
+        title: { km: 'អត្ថបទសាកល្បង', en: 'Author Draft Post' },
+        excerpt: { km: 'សង្ខេប', en: 'Summary' },
+        body: { km: '<p>ខ្លឹមសារ</p>', en: '<p>Hello <script>alert(1)</script>World</p>' },
+      });
+    assert.equal(authorCreateContent.status, 201);
+    assert.ok(!authorCreateContent.body.data.body.en.includes('<script>'));
+
+    const authorPublish = await request(app)
+      .patch(`/api/v1/admin/website/contents/${authorCreateContent.body.data._id}/publish`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({ status: 'published' });
+    assert.equal(authorPublish.status, 403);
+  });
+
+  test('Admin menu & page creation immediately reflects in public API (cache invalidation)', async () => {
+    await request(app).get('/api/v1/public/menus?location=header');
+
+    const newPage = await request(app)
+      .post('/api/v1/admin/website/pages')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: { km: 'អាហារូបករណ៍', en: 'Scholarships' },
+        slug: 'scholarships',
+        content: { km: '<p>ព័ត៌មានអាហារូបករណ៍</p>', en: '<p>Merit Scholarships 2026</p>' },
+        status: 'published',
+      });
+    assert.equal(newPage.status, 201);
+
+    const newMenu = await request(app)
+      .post('/api/v1/admin/website/menus')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        label: { km: 'អាហារូបករណ៍', en: 'Scholarships' },
+        location: 'header',
+        linkType: 'internal_page',
+        targetPageId: newPage.body.data._id,
+        order: 99,
+        status: 'published',
+      });
+    assert.equal(newMenu.status, 201);
+
+    const publicMenus = await request(app).get('/api/v1/public/menus?location=header');
+    assert.equal(publicMenus.status, 200);
+    assert.ok(publicMenus.body.data.some((m) => m.resolvedUrl === '/scholarships'));
+
+    const publicPage = await request(app).get('/api/v1/public/pages/scholarships');
+    assert.equal(publicPage.status, 200);
+    assert.equal(publicPage.body.data.title.en, 'Scholarships');
+
+    const revs = await request(app)
+      .get(`/api/v1/admin/website/pages/${newPage.body.data._id}/revisions`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(revs.status, 200);
+    assert.ok(revs.body.data.length >= 1);
+  });
+
+  test('Public inquiry submission works and is visible to Admin', async () => {
+    const submitRes = await request(app)
+      .post('/api/v1/public/inquiries')
+      .send({
+        type: 'admission',
+        fullName: 'Sovann Meas',
+        phone: '+855 12 888 777',
+        email: 'sovann@example.com',
+        studentName: 'Bora Meas',
+        gradeApplying: 'Grade 4',
+        message: 'Interested in enrolling for the 2026-2027 academic year.',
+      });
+    assert.equal(submitRes.status, 201);
+
+    const listRes = await request(app)
+      .get('/api/v1/admin/website/inquiries')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(listRes.status, 200);
+    const createdInq = listRes.body.data.find((i) => i.studentName === 'Bora Meas');
+    assert.ok(createdInq);
+
+    const convertRes = await request(app)
+      .post(`/api/v1/admin/website/inquiries/${createdInq._id}/convert-student`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(convertRes.status, 201);
+    assert.equal(convertRes.body.data.inquiry.status, 'resolved');
+    assert.equal(convertRes.body.data.student.fullNameEn, 'Bora Meas');
+  });
+
+  test('Auto-unique slugs and content revision history work', async () => {
+    const p1 = await request(app)
+      .post('/api/v1/admin/website/pages')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: { km: 'ទំព័រដូចគ្នា', en: 'Duplicate Title Page' }, status: 'published' });
+    assert.equal(p1.status, 201);
+
+    const p2 = await request(app)
+      .post('/api/v1/admin/website/pages')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: { km: 'ទំព័រដូចគ្នា ២', en: 'Duplicate Title Page' }, status: 'published' });
+    assert.equal(p2.status, 201);
+    assert.notEqual(p1.body.data.slug, p2.body.data.slug);
+
+    const cRes = await request(app)
+      .post('/api/v1/admin/website/contents')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: { km: 'អត្ថបទ', en: 'Revision Test Article' },
+        body: { km: '<p>v1</p>', en: '<p>Version 1</p>' },
+      });
+    assert.equal(cRes.status, 201);
+
+    const cRevs = await request(app)
+      .get(`/api/v1/admin/website/contents/${cRes.body.data._id}/revisions`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(cRevs.status, 200);
+    assert.ok(cRevs.body.data.length >= 1);
+  });
+
+  test('Soft-deleting an inquiry excludes it from subsequent admin listings', async () => {
+    const sub = await request(app)
+      .post('/api/v1/public/inquiries')
+      .send({
+        type: 'contact',
+        fullName: 'Delete Test User',
+        phone: '+855 11 222 333',
+        message: 'Please delete this test inquiry.',
+      });
+    assert.equal(sub.status, 201);
+    const id = sub.body.data.id;
+
+    const del = await request(app)
+      .delete(`/api/v1/admin/website/inquiries/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(del.status, 200);
+
+    const list = await request(app)
+      .get('/api/v1/admin/website/inquiries?limit=50')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.data.some((i) => i._id === id), false);
+  });
+
+  test('Content editorial workflow: author cannot self-publish, submit -> approve -> publish works', async () => {
+    const created = await request(app)
+      .post('/api/v1/admin/website/contents')
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({
+        title: { km: 'អត្ថបទសាកល្បង', en: 'Author Workflow Article' },
+        body: { km: '<p>ខ្លឹមសារ</p>', en: '<p>Draft body</p>' },
+        status: 'published',
+      });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.data.status, 'draft');
+    const id = created.body.data._id;
+
+    const submitted = await request(app)
+      .patch(`/api/v1/admin/website/contents/${id}/submit`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.body.data.approvalStatus, 'pending_review');
+
+    const approved = await request(app)
+      .patch(`/api/v1/admin/website/contents/${id}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ approvalStatus: 'approved' });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.data.approvalStatus, 'approved');
+
+    const published = await request(app)
+      .patch(`/api/v1/admin/website/contents/${id}/publish`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'published' });
+    assert.equal(published.status, 200);
+    assert.equal(published.body.data.status, 'published');
+  });
+
+  test('Visual contentBlocks persist on create, update, and public retrieval', async () => {
+    const blocks = [
+      { id: 'b1', type: 'h2', textEn: 'Visual Block Heading', textKm: 'ចំណងជើង', align: 'left', preset: 'info' },
+      { id: 'b2', type: 'button', textEn: 'Apply Now', textKm: 'ចុះឈ្មោះ', align: 'center', url: '/admissions' },
+    ];
+    const created = await request(app)
+      .post('/api/v1/admin/website/contents')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: { km: 'ប្លុកមាតិកា', en: 'Visual Blocks Article' },
+        body: { km: '<p>ចំណងជើង</p>', en: '<h2>Visual Block Heading</h2>' },
+        contentBlocks: blocks,
+        approvalStatus: 'approved',
+        status: 'published',
+      });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.data.contentBlocks.length, 2);
+    assert.equal(created.body.data.contentBlocks[0].preset, 'info');
+
+    const updated = await request(app)
+      .put(`/api/v1/admin/website/contents/${created.body.data._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        contentBlocks: [...blocks, { id: 'b3', type: 'content', textEn: 'Updated paragraph', preset: 'tip' }],
+      });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.contentBlocks.length, 3);
+
+    const pub = await request(app).get(`/api/v1/public/contents/${created.body.data.slug}`);
+    assert.equal(pub.status, 200);
+    assert.equal(pub.body.data.contentBlocks.length, 3);
+  });
+});
