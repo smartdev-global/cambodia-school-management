@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Image as ImageIcon, Wifi, Battery, Signal, X } from 'lucide-react';
-import { resolveMediaUrl } from '@/lib/api';
+import { resolveMediaUrl, resolveVideoEmbed } from '@/lib/api';
 
 export function MobilePhoneFrame({
   titleEn = '',
@@ -118,7 +118,7 @@ export function MobilePhoneFrame({
                     onClick={() => onSelectBlock?.(blk.id)}
                     className={`rounded-xl p-2.5 transition cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-rose-500 bg-rose-50/40'
+                        ? 'ring-2 ring-rose-500'
                         : 'border border-slate-100 hover:border-blue-300'
                     }`}
                   >
@@ -246,10 +246,21 @@ export function BlockRenderer({ block }) {
   }
 
   if (block.type === 'video') {
+    const embed = resolveVideoEmbed(block.url);
     return (
       <div style={wrapperStyle}>
         {block.url ? (
-          <iframe src={block.url} title={block.textEn || 'Video'} className="w-full h-36 rounded-lg" allowFullScreen />
+          embed.kind === 'video' ? (
+            <video src={embed.src} controls className="w-full h-36 rounded-lg bg-black" />
+          ) : (
+            <iframe
+              src={embed.src}
+              title={block.textEn || 'Video'}
+              className="w-full h-36 rounded-lg"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          )
         ) : (
           <div className="w-full h-24 rounded-lg bg-slate-900 text-slate-300 flex items-center justify-center text-[10px]">
             Video Embed Preview

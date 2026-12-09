@@ -227,6 +227,17 @@ const options = {
           responses: { 200: { description: 'OK' } },
         },
       },
+      '/public/cambodia-addresses/reverse-geocode': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'Convert GPS coordinates (lat, lng) into full Cambodian English & Khmer address',
+          parameters: [
+            { name: 'lat', in: 'query', required: true, schema: { type: 'number' } },
+            { name: 'lng', in: 'query', required: true, schema: { type: 'number' } },
+          ],
+          responses: { 200: { description: 'OK' }, 400: { description: 'Invalid coordinates' } },
+        },
+      },
       '/public/inquiries': {
         post: {
           tags: ['Public Website'],
@@ -283,6 +294,9 @@ const options = {
       },
       '/admin/website/sections/{id}': crudItem('Admin - Homepage & Banners', 'homepage section'),
       '/admin/website/banners': crudCollection('Admin - Homepage & Banners', 'banners'),
+      '/admin/website/banners/reorder': {
+        put: { tags: ['Admin - Homepage & Banners'], security: bearer, summary: 'Reorder banners', responses: { 200: { description: 'Reordered' } } },
+      },
       '/admin/website/banners/{id}': crudItem('Admin - Homepage & Banners', 'banner'),
 
       // Admin Content & Events
@@ -322,6 +336,13 @@ const options = {
         post: { tags: ['Admin - Media & Galleries'], security: bearer, summary: 'Add item to a gallery', parameters: [idParam], responses: { 201: { description: 'Created' } } },
       },
       '/admin/website/galleries/{id}/items/{itemId}': {
+        put: {
+          tags: ['Admin - Media & Galleries'],
+          security: bearer,
+          summary: 'Update an item in a gallery',
+          parameters: [idParam, { name: 'itemId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Updated' } },
+        },
         delete: {
           tags: ['Admin - Media & Galleries'],
           security: bearer,

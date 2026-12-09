@@ -102,7 +102,7 @@ export default function TeachersManagementPage() {
                 onChange={(e) => setForm({ ...form, staffCode: e.target.value })}
                 placeholder="TCH-010"
                 className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                  showErrors && !form.staffCode.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                  showErrors && !form.staffCode.trim() ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                 }`}
               />
             </div>
@@ -132,7 +132,7 @@ export default function TeachersManagementPage() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                   showErrors && form.email?.trim() && !isValidEmail(form.email)
-                    ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                    ? 'border-rose-500 focus:ring-rose-200'
                     : 'border-slate-300 focus:ring-[#1d6ef5]'
                 }`}
               />
@@ -149,7 +149,7 @@ export default function TeachersManagementPage() {
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                   showErrors && form.phone?.trim() && !isValidPhone(form.phone)
-                    ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                    ? 'border-rose-500 focus:ring-rose-200'
                     : 'border-slate-300 focus:ring-[#1d6ef5]'
                 }`}
               />

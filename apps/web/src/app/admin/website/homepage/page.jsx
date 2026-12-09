@@ -13,6 +13,7 @@ import {
   AlignCenter,
   AlignRight,
   Columns3,
+  GripVertical,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
@@ -104,6 +105,8 @@ export default function HomepageBuilderPage() {
   const [sections, setSections] = useState([]);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
 
   const load = async () => {
     const res = await adminFetch('/admin/website/sections?limit=50');
@@ -114,22 +117,44 @@ export default function HomepageBuilderPage() {
     load().catch(() => {});
   }, []);
 
-  const move = async (idx, dir) => {
-    const target = idx + dir;
-    if (target < 0 || target >= sections.length) return;
+  const persistSectionOrder = async (reordered) => {
+    setSections(reordered.map((s, i) => ({ ...s, order: i + 1 })));
     try {
-      const copy = [...sections];
-      const [item] = copy.splice(idx, 1);
-      copy.splice(target, 0, item);
       await adminFetch('/admin/website/sections/reorder', {
         method: 'PUT',
-        body: JSON.stringify({ items: copy.map((s, i) => ({ id: s._id, order: i + 1 })) }),
+        body: JSON.stringify({ items: reordered.map((s, i) => ({ id: s._id, order: i + 1 })) }),
       });
       toast.success('Homepage order updated');
       load();
     } catch (err) {
       toast.error(err.message);
+      load();
     }
+  };
+
+  const move = async (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= sections.length) return;
+    const copy = [...sections];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(target, 0, item);
+    await persistSectionOrder(copy);
+  };
+
+  const handleDropSection = async (targetId) => {
+    setDragOverId(null);
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      return;
+    }
+    const fromIdx = sections.findIndex((s) => s._id === draggedId);
+    const toIdx = sections.findIndex((s) => s._id === targetId);
+    setDraggedId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const copy = [...sections];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    await persistSectionOrder(copy);
   };
 
   const toggleVisible = async (sec) => {
@@ -531,19 +556,48 @@ export default function HomepageBuilderPage() {
 
       <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
         {sections.map((sec, idx) => (
-          <div key={sec._id} className="p-4 flex items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">{sec.sectionType}</span>
-                {sec.layout?.columns && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-[#1d6ef5]">
-                    {sec.layout.columns} col • {sec.layout.justifyCards || 'left'}
-                  </span>
-                )}
-                <StatusBadge status={sec.isVisible ? 'published' : 'draft'} />
+          <div
+            key={sec._id}
+            draggable
+            onDragStart={() => setDraggedId(sec._id)}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (dragOverId !== sec._id) setDragOverId(sec._id);
+            }}
+            onDragLeave={() => {
+              if (dragOverId === sec._id) setDragOverId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              handleDropSection(sec._id);
+            }}
+            onDragEnd={() => {
+              setDraggedId(null);
+              setDragOverId(null);
+            }}
+            className={`p-4 flex items-center justify-between gap-4 transition ${
+              draggedId === sec._id
+                ? 'opacity-45 bg-blue-50/40'
+                : dragOverId === sec._id
+                  ? 'bg-blue-50/70 ring-2 ring-inset ring-[#1d6ef5]/50'
+                  : 'hover:bg-slate-50/60'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <GripVertical className="w-4 h-4 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing mt-1 shrink-0" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">{sec.sectionType}</span>
+                  {sec.layout?.columns && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-[#1d6ef5]">
+                      {sec.layout.columns} col • {sec.layout.justifyCards || 'left'}
+                    </span>
+                  )}
+                  <StatusBadge status={sec.isVisible ? 'published' : 'draft'} />
+                </div>
+                <div className="text-sm font-semibold text-slate-900 mt-1">{sec.title?.en || sec.sectionType}</div>
+                <div className="text-xs text-slate-500 font-khmer">{sec.title?.km}</div>
               </div>
-              <div className="text-sm font-semibold text-slate-900 mt-1">{sec.title?.en || sec.sectionType}</div>
-              <div className="text-xs text-slate-500 font-khmer">{sec.title?.km}</div>
             </div>
             <div className="flex items-center gap-1.5">
               <button onClick={() => move(idx, -1)} className="p-1.5 rounded hover:bg-slate-100" title="Move Up"><ArrowUp className="w-4 h-4" /></button>

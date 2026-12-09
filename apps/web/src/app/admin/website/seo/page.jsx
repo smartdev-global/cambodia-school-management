@@ -68,7 +68,7 @@ export default function SeoManagementPage() {
               value={form.routeKey}
               onChange={(e) => setForm({ ...form, routeKey: e.target.value })}
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                showErrors && !form.routeKey.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                showErrors && !form.routeKey.trim() ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
               }`}
             />
           </div>

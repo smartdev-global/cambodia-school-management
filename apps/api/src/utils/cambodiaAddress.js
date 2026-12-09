@@ -4,6 +4,7 @@ import {
   getCommunes,
   getVillages,
   loadVillages,
+  search as searchGazetteer,
 } from '@sothikhorn/cambodia-gazetteer';
 import { CambodiaAddress } from '../models/CambodiaAddress.js';
 
@@ -174,4 +175,108 @@ export async function getCambodiaAddressIndex() {
     })();
   }
   return loadingPromise;
+}
+
+export async function reverseGeocodeCambodia(latInput, lngInput) {
+  const lat = Number(latInput);
+  const lng = Number(lngInput);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    const err = new Error('Invalid GPS coordinates (lat, lng)');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  await loadVillages();
+  const headers = { 'User-Agent': 'SmartEduSchoolCMS/1.0' };
+  const [enRes, kmRes] = await Promise.all([
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=en&addressdetails=1`, {
+      headers,
+      signal: AbortSignal.timeout(10000),
+    }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=km&addressdetails=1`, {
+      headers,
+      signal: AbortSignal.timeout(10000),
+    }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+
+  const addrEn = enRes?.address || {};
+  const addrKm = kmRes?.address || {};
+  const iso = String(addrEn['ISO3166-2-lvl4'] || addrKm['ISO3166-2-lvl4'] || '');
+  const isoProvCode = iso.startsWith('KH-') ? iso.slice(3).padStart(2, '0') : '';
+
+  const streetEn = [addrEn.house_number, addrEn.road].filter(Boolean).join(' ').trim() || addrEn.road || '';
+  const streetKm = [addrKm.house_number, addrKm.road].filter(Boolean).join(' ').trim() || addrKm.road || '';
+  const postcode = addrEn.postcode || addrKm.postcode || '';
+
+  let province = getProvinces().find((p) => p.code === isoProvCode) || null;
+  if (!province && addrEn.state) {
+    const stLower = addrEn.state.toLowerCase().replace(/\s+/g, '');
+    province = getProvinces().find((p) => p.en_name.toLowerCase().replace(/\s+/g, '') === stLower) || null;
+  }
+
+  let district = null;
+  let commune = null;
+  let village = null;
+
+  // Try matching village/commune from road/suburb/village/hamlet keywords
+  const candidates = [
+    addrEn.hamlet,
+    addrEn.village,
+    addrEn.neighbourhood,
+    addrEn.suburb,
+    ...(streetEn ? streetEn.split(/[\s,]+/).filter((w) => w.length >= 3) : []),
+    addrEn.city,
+    addrEn.county,
+  ].filter(Boolean);
+
+  for (const kw of candidates) {
+    const hits = searchGazetteer(kw, { limit: 15 }) || [];
+    const matched = hits.find((h) => !province || h.province?.code === province.code || h.code?.startsWith(province.code));
+    if (matched) {
+      if (matched.level === 'village') {
+        village = { code: matched.code, name: matched.name, en_name: matched.en_name };
+        commune = matched.commune || commune;
+        district = matched.district || district;
+        province = matched.province ? { code: matched.province.code, name: matched.province.name, en_name: matched.province.en_name } : province;
+        break;
+      } else if (matched.level === 'commune' && !commune) {
+        commune = { code: matched.code, name: matched.name, en_name: matched.en_name };
+        district = matched.district || district;
+        province = matched.province ? { code: matched.province.code, name: matched.province.name, en_name: matched.province.en_name } : province;
+      } else if (matched.level === 'district' && !district) {
+        district = { code: matched.code, name: matched.name, en_name: matched.en_name };
+        province = matched.province ? { code: matched.province.code, name: matched.province.name, en_name: matched.province.en_name } : province;
+      }
+    }
+  }
+
+  // Fallback district match within province if still missing
+  if (province && !district && (addrEn.city || addrEn.county)) {
+    const cityName = (addrEn.city || addrEn.county).toLowerCase();
+    district = (getDistricts(province.code) || []).find(
+      (d) => cityName.includes(d.en_name.toLowerCase()) || d.en_name.toLowerCase().includes(cityName)
+    ) || null;
+  }
+
+  return {
+    lat,
+    lng,
+    streetEn,
+    streetKm,
+    postalCode: postcode,
+    countryEn: addrEn.country || 'Cambodia',
+    countryKm: addrKm.country || 'ព្រះរាជាណាចក្រកម្ពុជា',
+    provinceCode: province?.code || '',
+    provinceName: province ? { km: province.name, en: province.en_name } : { km: addrKm.state || '', en: addrEn.state || '' },
+    districtCode: district?.code || '',
+    districtName: district ? { km: district.name, en: district.en_name } : { km: addrKm.city || '', en: addrEn.city || '' },
+    communeCode: commune?.code || '',
+    communeName: commune ? { km: commune.name, en: commune.en_name } : { km: addrKm.suburb || '', en: addrEn.suburb || '' },
+    villageCode: village?.code || '',
+    villageName: village ? { km: village.name, en: village.en_name } : { km: addrKm.village || '', en: addrEn.village || '' },
+    streetDetail: streetEn,
+    mapEmbedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(
+      [streetEn, district?.en_name, province?.en_name, 'Cambodia'].filter(Boolean).join(', ') || `${lat},${lng}`
+    )}&ll=${lat},${lng}&z=16&output=embed`,
+  };
 }

@@ -222,7 +222,7 @@ export default function MediaLibraryPage() {
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-                    editError && !editName.trim() ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
+                    editError && !editName.trim() ? 'border-rose-500 focus:ring-rose-200' : 'border-slate-300 focus:ring-[#1d6ef5]'
                   }`}
                 />
                 {editError && !editName.trim() && (

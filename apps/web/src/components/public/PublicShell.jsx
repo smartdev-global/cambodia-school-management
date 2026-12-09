@@ -139,23 +139,39 @@ export function PublicHeader({ settings, menus = [] }) {
                 </Link>
 
                 {hasChildren && (
-                  <div className="opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 absolute left-0 top-full pt-2 w-64 z-50">
-                    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 ring-1 ring-black/5">
-                      {item.children.map((child) => (
-                        <Link
-                          key={child._id}
-                          href={child.resolvedUrl || '/'}
-                          target={child.openInNewTab ? '_blank' : undefined}
-                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition ${
-                            pathname === child.resolvedUrl
-                              ? 'bg-[#6d4aff]/10 text-[#6d4aff] font-semibold'
-                              : 'text-slate-700 hover:bg-[#1e1348]/5 hover:text-[#1e1348]'
-                          }`}
-                        >
-                          <span>{t(child.label, lang)}</span>
-                          <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-40" />
-                        </Link>
-                      ))}
+                  <div className="opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 absolute left-0 top-full pt-2 w-72 z-50">
+                    <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 border-t-2 border-t-[#1d6ef5] p-2 ring-1 ring-black/5">
+                      {item.children.map((child) => {
+                        const childActive = pathname === child.resolvedUrl;
+                        return (
+                          <Link
+                            key={child._id}
+                            href={child.resolvedUrl || '/'}
+                            target={child.openInNewTab ? '_blank' : undefined}
+                            className={`group/item flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition ${
+                              childActive
+                                ? 'bg-blue-50 text-[#1d6ef5] font-bold'
+                                : 'text-slate-700 hover:bg-blue-50/70 hover:text-[#0a2558]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
+                                  childActive ? 'bg-[#1d6ef5]' : 'bg-slate-300 group-hover/item:bg-[#1d6ef5]'
+                                }`}
+                              />
+                              <span className="truncate">{t(child.label, lang)}</span>
+                            </span>
+                            <ArrowRight
+                              className={`w-3.5 h-3.5 shrink-0 transition-all ${
+                                childActive
+                                  ? 'text-[#1d6ef5] opacity-100'
+                                  : 'text-[#1d6ef5] opacity-0 -translate-x-1 group-hover/item:opacity-100 group-hover/item:translate-x-0'
+                              }`}
+                            />
+                          </Link>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -231,89 +247,147 @@ export function PublicHeader({ settings, menus = [] }) {
 export function PublicFooter({ settings, footerMenus = [] }) {
   const { lang } = useLanguage();
 
+  const exploreLinks = [
+    { href: '/news', label: lang === 'km' ? 'ព័ត៌មាន និងសេចក្តីជូនដំណឹង' : 'News & Announcements' },
+    { href: '/events', label: lang === 'km' ? 'ព្រឹត្តិការណ៍សាលា' : 'School Events' },
+    { href: '/teachers', label: lang === 'km' ? 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន' : 'Teachers & Staff' },
+    { href: '/gallery/photos', label: lang === 'km' ? 'កម្រងរូបភាព' : 'Photo Gallery' },
+    { href: '/admin/login', label: lang === 'km' ? 'ចូលផ្ទាំងគ្រប់គ្រង' : 'Admin Portal' },
+  ];
+
   return (
-    <footer className="bg-gradient-to-b from-[#0a2558] to-[#06183b] text-slate-300 mt-20">
-      <div className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 md:grid-cols-12 gap-10">
-        <Reveal delay={0} className="md:col-span-5">
+    <footer className="relative overflow-hidden bg-gradient-to-b from-[#0a2558] via-[#081d45] to-[#05122b] text-slate-300 mt-20 border-t-4 border-[#facc15]">
+      <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-[#1d6ef5]/10 blur-3xl" />
+      <div className="relative max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+        <Reveal delay={0} className="lg:col-span-4">
           <div className="flex items-center gap-3 mb-4">
             <img
               src={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
               alt={t(settings?.schoolName, lang, 'SmartEdu International School')}
-              className="w-11 h-11 rounded-xl object-cover border-2 border-[#facc15]/60 shrink-0"
+              className="w-12 h-12 rounded-2xl object-cover border-2 border-[#facc15]/70 shadow-md shrink-0"
             />
             <div>
-              <div className="font-bold text-white text-base leading-tight">
+              <div className="font-extrabold text-white text-base leading-tight">
                 {t(settings?.schoolName, lang, 'SmartEdu International School')}
               </div>
-              <div className="text-xs text-[#facc15]">{t(settings?.tagline, lang)}</div>
+              <div className="text-xs font-medium text-[#facc15] mt-0.5">{t(settings?.tagline, lang)}</div>
             </div>
           </div>
-          <p className="text-sm text-slate-300/90 leading-relaxed max-w-md">
+          <p className="text-sm text-slate-300/90 leading-relaxed max-w-sm">
             {t(settings?.footerDescription, lang)}
           </p>
           <div className="flex flex-wrap gap-2 mt-5">
             {settings?.socialLinks?.facebook && (
-              <a href={settings.socialLinks.facebook} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-[#1d6ef5] text-xs font-medium text-white transition">
+              <a href={settings.socialLinks.facebook} target="_blank" rel="noopener noreferrer" className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-[#1d6ef5] border border-white/10 text-xs font-semibold text-white transition">
                 Facebook
               </a>
             )}
             {settings?.socialLinks?.telegram && (
-              <a href={settings.socialLinks.telegram} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-[#1d6ef5] text-xs font-medium text-white transition">
+              <a href={settings.socialLinks.telegram} target="_blank" rel="noopener noreferrer" className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-[#0088cc] border border-white/10 text-xs font-semibold text-white transition">
                 Telegram
               </a>
             )}
             {settings?.socialLinks?.youtube && (
-              <a href={settings.socialLinks.youtube} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-rose-600 text-xs font-medium text-white transition">
+              <a href={settings.socialLinks.youtube} target="_blank" rel="noopener noreferrer" className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-rose-600 border border-white/10 text-xs font-semibold text-white transition">
                 YouTube
+              </a>
+            )}
+            {settings?.socialLinks?.tiktok && (
+              <a href={settings.socialLinks.tiktok} target="_blank" rel="noopener noreferrer" className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-white transition">
+                TikTok
               </a>
             )}
           </div>
         </Reveal>
 
-        <Reveal delay={100} className="md:col-span-3">
-          <h3 className="text-xs font-bold text-[#facc15] uppercase tracking-wider mb-4">
+        <Reveal delay={80} className="lg:col-span-2">
+          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
             {lang === 'km' ? 'តំណភ្ជាប់រហ័ស' : 'Quick Links'}
           </h3>
           <ul className="space-y-2.5 text-sm">
             {footerMenus.map((m) => (
               <li key={m._id}>
-                <Link href={m.resolvedUrl || '/'} className="hover:text-white hover:translate-x-1 inline-block transition-transform">
-                  {t(m.label, lang)}
+                <Link href={m.resolvedUrl || '/'} className="group inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition">
+                  <ArrowRight className="w-3 h-3 text-[#facc15]/70 opacity-0 -ml-4 group-hover:opacity-100 group-hover:ml-0 transition-all" />
+                  <span>{t(m.label, lang)}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </Reveal>
 
-        <Reveal delay={200} className="md:col-span-4">
-          <h3 className="text-xs font-bold text-[#facc15] uppercase tracking-wider mb-4">
+        <Reveal delay={140} className="lg:col-span-2">
+          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
+            {lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Explore School'}
+          </h3>
+          <ul className="space-y-2.5 text-sm">
+            {exploreLinks.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className="group inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition">
+                  <ArrowRight className="w-3 h-3 text-[#facc15]/70 opacity-0 -ml-4 group-hover:opacity-100 group-hover:ml-0 transition-all" />
+                  <span>{item.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+
+        <Reveal delay={200} className="lg:col-span-4">
+          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
             {lang === 'km' ? 'ព័ត៌មានទំនាក់ទំនង' : 'Campus Contact'}
           </h3>
-          <div className="space-y-3 text-sm bg-white/5 rounded-2xl p-5 border border-white/10">
-            {settings?.address && (
-              <p className="flex items-start gap-2.5">
+          <div className="space-y-3 text-sm bg-white/5 backdrop-blur-sm rounded-2xl p-5 border border-white/10 shadow-lg">
+            {t(settings?.address, lang) && (
+              <p className="flex items-start gap-2.5 text-slate-200">
                 <MapPin className="w-4 h-4 text-[#facc15] shrink-0 mt-0.5" />
-                <span>{t(settings.address, lang)}</span>
+                <span className="leading-relaxed text-xs sm:text-sm">{t(settings.address, lang)}</span>
               </p>
             )}
             {settings?.phone && (
-              <p className="flex items-center gap-2.5">
+              <a href={`tel:${settings.phone}`} className="flex items-center gap-2.5 text-slate-200 hover:text-white transition">
                 <Phone className="w-4 h-4 text-[#facc15] shrink-0" />
-                <span>{settings.phone}</span>
-              </p>
+                <span className="font-semibold">{settings.phone}</span>
+              </a>
             )}
             {settings?.email && (
-              <p className="flex items-center gap-2.5">
+              <a href={`mailto:${settings.email}`} className="flex items-center gap-2.5 text-slate-200 hover:text-white transition">
                 <Mail className="w-4 h-4 text-[#facc15] shrink-0" />
-                <span>{settings.email}</span>
+                <span className="truncate">{settings.email}</span>
+              </a>
+            )}
+            {t(settings?.workingHours, lang) && (
+              <p className="flex items-center gap-2.5 text-slate-300 text-xs">
+                <Clock className="w-4 h-4 text-[#facc15] shrink-0" />
+                <span>{t(settings.workingHours, lang)}</span>
               </p>
             )}
+            <div className="pt-2">
+              <Link
+                href="/admissions"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#facc15] hover:bg-yellow-300 text-[#0a2558] text-xs font-extrabold transition shadow-sm"
+              >
+                {lang === 'km' ? 'ដាក់ពាក្យចូលរៀន →' : 'Apply for Admission →'}
+              </Link>
+            </div>
           </div>
         </Reveal>
       </div>
 
-      <div className="border-t border-white/10 py-5 text-center text-xs text-slate-400 px-4">
-        {t(settings?.copyrightText, lang, '© 2026 SmartEdu International School')}
+      <div className="relative border-t border-white/10 bg-black/20">
+        <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+          <div>{t(settings?.copyrightText, lang, '© 2026 SmartEdu International School')}</div>
+          <div className="flex items-center gap-4">
+            <Link href="/admissions" className="hover:text-white transition">
+              {lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Admissions'}
+            </Link>
+            <Link href="/contact" className="hover:text-white transition">
+              {lang === 'km' ? 'ទំនាក់ទំនង' : 'Contact Us'}
+            </Link>
+            <Link href="/documents" className="hover:text-white transition">
+              {lang === 'km' ? 'ឯកសារ' : 'Documents'}
+            </Link>
+          </div>
+        </div>
       </div>
       <ScrollToTopButton />
     </footer>
@@ -406,7 +480,7 @@ export function FloatingContactBar({ settings }) {
   if (!telegramUrl && !phone && !hasAdminToken) return null;
 
   return (
-    <div className="fixed bottom-5 left-5 z-40 flex flex-wrap items-center gap-2">
+    <div className="fixed bottom-16 left-5 z-40 flex flex-wrap items-center gap-2">
       {telegramUrl && (
         <a
           href={telegramUrl}

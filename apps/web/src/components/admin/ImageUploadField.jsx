@@ -68,6 +68,9 @@ export function ImageUploadField({
   };
 
   const fileName = value ? value.split('/').pop() : '';
+  const isVideo = /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(value || '');
+  const acceptsVideo = String(accept || '').includes('video');
+  const acceptsImage = String(accept || '').includes('image');
 
   return (
     <div className="space-y-2">
@@ -90,7 +93,13 @@ export function ImageUploadField({
 
       {value ? (
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex items-center gap-3">
-          {!allowFile && !imgError ? (
+          {isVideo ? (
+            <video
+              src={resolveMediaUrl(value)}
+              controls
+              className="h-20 w-28 object-cover rounded-lg border border-slate-200 bg-black shrink-0"
+            />
+          ) : !allowFile && !imgError ? (
             <img
               src={resolveMediaUrl(value)}
               alt={label}
@@ -140,7 +149,7 @@ export function ImageUploadField({
           onDrop={handleDrop}
           className={`rounded-xl border-2 border-dashed p-4 text-center transition ${
             required && showError && !value
-              ? 'border-rose-500 bg-rose-50/40'
+              ? 'border-rose-500'
               : dragOver
                 ? 'border-[#1d6ef5] bg-[#1d6ef5]/5'
                 : 'border-slate-300 bg-slate-50/50'
@@ -149,14 +158,26 @@ export function ImageUploadField({
           <div className="text-xs text-slate-600 mb-2.5">
             {uploading
               ? 'Uploading file...'
-              : allowFile
-              ? 'Drag & drop PDF or image here, or choose an option below'
-              : 'Drag & drop an image here, or upload from your device'}
+              : acceptsVideo && acceptsImage
+                ? 'Drag & drop a video or image here, or upload from your device'
+                : acceptsVideo
+                  ? 'Drag & drop a video file (MP4, WEBM, MOV) here, or upload from your device'
+                  : allowFile
+                    ? 'Drag & drop PDF or image here, or choose an option below'
+                    : 'Drag & drop an image here, or upload from your device'}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1e1348] hover:bg-[#2a1a6e] text-white text-xs font-semibold transition">
               <Upload className="w-3.5 h-3.5" />
-              {uploading ? 'Uploading...' : allowFile ? 'Upload File' : 'Upload Image'}
+              {uploading
+                ? 'Uploading...'
+                : acceptsVideo && acceptsImage
+                  ? 'Upload Video / Image'
+                  : acceptsVideo
+                    ? 'Upload Video'
+                    : allowFile
+                      ? 'Upload File'
+                      : 'Upload Image'}
               <input type="file" accept={accept} className="hidden" onChange={handleFileInput} disabled={uploading} />
             </label>
             <button

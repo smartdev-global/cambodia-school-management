@@ -24,6 +24,7 @@ const studentSchema = new mongoose.Schema(
     classroom: { type: String, trim: true, default: '' },
     tuitionFeeUsd: { type: Number, default: 0 },
     cambodiaAddress: {
+      gpsCoords: { type: String, default: '' },
       provinceCode: { type: String, default: '' },
       provinceName: { km: { type: String, default: '' }, en: { type: String, default: '' } },
       districtCode: { type: String, default: '' },
@@ -33,6 +34,10 @@ const studentSchema = new mongoose.Schema(
       villageCode: { type: String, default: '' },
       villageName: { km: { type: String, default: '' }, en: { type: String, default: '' } },
       streetDetail: { type: String, default: '' },
+      streetKm: { type: String, default: '' },
+      postalCode: { type: String, default: '' },
+      countryEn: { type: String, default: '' },
+      countryKm: { type: String, default: '' },
     },
     guardianName: { type: String, required: true, trim: true },
     guardianPhone: { type: String, required: true, trim: true },

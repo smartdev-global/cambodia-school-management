@@ -11,6 +11,31 @@ export function resolveMediaUrl(url) {
   return `${getApiOrigin()}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
+export function resolveVideoEmbed(rawUrl = '') {
+  const url = String(rawUrl || '').trim();
+  if (!url) return { kind: 'none', src: '' };
+  if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url)) {
+    return { kind: 'video', src: resolveMediaUrl(url) };
+  }
+  const ytMatch = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i
+  );
+  if (ytMatch?.[1]) {
+    return { kind: 'iframe', src: `https://www.youtube.com/embed/${ytMatch[1]}` };
+  }
+  const vimeoMatch = url.match(/(?:player\.)?vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeoMatch?.[1]) {
+    return { kind: 'iframe', src: `https://player.vimeo.com/video/${vimeoMatch[1]}` };
+  }
+  if (/facebook\.com\/.*\/videos\//i.test(url) && !/plugins\/video\.php/i.test(url)) {
+    return {
+      kind: 'iframe',
+      src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false`,
+    };
+  }
+  return { kind: 'iframe', src: url };
+}
+
 export function t(bilingualObj, lang = 'en', fallback = '') {
   if (!bilingualObj) return fallback;
   if (typeof bilingualObj === 'string') return bilingualObj;

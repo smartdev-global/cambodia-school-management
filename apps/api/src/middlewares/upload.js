@@ -19,6 +19,9 @@ const ALLOWED_MIMES = new Set([
   'image/gif',
   'application/pdf',
   'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/ogg',
 ]);
 
 const storage = multer.diskStorage({
@@ -35,7 +38,7 @@ export const uploadMiddleware = multer({
   limits: { fileSize: env.maxFileSizeMb * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (!ALLOWED_MIMES.has(file.mimetype)) {
-      const err = new Error('Unsupported file type. Allowed: JPG, PNG, WEBP, GIF, PDF, MP4.');
+      const err = new Error('Unsupported file type. Allowed: JPG, PNG, WEBP, GIF, PDF, MP4, WEBM, MOV.');
       err.statusCode = 400;
       return cb(err);
     }

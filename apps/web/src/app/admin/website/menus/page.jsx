@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, ArrowUp, ArrowDown, Trash2, SquarePen, Eye, EyeOff } from 'lucide-react';
+import { Plus, ArrowUp, ArrowDown, Trash2, SquarePen, Eye, EyeOff, GripVertical } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
@@ -33,6 +33,8 @@ export default function MenuManagementPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [locationFilter, setLocationFilter] = useState('header');
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
 
   const loadData = async () => {
     try {
@@ -95,14 +97,9 @@ export default function MenuManagementPage() {
     .filter((m) => m.location === locationFilter)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
 
-  const moveItem = async (index, dir) => {
-    const swapIdx = index + dir;
-    if (swapIdx < 0 || swapIdx >= filtered.length) return;
+  const persistMenuOrder = async (reordered) => {
     try {
-      const copy = [...filtered];
-      const [moved] = copy.splice(index, 1);
-      copy.splice(swapIdx, 0, moved);
-      const items = copy.map((m, idx) => ({ id: m._id, order: idx + 1 }));
+      const items = reordered.map((m, idx) => ({ id: m._id, order: idx + 1 }));
       await adminFetch('/admin/website/menus/reorder', {
         method: 'PUT',
         body: JSON.stringify({ items }),
@@ -112,6 +109,31 @@ export default function MenuManagementPage() {
     } catch (err) {
       toast.error(err.message);
     }
+  };
+
+  const moveItem = async (index, dir) => {
+    const swapIdx = index + dir;
+    if (swapIdx < 0 || swapIdx >= filtered.length) return;
+    const copy = [...filtered];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(swapIdx, 0, moved);
+    await persistMenuOrder(copy);
+  };
+
+  const handleDropMenu = async (targetId) => {
+    setDragOverId(null);
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      return;
+    }
+    const fromIdx = filtered.findIndex((m) => m._id === draggedId);
+    const toIdx = filtered.findIndex((m) => m._id === targetId);
+    setDraggedId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const copy = [...filtered];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    await persistMenuOrder(copy);
   };
 
   const togglePublish = async (menu) => {
@@ -354,14 +376,43 @@ export default function MenuManagementPage() {
 
           <div className="divide-y divide-slate-100">
             {filtered.map((item, idx) => (
-              <div key={item._id} className="py-3 flex items-center justify-between gap-3">
-                <div className={item.parentId ? 'pl-6 border-l-2 border-slate-200' : ''}>
-                  <div className="text-sm font-semibold text-slate-900">
-                    {item.label?.en}{' '}
-                    <span className="font-khmer text-xs text-slate-500 ml-1">({item.label?.km})</span>
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {item.linkType} • {item.targetPageId?.slug ? `/${item.targetPageId.slug}` : item.url}
+              <div
+                key={item._id}
+                draggable
+                onDragStart={() => setDraggedId(item._id)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverId !== item._id) setDragOverId(item._id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === item._id) setDragOverId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDropMenu(item._id);
+                }}
+                onDragEnd={() => {
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+                className={`py-3 px-2 -mx-2 rounded-lg flex items-center justify-between gap-3 transition ${
+                  draggedId === item._id
+                    ? 'opacity-45 bg-blue-50/40'
+                    : dragOverId === item._id
+                      ? 'bg-blue-50/70 ring-2 ring-inset ring-[#1d6ef5]/50'
+                      : 'hover:bg-slate-50/70'
+                }`}
+              >
+                <div className={`flex items-center gap-2.5 ${item.parentId ? 'pl-6 border-l-2 border-slate-200' : ''}`}>
+                  <GripVertical className="w-4 h-4 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0" />
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {item.label?.en}{' '}
+                      <span className="font-khmer text-xs text-slate-500 ml-1">({item.label?.km})</span>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {item.linkType} • {item.targetPageId?.slug ? `/${item.targetPageId.slug}` : item.url}
+                    </div>
                   </div>
                 </div>
 

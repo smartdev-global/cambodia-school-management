@@ -72,7 +72,7 @@ export function createBlock(type = 'content', overrides = {}) {
     h4: { textEn: 'Topic Heading', textKm: '' },
     h5: { textEn: 'Small Label Heading', textKm: '' },
     link: { textEn: 'Visit Resource →', textKm: 'មើលឯកសារ →', url: '/' },
-    image: { textEn: 'Campus photo caption', textKm: '', url: '' },
+    image: { textEn: '', textKm: '', url: '' },
     video: { textEn: 'Campus Video Tour', textKm: '', url: 'https://www.youtube.com/embed/dQw4w9WgXcQ' },
     accordion: {
       textEn: 'What are the admission requirements?',
@@ -434,7 +434,7 @@ export function VisualBlockEditor({
                   key={blk.id}
                   onClick={() => setSelectedId(blk.id)}
                   className={`rounded-xl p-2 cursor-pointer transition ${
-                    activeBlock?.id === blk.id ? 'ring-2 ring-rose-500 bg-rose-50/30' : 'hover:bg-slate-50'
+                    activeBlock?.id === blk.id ? 'ring-2 ring-rose-500' : 'hover:bg-slate-50'
                   }`}
                 >
                   <BlockRenderer block={blk} />

@@ -18,17 +18,17 @@ export default async function PublicLayout({ children }) {
 
   if (settings.maintenanceMode) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#140d36] via-[#1e1348] to-[#311e8a] text-white flex items-center justify-center p-6">
-        <div className="max-w-lg text-center space-y-4 bg-white/10 backdrop-blur border border-white/15 rounded-3xl p-10">
-          <div className="text-xs font-bold uppercase tracking-widest text-[#e6f26e]">Scheduled Maintenance</div>
+      <div className="min-h-screen bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white flex items-center justify-center p-6">
+        <div className="max-w-lg text-center space-y-4 bg-white/10 backdrop-blur border border-white/20 rounded-3xl p-10 shadow-2xl">
+          <div className="text-xs font-bold uppercase tracking-widest text-[#facc15]">Scheduled Maintenance</div>
           <h1 className="text-2xl font-extrabold">{settings.schoolName?.en || 'School Website'}</h1>
-          <p className="text-sm text-slate-200">
+          <p className="text-sm text-blue-100">
             Our website is currently undergoing scheduled maintenance. Please check back shortly.
           </p>
-          <p className="text-sm text-slate-200 font-khmer">
+          <p className="text-sm text-blue-100 font-khmer">
             គេហទំព័រកំពុងធ្វើការថែទាំប្រព័ន្ធបណ្តោះអាសន្ន។ សូមអភ័យទោសចំពោះការរអាក់រអួល។
           </p>
-          <Link href="/admin/login" className="inline-block mt-4 text-xs font-semibold text-[#e6f26e] hover:underline">
+          <Link href="/admin/login" className="inline-block mt-4 text-xs font-semibold text-[#facc15] hover:underline">
             Admin Login →
           </Link>
         </div>

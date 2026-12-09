@@ -331,7 +331,7 @@ export async function publishContent(req, res, next) {
   try {
     const content = await WebsiteContent.findOne({ _id: req.params.id, deletedAt: null });
     if (!content) return sendError(res, 'Content not found', 404);
-    const { status, publishedAt } = req.body;
+    const { status = 'published', publishedAt } = req.body || {};
     if (!['draft', 'published', 'scheduled'].includes(status)) {
       return sendError(res, 'Invalid status', 400);
     }
@@ -381,9 +381,26 @@ export async function reorderSections(req, res, next) {
 export const bannerCrud = createCrudHandlers({
   Model: WebsiteBanner,
   resourceName: 'banner',
-  searchFields: ['title.en', 'title.km'],
+  searchFields: ['title.en', 'title.km', 'subtitle.en', 'subtitle.km'],
   defaultSort: { order: 1 },
 });
+
+export async function reorderBanners(req, res, next) {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items)) return sendError(res, 'items array is required', 400);
+    await Promise.all(
+      items.map((item) =>
+        WebsiteBanner.updateOne({ _id: item.id, deletedAt: null }, { order: item.order })
+      )
+    );
+    invalidateCacheByPrefix('public:');
+    triggerNextRevalidate(['cms', 'homepage']);
+    return sendSuccess(res, null, 'Banners reordered');
+  } catch (err) {
+    return next(err);
+  }
+}
 
 export const eventCrud = createCrudHandlers({
   Model: WebsiteEvent,
@@ -440,6 +457,28 @@ export async function addGalleryItem(req, res, next) {
     });
     invalidateCacheByPrefix('public:');
     return sendSuccess(res, created, 'Gallery item added', 201);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateGalleryItem(req, res, next) {
+  try {
+    const { mediaUrl, videoEmbedUrl, caption, order } = req.body;
+    const updates = {};
+    if (mediaUrl !== undefined) updates.mediaUrl = mediaUrl;
+    if (videoEmbedUrl !== undefined) updates.videoEmbedUrl = videoEmbedUrl;
+    if (caption !== undefined) updates.caption = caption;
+    if (order !== undefined) updates.order = order;
+
+    const updated = await WebsiteGalleryItem.findOneAndUpdate(
+      { _id: req.params.itemId, galleryId: req.params.id, deletedAt: null },
+      updates,
+      { new: true, runValidators: true }
+    );
+    if (!updated) return sendError(res, 'Gallery item not found', 404);
+    invalidateCacheByPrefix('public:');
+    return sendSuccess(res, updated, 'Gallery item updated');
   } catch (err) {
     return next(err);
   }

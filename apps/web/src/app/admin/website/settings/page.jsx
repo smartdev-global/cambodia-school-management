@@ -19,13 +19,13 @@ export default function WebsiteSettingsPage() {
     email: '',
     phone: '',
     address: { km: '', en: '' },
+    cambodiaAddress: {},
     workingHours: { km: '', en: '' },
     footerDescription: { km: '', en: '' },
     copyrightText: { km: '', en: '' },
     socialLinks: { facebook: '', telegram: '', youtube: '' },
     defaultLanguage: 'en',
   });
-  const [campusAddrPicker, setCampusAddrPicker] = useState({});
 
   useEffect(() => {
     adminFetch('/admin/website/settings')
@@ -89,7 +89,7 @@ export default function WebsiteSettingsPage() {
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                 showErrors && form.email?.trim() && !isValidEmail(form.email)
-                  ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                  ? 'border-rose-500 focus:ring-rose-200'
                   : 'border-slate-300 focus:ring-[#1d6ef5]'
               }`}
             />
@@ -106,7 +106,7 @@ export default function WebsiteSettingsPage() {
               placeholder="+855 23 888 999"
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                 showErrors && form.phone?.trim() && !isValidPhone(form.phone)
-                  ? 'border-rose-500 bg-rose-50/40 focus:ring-rose-200'
+                  ? 'border-rose-500 focus:ring-rose-200'
                   : 'border-slate-300 focus:ring-[#1d6ef5]'
               }`}
             />
@@ -119,20 +119,19 @@ export default function WebsiteSettingsPage() {
         <BilingualInput label="Campus Address" value={form.address} onChange={(address) => setForm({ ...form, address })} />
         <CambodiaAddressPicker
           label="Quick Fill Campus Address from Cambodia MEF Dataset"
-          value={campusAddrPicker}
+          value={form.cambodiaAddress || {}}
           onChange={(addr) => {
-            setCampusAddrPicker(addr);
             const km = formatCambodiaAddress(addr, 'km');
             const en = formatCambodiaAddress(addr, 'en');
-            if (km || en) {
-              setForm((prev) => ({
-                ...prev,
-                address: {
-                  km: km || prev.address?.km || '',
-                  en: en || prev.address?.en || '',
-                },
-              }));
-            }
+            setForm((prev) => ({
+              ...prev,
+              cambodiaAddress: addr,
+              address: {
+                km: km || prev.address?.km || '',
+                en: en || prev.address?.en || '',
+              },
+              mapEmbedUrl: prev.mapEmbedUrl || addr.mapEmbedUrl || '',
+            }));
           }}
         />
         <BilingualInput label="Working Hours" value={form.workingHours} onChange={(workingHours) => setForm({ ...form, workingHours })} />

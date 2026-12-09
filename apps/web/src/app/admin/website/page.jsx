@@ -33,6 +33,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AdminCard, AdminCounter } from '@/components/admin/AdminMotion';
 import { adminFetch } from '@/lib/api';
+import { formatTime } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 
 function formatAuditAction(action = '', resource = '') {
@@ -406,7 +407,7 @@ export default function WebsiteOverviewPage() {
                         </div>
                       </div>
                       <span className="text-[10px] text-slate-400 shrink-0">
-                        {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatTime(log.createdAt)}
                       </span>
                     </motion.div>
                   ))}

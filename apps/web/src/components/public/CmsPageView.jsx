@@ -93,7 +93,7 @@ export function CmsPageView({ page, settings = null }) {
             </div>
 
             {settings.mapEmbedUrl && (
-              <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm min-h-[280px]">
+              <div className="lg:col-span-7 relative bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm min-h-[280px]">
                 <iframe
                   src={settings.mapEmbedUrl}
                   title="School Campus Map"
@@ -101,6 +101,14 @@ export function CmsPageView({ page, settings = null }) {
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                 />
+                <a
+                  href={settings.mapEmbedUrl.replace('&output=embed', '').replace('output=embed&', '').replace('?output=embed', '')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute top-3 right-3 px-3 py-1.5 rounded-full bg-white/95 hover:bg-white text-[#0a2558] text-xs font-bold shadow-md border border-slate-200 transition"
+                >
+                  {lang === 'km' ? 'បើកក្នុង Google Maps →' : 'Open in Google Maps →'}
+                </a>
               </div>
             )}
           </div>

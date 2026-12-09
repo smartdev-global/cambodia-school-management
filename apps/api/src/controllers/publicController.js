@@ -21,7 +21,7 @@ import { getCache, setCache } from '../config/cache.js';
 import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { parsePagination } from '../utils/pagination.js';
 import { isValidEmail, isValidPhone } from '../utils/validators.js';
-import { getCambodiaAddressIndex } from '../utils/cambodiaAddress.js';
+import { getCambodiaAddressIndex, reverseGeocodeCambodia } from '../utils/cambodiaAddress.js';
 
 function isPublishedNowFilter() {
   const now = new Date();
@@ -428,6 +428,15 @@ export async function getCambodiaAddresses(req, res, next) {
       return sendSuccess(res, index.villagesByCommune[code] || []);
     }
     return sendSuccess(res, index.provinces || []);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function reverseGeocodePublic(req, res, next) {
+  try {
+    const result = await reverseGeocodeCambodia(req.query.lat, req.query.lng);
+    return sendSuccess(res, result);
   } catch (err) {
     return next(err);
   }
