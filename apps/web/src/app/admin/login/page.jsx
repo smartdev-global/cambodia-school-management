@@ -109,7 +109,7 @@ export default function AdminLoginPage() {
           className="bg-white rounded-3xl shadow-xl max-w-md w-full p-8 border border-slate-200/80"
         >
           <div className="mb-6">
-            <h1 className="text-2xl font-extrabold text-[#1e1348]">Sign in to Admin CMS</h1>
+            <h1 className="text-2xl font-extrabold text-[#0a2558]">Sign in to Admin CMS</h1>
             <p className="text-xs text-slate-500 mt-1">Enter your staff credentials or choose a demo role below</p>
           </div>
 
@@ -187,11 +187,11 @@ export default function AdminLoginPage() {
                   }}
                   className={`text-left px-3 py-2 rounded-xl border text-xs transition ${
                     email === acc.email
-                      ? 'border-[#6d4aff] bg-[#6d4aff]/8 ring-1 ring-[#6d4aff]/30'
+                      ? 'border-[#1d6ef5] bg-[#1d6ef5]/8 ring-1 ring-[#1d6ef5]/30'
                       : 'border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="font-bold text-[#1e1348]">{acc.label}</div>
+                  <div className="font-bold text-[#0a2558]">{acc.label}</div>
                   <div className="text-[10px] text-slate-500 truncate">{acc.email}</div>
                 </button>
               ))}
@@ -199,7 +199,7 @@ export default function AdminLoginPage() {
           </div>
 
           <div className="mt-6 text-center">
-            <Link href="/" className="text-xs font-semibold text-[#6d4aff] hover:underline">
+            <Link href="/" className="text-xs font-semibold text-[#1d6ef5] hover:underline">
               ← Back to Public School Website
             </Link>
           </div>

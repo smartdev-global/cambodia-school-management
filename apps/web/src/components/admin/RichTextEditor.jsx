@@ -43,7 +43,7 @@ export function RichTextEditor({ label, value = '', onChange }) {
             type="button"
             onClick={() => setSourceMode((v) => !v)}
             className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium ${
-              sourceMode ? 'bg-[#1e1348] text-white' : 'text-slate-600 hover:bg-slate-200'
+              sourceMode ? 'bg-[#0a2558] text-white' : 'text-slate-600 hover:bg-slate-200'
             }`}
           >
             <Code className="w-3 h-3" /> HTML

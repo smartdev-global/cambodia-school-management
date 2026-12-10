@@ -36,13 +36,35 @@ export default async function PublicLayout({ children }) {
     );
   }
 
+  const theme = settings?.theme || {};
+  const themeVars = {
+    '--brand-primary': theme.primaryColor || '#0a2558',
+    '--brand-secondary': theme.secondaryColor || '#1d6ef5',
+    '--brand-accent': theme.accentColor || '#facc15',
+    '--brand-bg': theme.pageBgColor || '#f8fafc',
+    backgroundColor: theme.pageBgColor || '#f8fafc',
+    ...(theme.pageBgImage
+      ? {
+          backgroundImage: `linear-gradient(rgba(248, 250, 252, 0.88), rgba(248, 250, 252, 0.92)), url("${resolveMediaUrl(theme.pageBgImage)}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }
+      : {}),
+  };
+
   return (
     <SmoothScrollProvider>
       <PageLoader
         logoUrl={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
         schoolName={settings?.schoolName?.en || 'RoboTech Academy Siem Reap'}
       />
-      <div className="min-h-screen flex flex-col bg-slate-50">
+      <div
+        style={themeVars}
+        data-template={theme.template || 'modern'}
+        data-header-style={theme.headerStyle || 'light'}
+        className="min-h-screen flex flex-col"
+      >
         <PublicHeader settings={settings} menus={headerMenus} />
         <main className="flex-1">{children}</main>
         <PublicFooter settings={settings} footerMenus={footerMenus} />

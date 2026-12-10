@@ -5,7 +5,7 @@ import { Plus, Globe, Lock, SquarePen, Trash2 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { ConfirmModal } from '@/components/admin/AdminUi';
+import { ConfirmModal, LoadingSkeleton, ErrorBanner, PaginationBar, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail, isValidPhone } from '@/lib/validators';
@@ -26,6 +26,10 @@ const INITIAL = {
 export default function TeachersManagementPage() {
   const { toast } = useToast();
   const [teachers, setTeachers] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(INITIAL);
   const [editingId, setEditingId] = useState(null);
@@ -33,10 +37,19 @@ export default function TeachersManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
-    const res = await adminFetch(`/admin/school/teachers?limit=100&search=${encodeURIComponent(search)}`);
-    setTeachers(res.data || []);
+    setLoadingList(true);
+    setErrorMsg('');
+    try {
+      const res = await adminFetch(`/admin/school/teachers?limit=20&page=${page}&search=${encodeURIComponent(search)}`);
+      setTeachers(res.data || []);
+      setMeta(res.meta || null);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load teachers');
+    } finally {
+      setLoadingList(false);
+    }
   };
-  useEffect(() => { load().catch(() => {}); }, [search]);
+  useEffect(() => { load(); }, [page, search]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -185,12 +198,18 @@ export default function TeachersManagementPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
               placeholder="Search teachers by name, code, or department..."
               className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          {teachers.map((t) => (
+          <ErrorBanner message={errorMsg} onRetry={load} />
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : teachers.length === 0 ? (
+            <EmptyState title="No teachers found" message="Try adjusting your search or add a new staff member." />
+          ) : (
+            teachers.map((t) => (
             <div key={t._id} className="py-3 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 {t.photoUrl ? (
@@ -244,7 +263,9 @@ export default function TeachersManagementPage() {
                 </button>
               </div>
             </div>
-          ))}
+          ))
+          )}
+          <PaginationBar meta={meta} onPageChange={setPage} />
         </div>
       </div>
 

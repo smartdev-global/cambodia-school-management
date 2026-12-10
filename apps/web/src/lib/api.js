@@ -1,4 +1,5 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const SERVER_API_BASE = API_BASE.replace('://localhost:', '://127.0.0.1:');
 
 export function getApiOrigin() {
   return API_BASE.replace(/\/api\/v1\/?$/, '');
@@ -43,16 +44,22 @@ export function t(bilingualObj, lang = 'en', fallback = '') {
 }
 
 export async function fetchPublicApi(path, { tags = ['cms'], revalidate = 30 } = {}) {
-  try {
-    const res = await fetch(`${API_BASE}/public${path}`, {
-      next: { tags, revalidate },
-      signal: AbortSignal.timeout(2500),
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
+  const base = typeof window === 'undefined' ? SERVER_API_BASE : API_BASE;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(`${base}/public${path}`, {
+        next: { tags, revalidate },
+        signal: AbortSignal.timeout(3500),
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
   }
+  return null;
 }
 
 let refreshPromise = null;

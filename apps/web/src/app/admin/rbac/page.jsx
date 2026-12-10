@@ -13,9 +13,10 @@ import {
   Lock,
   CheckSquare,
   Square,
+  Activity,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { ConfirmModal, StatusBadge } from '@/components/admin/AdminUi';
+import { ConfirmModal, StatusBadge, LoadingSkeleton, PaginationBar, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail } from '@/lib/validators';
@@ -58,6 +59,11 @@ export default function RbacManagementPage() {
   const [userErrors, setUserErrors] = useState(false);
   const [savingPerms, setSavingPerms] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [activeTab, setActiveTab] = useState('roles');
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditMeta, setAuditMeta] = useState(null);
+  const [auditPage, setAuditPage] = useState(1);
+  const [loadingAudit, setLoadingAudit] = useState(false);
 
   const load = async () => {
     const [rRes, uRes, pRes] = await Promise.all([
@@ -199,10 +205,85 @@ export default function RbacManagementPage() {
     }
   };
 
+  const loadAuditLogs = async (targetPage = auditPage) => {
+    setLoadingAudit(true);
+    try {
+      const res = await adminFetch(`/admin/audit-logs?limit=20&page=${targetPage}`);
+      setAuditLogs(res.data || []);
+      setAuditMeta(res.meta || null);
+    } catch (err) {
+      toast.error(err.message || 'Failed to load audit logs');
+    } finally {
+      setLoadingAudit(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'audit') loadAuditLogs(auditPage);
+  }, [activeTab, auditPage]);
+
   const activeUsersCount = users.filter((u) => u.isActive !== false).length;
 
   return (
     <AdminShell title="Roles, Permissions & Users" subtitle="Create custom roles, configure grouped permissions, and manage staff accounts">
+      <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('roles')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'roles' ? 'bg-[#0a2558] text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" /> Roles &amp; Users
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('audit')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'audit' ? 'bg-[#0a2558] text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Activity className="w-4 h-4" /> Security &amp; CMS Audit Logs
+        </button>
+      </div>
+
+      {activeTab === 'audit' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-bold text-slate-900">Admin &amp; Security Audit Trail</h2>
+            <button
+              type="button"
+              onClick={() => loadAuditLogs(auditPage)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+            >
+              Refresh
+            </button>
+          </div>
+          {loadingAudit ? (
+            <LoadingSkeleton rows={6} />
+          ) : auditLogs.length === 0 ? (
+            <EmptyState title="No audit logs yet" message="Admin actions will be recorded here." />
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {auditLogs.map((log) => (
+                <div key={log._id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-slate-800">{log.userEmail || 'System'}</span>
+                    <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#1d6ef5] font-mono font-bold text-[11px]">
+                      {log.action}
+                    </span>
+                    <span className="text-slate-600">{log.resource}</span>
+                    {log.resourceId && <span className="text-slate-400 font-mono text-[11px]">#{String(log.resourceId).slice(-6)}</span>}
+                  </div>
+                  <div className="text-slate-400">{new Date(log.createdAt).toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <PaginationBar meta={auditMeta} onPageChange={setAuditPage} />
+        </div>
+      ) : (
+      <>
       {/* KPI SUMMARY STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-sm">
@@ -634,6 +715,8 @@ export default function RbacManagementPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

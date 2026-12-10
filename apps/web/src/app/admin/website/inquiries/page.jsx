@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Trash2, UserPlus, Download } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Trash2, UserPlus, Download, Search } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
@@ -13,19 +13,44 @@ export default function InquiriesPage() {
   const { hasPermission } = useAuth();
   const { toast } = useToast();
   const [inquiries, setInquiries] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [notesDraft, setNotesDraft] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
-    const qs = new URLSearchParams({ limit: '50' });
-    if (typeFilter) qs.set('type', typeFilter);
-    if (statusFilter) qs.set('status', statusFilter);
-    const res = await adminFetch(`/admin/website/inquiries?${qs.toString()}`);
-    setInquiries(res.data || []);
+    setLoadingList(true);
+    setErrorMsg('');
+    try {
+      const qs = new URLSearchParams({ limit: '20', page: String(page) });
+      if (typeFilter) qs.set('type', typeFilter);
+      if (statusFilter) qs.set('status', statusFilter);
+      if (search.trim()) qs.set('search', search.trim());
+      const res = await adminFetch(`/admin/website/inquiries?${qs.toString()}`);
+      setInquiries(res.data || []);
+      setMeta(res.meta || null);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load inquiries');
+    } finally {
+      setLoadingList(false);
+    }
   };
-  useEffect(() => { load().catch(() => {}); }, [typeFilter, statusFilter]);
+  useEffect(() => { load(); }, [page, typeFilter, statusFilter, search]);
+
+  const filteredInquiries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return inquiries;
+    return inquiries.filter((inq) =>
+      [inq.fullName, inq.email, inq.phone, inq.studentName, inq.message, inq.formTitle]
+        .filter(Boolean)
+        .some((v) => v.toLowerCase().includes(q))
+    );
+  }, [inquiries, search]);
 
   const updateStatus = async (id, status) => {
     try {
@@ -104,41 +129,56 @@ export default function InquiriesPage() {
         </button>
       }
     >
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100">
+          <div className="flex flex-wrap gap-2">
             {['', 'contact', 'admission', 'custom'].map((t) => (
               <button
                 key={t || 'all'}
                 onClick={() => setTypeFilter(t)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${
-                  typeFilter === t ? 'bg-[#1e1348] text-white' : 'bg-slate-100 text-slate-600'
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                  typeFilter === t ? 'bg-[#0a2558] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {t || 'All Types'}
               </button>
             ))}
           </div>
-          <div className="flex gap-1.5">
-            {['', 'new', 'in_progress', 'resolved'].map((st) => (
-              <button
-                key={st || 'all-status'}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${
-                  statusFilter === st ? 'bg-[#6d4aff] text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {st ? st.replace('_', ' ') : 'All Status'}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1.5">
+              {['', 'new', 'in_progress', 'resolved'].map((st) => (
+                <button
+                  key={st || 'all-status'}
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                    statusFilter === st ? 'bg-[#1d6ef5] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {st ? st.replace('_', ' ') : 'All Status'}
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full sm:w-56">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, phone, email..."
+                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
+              />
+            </div>
           </div>
         </div>
 
+        <ErrorBanner message={errorMsg} onRetry={load} />
         <div className="divide-y divide-slate-100">
-          {inquiries.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-500">No inquiries found.</p>
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : filteredInquiries.length === 0 ? (
+            <EmptyState title="No inquiries found" subtitle="Incoming contact & admission submissions will appear here." />
           ) : (
-            inquiries.map((inq) => (
+            filteredInquiries.map((inq) => (
               <div key={inq._id} className="py-4 flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +241,7 @@ export default function InquiriesPage() {
                       key={st}
                       onClick={() => updateStatus(inq._id, st)}
                       className={`px-2.5 py-1 rounded text-xs font-semibold capitalize border ${
-                        inq.status === st ? 'bg-[#1e1348] text-white border-[#1e1348]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        inq.status === st ? 'bg-[#0a2558] text-white border-[#0a2558]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                       }`}
                     >
                       {st.replace('_', ' ')}
@@ -215,6 +255,7 @@ export default function InquiriesPage() {
             ))
           )}
         </div>
+        <PaginationBar meta={meta} onPageChange={setPage} />
       </div>
 
       <ConfirmModal

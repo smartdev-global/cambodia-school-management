@@ -1,12 +1,27 @@
 import { cookies } from 'next/headers';
 import './globals.css';
 import { Providers } from '@/components/Providers';
-import { fetchPublicApi } from '@/lib/api';
+import { fetchPublicApi, resolveMediaUrl } from '@/lib/api';
 
-export const metadata = {
-  title: 'RoboTech Academy Siem Reap | សាលារៀន រ៉ូបូតិច អាខាដេមី សៀមរាប',
-  description: 'Dynamic Cambodian Private School Management System, Public Website & Admin CMS.',
-};
+export async function generateMetadata() {
+  const settingsRes = await fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 60 });
+  const settings = settingsRes?.data;
+  const nameEn = settings?.schoolName?.en || 'RoboTech Academy Siem Reap';
+  const nameKm = settings?.schoolName?.km || 'សាលារៀន រ៉ូបូតិច អាខាដេមី សៀមរាប';
+  const description =
+    settings?.footerDescription?.en ||
+    settings?.tagline?.en ||
+    'Dynamic Cambodian Private School Management System, Public Website & Admin CMS.';
+  const favicon = settings?.faviconUrl ? resolveMediaUrl(settings.faviconUrl) : '/images/school-logo.jpg';
+
+  return {
+    title: `${nameEn} | ${nameKm}`,
+    description,
+    icons: {
+      icon: favicon,
+    },
+  };
+}
 
 export default async function RootLayout({ children }) {
   const cookieStore = await cookies();

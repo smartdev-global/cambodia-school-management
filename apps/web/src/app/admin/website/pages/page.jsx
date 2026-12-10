@@ -17,7 +17,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { MobilePhoneFrame, MobilePreviewModal } from '@/components/admin/MobilePreviewFrame';
 import {
   VisualBlockEditor,
@@ -27,6 +27,7 @@ import {
 } from '@/components/admin/VisualBlockEditor';
 import { adminFetch } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
 const TEMPLATES = [
@@ -47,8 +48,13 @@ const EMPTY_PAGE = {
 };
 
 export default function PageManagementPage() {
+  const { hasPermission } = useAuth();
   const { toast } = useToast();
   const [pages, setPages] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [formsList, setFormsList] = useState([]);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
@@ -63,13 +69,22 @@ export default function PageManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const loadPages = async () => {
-    const res = await adminFetch(`/admin/website/pages?limit=50&search=${encodeURIComponent(search)}`);
-    setPages(res.data || []);
+    setLoadingList(true);
+    setErrorMsg('');
+    try {
+      const res = await adminFetch(`/admin/website/pages?limit=20&page=${page}&search=${encodeURIComponent(search)}`);
+      setPages(res.data || []);
+      setMeta(res.meta || null);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load pages');
+    } finally {
+      setLoadingList(false);
+    }
   };
 
   useEffect(() => {
-    loadPages().catch(() => {});
-  }, [search]);
+    loadPages();
+  }, [page, search]);
 
   useEffect(() => {
     adminFetch('/admin/website/forms')
@@ -487,14 +502,29 @@ export default function PageManagementPage() {
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search pages by title or slug..."
-            className="w-full max-w-sm rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+              placeholder="Search pages by title or slug..."
+              className="w-full max-w-sm rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+            {hasPermission('website.page.create') && (
+              <button
+                onClick={openCreate}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0a2558] text-white text-xs font-bold hover:bg-[#13387d] cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> New Page
+              </button>
+            )}
+          </div>
 
+          <ErrorBanner message={errorMsg} onRetry={loadPages} />
+
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -527,12 +557,16 @@ export default function PageManagementPage() {
                         <button onClick={() => setPreviewPage(p)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Mobile Preview">
                           <Eye className="w-4 h-4 text-slate-600" />
                         </button>
-                        <button onClick={() => openEdit(p)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Edit">
-                          <SquarePen className="w-4 h-4 text-slate-500" />
-                        </button>
-                        <button onClick={() => setDeleteTarget(p)} className="p-1.5 rounded-lg hover:bg-rose-50" title="Delete">
-                          <Trash2 className="w-4 h-4 text-rose-600" />
-                        </button>
+                        {hasPermission('website.page.edit') && (
+                          <button onClick={() => openEdit(p)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Edit">
+                            <SquarePen className="w-4 h-4 text-slate-500" />
+                          </button>
+                        )}
+                        {hasPermission('website.page.delete') && (
+                          <button onClick={() => setDeleteTarget(p)} className="p-1.5 rounded-lg hover:bg-rose-50" title="Delete">
+                            <Trash2 className="w-4 h-4 text-rose-600" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -540,6 +574,8 @@ export default function PageManagementPage() {
               </tbody>
             </table>
           </div>
+          )}
+          <PaginationBar meta={meta} onPageChange={setPage} />
         </div>
       )}
 

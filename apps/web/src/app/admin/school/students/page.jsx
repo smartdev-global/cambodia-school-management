@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Lock, SquarePen, Trash2, Download } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, PaginationBar, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidPhone } from '@/lib/validators';
@@ -42,6 +42,10 @@ const INITIAL = {
 export default function StudentsManagementPage() {
   const { toast } = useToast();
   const [students, setStudents] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
   const [tuitionFilter, setTuitionFilter] = useState('');
   const [shiftFilter, setShiftFilter] = useState('');
@@ -51,13 +55,22 @@ export default function StudentsManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
-    const qs = new URLSearchParams({ limit: '100', search });
-    if (tuitionFilter) qs.set('tuitionStatus', tuitionFilter);
-    if (shiftFilter) qs.set('studyShift', shiftFilter);
-    const res = await adminFetch(`/admin/school/students?${qs.toString()}`);
-    setStudents(res.data || []);
+    setLoadingList(true);
+    setErrorMsg('');
+    try {
+      const qs = new URLSearchParams({ limit: '20', page: String(page), search });
+      if (tuitionFilter) qs.set('tuitionStatus', tuitionFilter);
+      if (shiftFilter) qs.set('studyShift', shiftFilter);
+      const res = await adminFetch(`/admin/school/students?${qs.toString()}`);
+      setStudents(res.data || []);
+      setMeta(res.meta || null);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load students');
+    } finally {
+      setLoadingList(false);
+    }
   };
-  useEffect(() => { load().catch(() => {}); }, [search, tuitionFilter, shiftFilter]);
+  useEffect(() => { load(); }, [page, search, tuitionFilter, shiftFilter]);
 
   const exportCsv = () => {
     const headers = ['Code', 'Name (EN)', 'Name (KM)', 'Gender', 'Academic Year', 'Grade', 'Room', 'Program', 'Shift', 'Guardian', 'Phone', 'Tuition USD', 'Tuition Status', 'Enrollment'];
@@ -274,7 +287,16 @@ export default function StudentsManagementPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {students.map((s) => (
+              {loadingList ? (
+                <tr>
+                  <td colSpan={6}><LoadingSkeleton rows={5} /></td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={6}><EmptyState title="No students found" message="Try adjusting your filters or enroll a student." /></td>
+                </tr>
+              ) : (
+                students.map((s) => (
                 <tr key={s._id}>
                   <td className="py-2.5 font-mono text-xs">{s.studentCode}</td>
                   <td className="py-2.5">
@@ -346,9 +368,12 @@ export default function StudentsManagementPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
+          <ErrorBanner message={errorMsg} onRetry={load} />
+          <PaginationBar meta={meta} onPageChange={setPage} />
         </div>
       </div>
 

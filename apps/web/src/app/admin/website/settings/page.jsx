@@ -1,14 +1,69 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
+import { Save, Palette, RotateCcw } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { adminFetch } from '@/lib/api';
+import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail, isValidPhone } from '@/lib/validators';
 import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
+
+const DEFAULT_THEME = {
+  preset: 'navy-gold',
+  template: 'modern',
+  headerStyle: 'light',
+  primaryColor: '#0a2558',
+  secondaryColor: '#1d6ef5',
+  accentColor: '#facc15',
+  pageBgColor: '#f8fafc',
+  pageBgImage: '',
+  cardRadius: 'rounded-2xl',
+};
+
+const THEME_PRESETS = [
+  {
+    id: 'navy-gold',
+    name: 'Classic Navy & Gold',
+    primaryColor: '#0a2558',
+    secondaryColor: '#1d6ef5',
+    accentColor: '#facc15',
+    pageBgColor: '#f8fafc',
+  },
+  {
+    id: 'stem-cyan',
+    name: 'STEM Royal & Cyan',
+    primaryColor: '#0f172a',
+    secondaryColor: '#0284c7',
+    accentColor: '#38bdf8',
+    pageBgColor: '#f1f5f9',
+  },
+  {
+    id: 'emerald-gold',
+    name: 'Emerald Academy',
+    primaryColor: '#064e3b',
+    secondaryColor: '#10b981',
+    accentColor: '#facc15',
+    pageBgColor: '#f0fdf4',
+  },
+  {
+    id: 'crimson-heritage',
+    name: 'Crimson Heritage',
+    primaryColor: '#7f1d1d',
+    secondaryColor: '#dc2626',
+    accentColor: '#fbbf24',
+    pageBgColor: '#fef2f2',
+  },
+  {
+    id: 'modern-indigo',
+    name: 'Modern Indigo',
+    primaryColor: '#1e1b4b',
+    secondaryColor: '#4f46e5',
+    accentColor: '#facc15',
+    pageBgColor: '#f8fafc',
+  },
+];
 
 export default function WebsiteSettingsPage() {
   const { toast } = useToast();
@@ -25,12 +80,19 @@ export default function WebsiteSettingsPage() {
     copyrightText: { km: '', en: '' },
     socialLinks: { facebook: '', telegram: '', youtube: '' },
     defaultLanguage: 'en',
+    theme: { ...DEFAULT_THEME },
   });
 
   useEffect(() => {
     adminFetch('/admin/website/settings')
       .then((res) => {
-        if (res.data && res.data.schoolName) setForm((prev) => ({ ...prev, ...res.data }));
+        if (res.data && res.data.schoolName) {
+          setForm((prev) => ({
+            ...prev,
+            ...res.data,
+            theme: { ...DEFAULT_THEME, ...(res.data.theme || {}) },
+          }));
+        }
       })
       .catch(() => {});
   }, []);
@@ -153,7 +215,213 @@ export default function WebsiteSettingsPage() {
           </div>
         </div>
 
-        <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition">
+        {/* THEME, COLORS, BACKGROUND & WEBSITE TEMPLATE */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl bg-[#0a2558] text-[#facc15] flex items-center justify-center">
+                <Palette className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">Theme, Colors, Background &amp; Template</h2>
+                <p className="text-[11px] text-slate-500">Customize your school website color palette, background, and header style</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, theme: { ...DEFAULT_THEME } })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Default
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-2">1-Click School Color Presets</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {THEME_PRESETS.map((p) => {
+                const active = form.theme?.preset === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        theme: {
+                          ...DEFAULT_THEME,
+                          ...(form.theme || {}),
+                          preset: p.id,
+                          primaryColor: p.primaryColor,
+                          secondaryColor: p.secondaryColor,
+                          accentColor: p.accentColor,
+                          pageBgColor: p.pageBgColor,
+                        },
+                      })
+                    }
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer bg-white ${
+                      active ? 'border-[#1d6ef5] ring-2 ring-[#1d6ef5]/25 shadow-sm' : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <span className="w-5 h-5 rounded-full border border-black/10" style={{ backgroundColor: p.primaryColor }} />
+                      <span className="w-5 h-5 rounded-full border border-black/10" style={{ backgroundColor: p.secondaryColor }} />
+                      <span className="w-5 h-5 rounded-full border border-black/10" style={{ backgroundColor: p.accentColor }} />
+                    </div>
+                    <div className="text-[11px] font-bold text-slate-800 truncate">{p.name}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              { key: 'primaryColor', label: 'Primary Color' },
+              { key: 'secondaryColor', label: 'Secondary Color' },
+              { key: 'accentColor', label: 'Accent / CTA Color' },
+              { key: 'pageBgColor', label: 'Page Background' },
+            ].map((c) => (
+              <div key={c.key} className="bg-white rounded-xl border border-slate-200 p-3">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">{c.label}</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={form.theme?.[c.key] || DEFAULT_THEME[c.key]}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        theme: { ...DEFAULT_THEME, ...(form.theme || {}), preset: 'custom', [c.key]: e.target.value },
+                      })
+                    }
+                    className="w-8 h-8 rounded-lg border border-slate-200 cursor-pointer p-0.5"
+                  />
+                  <input
+                    type="text"
+                    value={form.theme?.[c.key] || DEFAULT_THEME[c.key]}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        theme: { ...DEFAULT_THEME, ...(form.theme || {}), preset: 'custom', [c.key]: e.target.value },
+                      })
+                    }
+                    className="w-full text-xs font-mono border border-slate-200 rounded-lg px-2 py-1.5"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Website Template</label>
+              <select
+                value={form.theme?.template || 'modern'}
+                onChange={(e) =>
+                  setForm({ ...form, theme: { ...DEFAULT_THEME, ...(form.theme || {}), template: e.target.value } })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="modern">Modern SaaS School</option>
+                <option value="classic">Classic Academic</option>
+                <option value="minimal">Clean Minimal</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Header Style</label>
+              <select
+                value={form.theme?.headerStyle || 'light'}
+                onChange={(e) =>
+                  setForm({ ...form, theme: { ...DEFAULT_THEME, ...(form.theme || {}), headerStyle: e.target.value } })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="light">Light Clean Header</option>
+                <option value="brand">Full Brand Color Header</option>
+                <option value="glass">Frosted Glass Header</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Card Corner Style</label>
+              <select
+                value={form.theme?.cardRadius || 'rounded-2xl'}
+                onChange={(e) =>
+                  setForm({ ...form, theme: { ...DEFAULT_THEME, ...(form.theme || {}), cardRadius: e.target.value } })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="rounded-xl">Medium Rounded</option>
+                <option value="rounded-2xl">Soft Rounded (Default)</option>
+                <option value="rounded-3xl">Extra Rounded</option>
+              </select>
+            </div>
+          </div>
+
+          <ImageUploadField
+            label="Optional Website Page Background Image"
+            folder="branding"
+            value={form.theme?.pageBgImage || ''}
+            onChange={(pageBgImage) =>
+              setForm({ ...form, theme: { ...DEFAULT_THEME, ...(form.theme || {}), pageBgImage } })
+            }
+          />
+
+          {/* LIVE MINI PREVIEW */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Live Theme Preview</div>
+            <div
+              className="rounded-xl border border-slate-200 overflow-hidden shadow-sm"
+              style={{
+                backgroundColor: form.theme?.pageBgColor || '#f8fafc',
+                ...(form.theme?.pageBgImage
+                  ? {
+                      backgroundImage: `linear-gradient(rgba(255,255,255,0.85), rgba(255,255,255,0.9)), url("${resolveMediaUrl(form.theme.pageBgImage)}")`,
+                      backgroundSize: 'cover',
+                    }
+                  : {}),
+              }}
+            >
+              <div
+                className="px-4 py-2 flex items-center justify-between text-xs font-bold"
+                style={{
+                  backgroundColor: form.theme?.headerStyle === 'brand' ? form.theme?.primaryColor || '#0a2558' : '#ffffff',
+                  color: form.theme?.headerStyle === 'brand' ? '#ffffff' : form.theme?.primaryColor || '#0a2558',
+                  borderBottom: '1px solid rgba(0,0,0,0.08)',
+                }}
+              >
+                <span>{form.schoolName?.en || 'School Website'}</span>
+                <span
+                  className="px-2.5 py-1 rounded-full text-[10px] font-extrabold"
+                  style={{
+                    backgroundColor: form.theme?.accentColor || '#facc15',
+                    color: form.theme?.primaryColor || '#0a2558',
+                  }}
+                >
+                  Apply Now
+                </span>
+              </div>
+              <div
+                className="p-5 text-white"
+                style={{
+                  background: `linear-gradient(135deg, ${form.theme?.primaryColor || '#0a2558'} 0%, ${form.theme?.secondaryColor || '#1d6ef5'} 100%)`,
+                }}
+              >
+                <div className="text-sm font-extrabold">Shaping Tomorrow&apos;s Leaders</div>
+                <div className="text-[11px] opacity-85 mt-1">Bilingual Khmer &amp; International STEM Education</div>
+              </div>
+              <div className="p-4 flex gap-3">
+                <div className={`flex-1 bg-white p-3 border border-slate-200 ${form.theme?.cardRadius || 'rounded-2xl'}`}>
+                  <div className="text-xs font-bold" style={{ color: form.theme?.primaryColor || '#0a2558' }}>
+                    Featured Card
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">Preview card surface &amp; corner radius</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition cursor-pointer">
           <Save className="w-4 h-4" /> Save Settings
         </button>
       </form>
