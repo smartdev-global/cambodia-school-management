@@ -1,12 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Plus, ArrowUp, ArrowDown, Trash2, SquarePen, Eye, EyeOff, GripVertical } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
+
+const ImageUploadField = dynamic(
+  () => import('@/components/admin/ImageUploadField').then((m) => m.ImageUploadField),
+  { ssr: false }
+);
 
 const INITIAL_FORM = {
   label: { km: '', en: '' },
@@ -16,6 +22,7 @@ const INITIAL_FORM = {
   targetPageId: '',
   targetCategoryId: '',
   url: '/',
+  bannerImage: '',
   openInNewTab: false,
   order: 0,
   isVisible: true,
@@ -209,7 +216,8 @@ export default function MenuManagementPage() {
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
                 <option value="header">Header</option>
-                <option value="footer">Footer</option>
+                <option value="footer">Footer — Quick Links</option>
+                <option value="footer_explore">Footer — Explore School</option>
               </select>
             </div>
             <div>
@@ -313,6 +321,15 @@ export default function MenuManagementPage() {
             </div>
           )}
 
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <ImageUploadField
+              label="Banner Background Image (Optional)"
+              folder="banners"
+              value={form.bannerImage || ''}
+              onChange={(bannerImage) => setForm({ ...form, bannerImage })}
+            />
+          </div>
+
           <div className="flex items-center justify-between text-xs">
             <label className="inline-flex items-center gap-2">
               <input
@@ -357,7 +374,7 @@ export default function MenuManagementPage() {
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex gap-2">
-              {['header', 'footer'].map((loc) => (
+              {['header', 'footer', 'footer_explore'].map((loc) => (
                 <button
                   key={loc}
                   onClick={() => setLocationFilter(loc)}
@@ -367,7 +384,7 @@ export default function MenuManagementPage() {
                       : 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  {loc} Menus
+                  {loc === 'footer_explore' ? 'Explore Footer' : `${loc} Menus`}
                 </button>
               ))}
             </div>
@@ -438,6 +455,7 @@ export default function MenuManagementPage() {
                         targetPageId: item.targetPageId?._id || '',
                         targetCategoryId: item.targetCategoryId?._id || '',
                         url: item.url || '/',
+                        bannerImage: item.bannerImage || '',
                         openInNewTab: Boolean(item.openInNewTab),
                         order: item.order || 0,
                         isVisible: item.isVisible !== false,

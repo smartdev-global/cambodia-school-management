@@ -6,6 +6,7 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, PaginationBar, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
 import { isValidPhone } from '@/lib/validators';
 import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
@@ -47,6 +48,7 @@ export default function StudentsManagementPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [tuitionFilter, setTuitionFilter] = useState('');
   const [shiftFilter, setShiftFilter] = useState('');
   const [form, setForm] = useState(INITIAL);
@@ -58,7 +60,7 @@ export default function StudentsManagementPage() {
     setLoadingList(true);
     setErrorMsg('');
     try {
-      const qs = new URLSearchParams({ limit: '20', page: String(page), search });
+      const qs = new URLSearchParams({ limit: '20', page: String(page), search: debouncedSearch });
       if (tuitionFilter) qs.set('tuitionStatus', tuitionFilter);
       if (shiftFilter) qs.set('studyShift', shiftFilter);
       const res = await adminFetch(`/admin/school/students?${qs.toString()}`);
@@ -70,7 +72,7 @@ export default function StudentsManagementPage() {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load(); }, [page, search, tuitionFilter, shiftFilter]);
+  useEffect(() => { load(); }, [page, debouncedSearch, tuitionFilter, shiftFilter]);
 
   const exportCsv = () => {
     const headers = ['Code', 'Name (EN)', 'Name (KM)', 'Gender', 'Academic Year', 'Grade', 'Room', 'Program', 'Shift', 'Guardian', 'Phone', 'Tuition USD', 'Tuition Status', 'Enrollment'];
@@ -297,7 +299,7 @@ export default function StudentsManagementPage() {
                 </tr>
               ) : (
                 students.map((s) => (
-                <tr key={s._id}>
+                <tr key={s._id} className="virtual-row">
                   <td className="py-2.5 font-mono text-xs">{s.studentCode}</td>
                   <td className="py-2.5">
                     <div className="flex items-center gap-2.5">
@@ -305,6 +307,8 @@ export default function StudentsManagementPage() {
                         <img
                           src={resolveMediaUrl(s.photoUrl)}
                           alt={s.fullNameEn || 'Student'}
+                          loading="lazy"
+                          decoding="async"
                           className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
                         />
                       ) : (

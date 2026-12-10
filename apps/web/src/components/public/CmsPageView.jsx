@@ -1,18 +1,59 @@
 'use client';
 
-import { MapPin, Phone, Mail, Clock, Send } from 'lucide-react';
+import Link from 'next/link';
+import { MapPin, Phone, Mail, Clock, Send, GraduationCap, FileSearch } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { t, resolveMediaUrl } from '@/lib/api';
+import { t, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
 import { InquiryForm } from './InquiryForm';
 import { ContentBlocksView } from './ContentBlocksView';
+import { useMenuBanner } from './PublicShell';
 
 export function CmsPageView({ page, settings = null }) {
   const { lang } = useLanguage();
+  const resolvedBanner = useMenuBanner(page?.bannerImage || '');
+  const bannerBg = resolvedBanner ? resolveMediaUrl(resolvedBanner) : '';
+  const layoutMode = page?.layoutMode || 'standard';
+  const containerWidth = layoutMode === 'standard' ? 'max-w-5xl' : 'max-w-7xl';
+  const contentShellClass =
+    layoutMode === 'landing'
+      ? 'space-y-6'
+      : 'bg-white rounded-2xl border border-slate-200 p-8 lg:p-12 shadow-md';
+
+  const hasBlocks =
+    Array.isArray(page?.contentBlocks) &&
+    page.contentBlocks.some(
+      (b) =>
+        b?.type === 'divider' ||
+        Boolean(b?.textEn?.trim()) ||
+        Boolean(b?.textKm?.trim()) ||
+        Boolean(b?.bodyEn?.trim()) ||
+        Boolean(b?.bodyKm?.trim()) ||
+        Boolean(b?.url?.trim()) ||
+        (Array.isArray(b?.items) && b.items.length > 0)
+    );
+  const rawHtml = stripDangerousHtml(t(page?.content, lang));
+  const hasHtml =
+    Boolean(rawHtml.replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').trim()) ||
+    /<(img|iframe|video|table|hr)\b/i.test(rawHtml);
+  const showContentCard = Boolean(page?.featuredImage) || hasBlocks || hasHtml;
 
   return (
     <div>
-      <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12 lg:py-16">
-        <div className="max-w-5xl mx-auto px-4 animate-fade-up">
+      <section
+        style={
+          bannerBg
+            ? {
+                backgroundImage: `linear-gradient(120deg, rgba(10, 37, 88, 0.84) 0%, rgba(21, 66, 150, 0.72) 100%), url("${bannerBg}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : {
+                background: 'linear-gradient(120deg, var(--brand-primary, #0a2558) 0%, var(--brand-secondary, #1d6ef5) 100%)',
+              }
+        }
+        className="text-white py-12 lg:py-16"
+      >
+        <div className={`${containerWidth} mx-auto px-4 animate-fade-up`}>
           <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-3 border border-white/20">
             {String(page.template || 'page').replace(/_/g, ' ')}
           </span>
@@ -23,28 +64,30 @@ export function CmsPageView({ page, settings = null }) {
         </div>
       </section>
 
-      <div className="max-w-5xl mx-auto px-4 -mt-6 relative z-10 pb-8 animate-fade-up" style={{ animationDelay: '100ms' }}>
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 lg:p-12 shadow-md">
-          {page.featuredImage && (
-            <img
-              src={resolveMediaUrl(page.featuredImage)}
-              alt={t(page.title, lang)}
-              className="w-full h-72 object-cover rounded-xl mb-8"
-            />
-          )}
+      <div className={`${containerWidth} mx-auto px-4 ${layoutMode === 'landing' ? 'py-10' : '-mt-6 relative z-10 pb-8'} animate-fade-up`} style={{ animationDelay: '100ms' }}>
+        {showContentCard && (
+          <div className={contentShellClass}>
+            {page.featuredImage && (
+              <img
+                src={resolveMediaUrl(page.featuredImage)}
+                alt={t(page.title, lang)}
+                className="w-full h-72 object-cover rounded-xl mb-8"
+              />
+            )}
 
-          {Array.isArray(page.contentBlocks) && page.contentBlocks.length > 0 ? (
-            <ContentBlocksView blocks={page.contentBlocks} lang={lang} />
-          ) : (
-            <div
-              className="prose-school text-base"
-              dangerouslySetInnerHTML={{ __html: t(page.content, lang) }}
-            />
-          )}
-        </div>
+            {hasBlocks ? (
+              <ContentBlocksView blocks={page.contentBlocks} lang={lang} />
+            ) : (
+              <div
+                className="prose-school text-base"
+                dangerouslySetInnerHTML={{ __html: rawHtml }}
+              />
+            )}
+          </div>
+        )}
 
         {page.template === 'contact' && settings && (
-          <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className={`${showContentCard ? 'mt-8' : ''} grid grid-cols-1 lg:grid-cols-12 gap-6`}>
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <h3 className="text-lg font-extrabold text-[#0a2558]">
                 {lang === 'km' ? 'ព័ត៌មានទំនាក់ទំនងសាលារៀន' : 'Campus Contact Details'}
@@ -114,8 +157,42 @@ export function CmsPageView({ page, settings = null }) {
           </div>
         )}
 
+        {page.template === 'admissions' && (
+          <div className={`${showContentCard ? 'mt-8' : ''} rounded-2xl bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-6 sm:p-8 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-5`}>
+            <div className="space-y-1.5">
+              <span className="inline-block px-3 py-0.5 rounded-full bg-white/15 text-[#facc15] text-[11px] font-bold uppercase tracking-wider">
+                {lang === 'km' ? 'ប្រព័ន្ធចុះឈ្មោះអនឡាញ' : 'Online Admissions Portal'}
+              </span>
+              <h3 className="text-xl sm:text-2xl font-extrabold">
+                {lang === 'km' ? 'ដាក់ពាក្យចូលរៀន ឬតាមដានស្ថានភាពពាក្យសុំ' : 'Apply Online or Track Your Application'}
+              </h3>
+              <p className="text-xs sm:text-sm text-blue-100 max-w-xl">
+                {lang === 'km'
+                  ? 'បំពេញទម្រង់ចុះឈ្មោះ ៤ ជំហាន ដើម្បីទទួលបានលេខកូដតាមដានភ្លាមៗ។'
+                  : 'Complete our 4-step bilingual student enrollment wizard and get an instant reference code to track review & interview status.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href="/apply"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#facc15] hover:brightness-105 text-[#0a2558] text-xs font-extrabold shadow-sm transition"
+              >
+                <GraduationCap className="w-4 h-4" />
+                {lang === 'km' ? 'ចាប់ផ្តើមចុះឈ្មោះ' : 'Start Online Enrollment'}
+              </Link>
+              <Link
+                href="/apply"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/25 transition"
+              >
+                <FileSearch className="w-4 h-4" />
+                {lang === 'km' ? 'តាមដានពាក្យសុំ' : 'Track Status'}
+              </Link>
+            </div>
+          </div>
+        )}
+
         {(page.formSlug || page.template === 'contact' || page.template === 'admissions') && (
-          <div className="mt-8">
+          <div className={showContentCard || page.template === 'contact' ? 'mt-8' : ''}>
             <InquiryForm
               formSlug={page.formSlug || ''}
               type={page.template === 'admissions' ? 'admission' : 'contact'}

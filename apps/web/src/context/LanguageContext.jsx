@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
 const LanguageContext = createContext({
   lang: 'en',
@@ -18,16 +18,25 @@ export function LanguageProvider({ children, initialLang = 'en' }) {
     }
   }, []);
 
-  const setLang = (nextLang) => {
+  const setLang = useCallback((nextLang) => {
     setLangState(nextLang);
     localStorage.setItem('school_lang', nextLang);
     document.cookie = `school_lang=${nextLang}; path=/; max-age=31536000`;
-  };
+  }, []);
 
-  const toggleLang = () => setLang(lang === 'en' ? 'km' : 'en');
+  const toggleLang = useCallback(() => {
+    setLangState((prev) => {
+      const next = prev === 'en' ? 'km' : 'en';
+      localStorage.setItem('school_lang', next);
+      document.cookie = `school_lang=${next}; path=/; max-age=31536000`;
+      return next;
+    });
+  }, []);
+
+  const value = useMemo(() => ({ lang, setLang, toggleLang }), [lang, setLang, toggleLang]);
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang, toggleLang }}>
+    <LanguageContext.Provider value={value}>
       <div className={lang === 'km' ? 'font-khmer' : ''}>{children}</div>
     </LanguageContext.Provider>
   );

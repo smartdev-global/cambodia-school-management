@@ -28,7 +28,7 @@ export default async function RootLayout({ children }) {
   const savedLang = cookieStore.get('school_lang')?.value;
   let initialLang = savedLang === 'km' || savedLang === 'en' ? savedLang : null;
   if (!initialLang) {
-    const settingsRes = await fetchPublicApi('/settings', { revalidate: 60 });
+    const settingsRes = await fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 60 });
     const defLang = settingsRes?.data?.defaultLanguage;
     initialLang = defLang === 'km' ? 'km' : 'en';
   }
@@ -39,8 +39,8 @@ export default async function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         />
       </head>
       <body className="min-h-screen antialiased" suppressHydrationWarning>

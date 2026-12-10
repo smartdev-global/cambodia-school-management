@@ -13,6 +13,7 @@ export const HOMEPAGE_SECTION_TYPES = [
   'upcoming_events',
   'gallery',
   'testimonials',
+  'partners',
   'contact_info',
   'custom_cards',
 ];

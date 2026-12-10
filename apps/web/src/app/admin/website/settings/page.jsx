@@ -78,6 +78,12 @@ export default function WebsiteSettingsPage() {
     workingHours: { km: '', en: '' },
     footerDescription: { km: '', en: '' },
     copyrightText: { km: '', en: '' },
+    footerQuickLinksTitle: { km: '', en: '' },
+    footerExploreTitle: { km: '', en: '' },
+    footerContactTitle: { km: '', en: '' },
+    maintenanceMessage: { km: '', en: '' },
+    headerCtaLabel: { km: '', en: '' },
+    headerCtaUrl: '/admissions',
     socialLinks: { facebook: '', telegram: '', youtube: '' },
     defaultLanguage: 'en',
     theme: { ...DEFAULT_THEME },
@@ -199,6 +205,48 @@ export default function WebsiteSettingsPage() {
         <BilingualInput label="Working Hours" value={form.workingHours} onChange={(workingHours) => setForm({ ...form, workingHours })} />
         <BilingualInput label="Footer Description" multiline value={form.footerDescription} onChange={(footerDescription) => setForm({ ...form, footerDescription })} />
         <BilingualInput label="Copyright Text" value={form.copyrightText} onChange={(copyrightText) => setForm({ ...form, copyrightText })} />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2 border-t border-slate-100">
+          <div className="md:col-span-8">
+            <BilingualInput
+              label="Header & Footer CTA Button Label"
+              value={form.headerCtaLabel || { km: '', en: '' }}
+              onChange={(headerCtaLabel) => setForm({ ...form, headerCtaLabel })}
+            />
+          </div>
+          <div className="md:col-span-4">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">CTA Target URL</label>
+            <input
+              type="text"
+              placeholder="/admissions"
+              value={form.headerCtaUrl || ''}
+              onChange={(e) => setForm({ ...form, headerCtaUrl: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+          <BilingualInput
+            label="Footer Column 1 Heading"
+            value={form.footerQuickLinksTitle || { km: '', en: '' }}
+            onChange={(footerQuickLinksTitle) => setForm({ ...form, footerQuickLinksTitle })}
+          />
+          <BilingualInput
+            label="Footer Column 2 Heading"
+            value={form.footerExploreTitle || { km: '', en: '' }}
+            onChange={(footerExploreTitle) => setForm({ ...form, footerExploreTitle })}
+          />
+          <BilingualInput
+            label="Footer Column 3 Heading"
+            value={form.footerContactTitle || { km: '', en: '' }}
+            onChange={(footerContactTitle) => setForm({ ...form, footerContactTitle })}
+          />
+        </div>
+        <BilingualInput
+          label="Maintenance Mode Message"
+          multiline
+          value={form.maintenanceMessage || { km: '', en: '' }}
+          onChange={(maintenanceMessage) => setForm({ ...form, maintenanceMessage })}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>

@@ -246,6 +246,44 @@ const options = {
           responses: { 201: { description: 'Created' }, 400: { description: 'Validation error' } },
         },
       },
+      '/public/pages': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'List published CMS pages (paginated)',
+          parameters: [
+            { name: 'page', in: 'query', schema: { type: 'integer' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer' } },
+          ],
+          responses: { 200: { description: 'OK' } },
+        },
+      },
+      '/public/search': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'Search published pages, contents, events, and documents',
+          parameters: [{ name: 'q', in: 'query', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'OK' } },
+        },
+      },
+      '/public/enrollments': {
+        post: {
+          tags: ['Public Website'],
+          summary: 'Submit 4-step online student enrollment application and receive APP code',
+          requestBody: jsonBody({ studentNameEn: { type: 'string' }, dateOfBirth: { type: 'string' }, gradeApplying: { type: 'string' }, guardianName: { type: 'string' }, phone: { type: 'string' } }),
+          responses: { 201: { description: 'Created' }, 400: { description: 'Validation error' } },
+        },
+      },
+      '/public/enrollments/status': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'Track student enrollment status by application code and guardian phone',
+          parameters: [
+            { name: 'code', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'phone', in: 'query', required: true, schema: { type: 'string' } },
+          ],
+          responses: { 200: { description: 'OK' }, 404: { description: 'Not found' } },
+        },
+      },
 
       // Admin Overview & Settings
       '/admin/website/overview': {

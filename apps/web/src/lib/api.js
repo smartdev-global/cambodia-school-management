@@ -1,3 +1,5 @@
+import { cache } from 'react';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 const SERVER_API_BASE = API_BASE.replace('://localhost:', '://127.0.0.1:');
 
@@ -43,8 +45,18 @@ export function t(bilingualObj, lang = 'en', fallback = '') {
   return bilingualObj[lang] || bilingualObj.en || bilingualObj.km || fallback;
 }
 
-export async function fetchPublicApi(path, { tags = ['cms'], revalidate = 30 } = {}) {
+export function stripDangerousHtml(rawHtml = '') {
+  if (!rawHtml) return '';
+  return String(rawHtml)
+    .replace(/<\s*(script|style|object|embed|form)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|object|embed|meta|link)[^>]*\/?\s*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html):[^"']*\2/gi, '$1="#"');
+}
+
+async function rawFetchPublicApi(path, tagsKey, revalidate) {
   const base = typeof window === 'undefined' ? SERVER_API_BASE : API_BASE;
+  const tags = tagsKey ? tagsKey.split(',') : ['cms'];
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const res = await fetch(`${base}/public${path}`, {
@@ -62,7 +74,51 @@ export async function fetchPublicApi(path, { tags = ['cms'], revalidate = 30 } =
   return null;
 }
 
+const dedupedServerFetchPublicApi =
+  typeof cache === 'function' ? cache(rawFetchPublicApi) : rawFetchPublicApi;
+
+export async function fetchPublicApi(path, { tags = ['cms'], revalidate = 30 } = {}) {
+  const tagsKey = Array.isArray(tags) ? tags.join(',') : 'cms';
+  return dedupedServerFetchPublicApi(path, tagsKey, revalidate);
+}
+
 let refreshPromise = null;
+const inFlightGets = new Map();
+const clientGetCache = new Map();
+
+const LONG_CACHE_PREFIXES = [
+  '/admin/website/categories',
+  '/admin/website/menus',
+  '/admin/website/settings',
+  '/admin/website/overview',
+  '/admin/rbac/roles',
+  '/admin/rbac/permissions',
+];
+
+function getClientCacheTtl(path) {
+  if (LONG_CACHE_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return 30000;
+  }
+  if (path.startsWith('/admin/website/inquiries?status=new') || path.startsWith('/admin/website/media')) {
+    return 15000;
+  }
+  return 1500;
+}
+
+function setClientCacheEntry(path, data) {
+  if (clientGetCache.size >= 100) {
+    const oldestKey = clientGetCache.keys().next().value;
+    if (oldestKey !== undefined) clientGetCache.delete(oldestKey);
+  }
+  clientGetCache.set(path, {
+    data,
+    expiresAt: Date.now() + getClientCacheTtl(path),
+  });
+}
+
+export function clearAdminFetchCache() {
+  clientGetCache.clear();
+}
 
 async function tryRefreshToken() {
   if (typeof window === 'undefined') return null;
@@ -72,6 +128,7 @@ async function tryRefreshToken() {
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     })
@@ -95,7 +152,7 @@ async function tryRefreshToken() {
   return refreshPromise;
 }
 
-export async function adminFetch(path, options = {}, _retried = false) {
+async function executeAdminFetch(path, options = {}, _retried = false) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('cms_access_token') : null;
   const isFormData = options.body instanceof FormData;
   const headers = {
@@ -105,6 +162,7 @@ export async function adminFetch(path, options = {}, _retried = false) {
   };
 
   const res = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
     ...options,
     headers,
   });
@@ -112,7 +170,7 @@ export async function adminFetch(path, options = {}, _retried = false) {
   if (res.status === 401 && !_retried && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
     const nextToken = await tryRefreshToken();
     if (nextToken) {
-      return adminFetch(path, options, true);
+      return executeAdminFetch(path, options, true);
     }
     if (typeof window !== 'undefined') {
       localStorage.removeItem('cms_access_token');
@@ -128,4 +186,41 @@ export async function adminFetch(path, options = {}, _retried = false) {
     throw err;
   }
   return data;
+}
+
+export async function adminFetch(path, options = {}) {
+  const { skipCache = false, ...fetchOptions } = options;
+  const method = String(fetchOptions.method || 'GET').toUpperCase();
+
+  if (method !== 'GET') {
+    clientGetCache.clear();
+    return executeAdminFetch(path, fetchOptions);
+  }
+
+  if (typeof window === 'undefined') {
+    return executeAdminFetch(path, fetchOptions);
+  }
+
+  if (!skipCache) {
+    const cached = clientGetCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+
+    if (inFlightGets.has(path)) {
+      return inFlightGets.get(path);
+    }
+  }
+
+  const promise = executeAdminFetch(path, fetchOptions)
+    .then((data) => {
+      setClientCacheEntry(path, data);
+      return data;
+    })
+    .finally(() => {
+      inFlightGets.delete(path);
+    });
+
+  inFlightGets.set(path, promise);
+  return promise;
 }

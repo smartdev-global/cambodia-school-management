@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-khmer: "Noto Sans Khmer", "Khmer OS Battambang", sans-serif;
   --school-navy: #0a2558;
   --school-blue: #1d6ef5;
   --school-gold: #facc15;
@@ -8,7 +10,7 @@
 }
 
 body {
-  font-family: "Plus Jakarta Sans", "Noto Sans Khmer", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), var(--font-khmer), system-ui, -apple-system, sans-serif;
   background-color: #f4f7fc;
   color: #0f172a;
 }
@@ -36,7 +38,7 @@ body {
 }
 
 .font-khmer {
-  font-family: "Noto Sans Khmer", "Plus Jakarta Sans", "Khmer OS Battambang", sans-serif;
+  font-family: var(--font-khmer), var(--font-sans), "Khmer OS Battambang", sans-serif;
 }
 
 .prose-school h1, .prose-school h2, .prose-school h3, .prose-school h4 {
@@ -131,4 +133,9 @@ body {
 
 [data-template="minimal"] main .rounded-3xl {
   border-radius: 1rem;
+}
+
+.virtual-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
 }

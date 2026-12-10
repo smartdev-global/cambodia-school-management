@@ -423,4 +423,75 @@ describe('Cambodia School CMS & API v1 Integration Tests', () => {
     assert.equal(pub.body.data.theme.template, 'classic');
     assert.equal(pub.body.data.theme.pageBgImage, '/uploads/branding/bg.jpg');
   });
+
+  test('Online enrollment wizard creates application code, tracks status securely, and converts to student', async () => {
+    const created = await request(app).post('/api/v1/public/enrollments').send({
+      studentNameEn: 'Chea Vanna',
+      studentNameKm: 'ជា វណ្ណា',
+      gender: 'male',
+      dateOfBirth: '2014-05-15',
+      programSlug: 'robotics-automation',
+      programTitle: 'Robotics & Automation',
+      gradeApplying: 'Grade 6',
+      studyShift: 'morning',
+      guardianName: 'Chea Dara',
+      guardianRelationship: 'father',
+      phone: '012 888 999',
+      email: 'chea.dara@example.com',
+    });
+    assert.equal(created.status, 201);
+    assert.match(created.body.data.applicationCode, /^APP-\d{4}-\d{5}$/);
+    const { id, applicationCode } = created.body.data;
+
+    // Wrong phone is rejected with 404
+    const wrongPhone = await request(app)
+      .get(`/api/v1/public/enrollments/status?code=${applicationCode}&phone=099000000`);
+    assert.equal(wrongPhone.status, 404);
+
+    // Matching phone returns safe tracking info
+    const tracked = await request(app)
+      .get(`/api/v1/public/enrollments/status?code=${applicationCode}&phone=012888999`);
+    assert.equal(tracked.status, 200);
+    assert.equal(tracked.body.data.reviewStatus, 'submitted');
+    assert.equal(tracked.body.data.studentName, 'Chea Vanna');
+
+    // Admin updates review status and interview date
+    const reviewed = await request(app)
+      .put(`/api/v1/admin/website/inquiries/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reviewStatus: 'interview_scheduled', interviewDate: '2026-12-20' });
+    assert.equal(reviewed.status, 200);
+    assert.equal(reviewed.body.data.reviewStatus, 'interview_scheduled');
+
+    // Admin converts to student record
+    const converted = await request(app)
+      .post(`/api/v1/admin/website/inquiries/${id}/convert-student`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(converted.status, 201);
+    assert.equal(converted.body.data.student.fullNameEn, 'Chea Vanna');
+    assert.equal(converted.body.data.student.studyShift, 'morning');
+    assert.equal(converted.body.data.inquiry.reviewStatus, 'approved');
+
+    // Duplicate conversion is blocked
+    const dup = await request(app)
+      .post(`/api/v1/admin/website/inquiries/${id}/convert-student`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(dup.status, 400);
+  });
+
+  test('Public global search returns matching published pages and contents', async () => {
+    const res = await request(app).get('/api/v1/public/search?q=Robotics');
+    assert.equal(res.status, 200);
+    assert.ok(Array.isArray(res.body.data.pages));
+    assert.ok(Array.isArray(res.body.data.contents));
+    assert.ok(Array.isArray(res.body.data.events));
+    assert.ok(Array.isArray(res.body.data.documents));
+  });
+
+  test('Public pages list endpoint returns published pages only', async () => {
+    const res = await request(app).get('/api/v1/public/pages?limit=20');
+    assert.equal(res.status, 200);
+    assert.ok(Array.isArray(res.body.data));
+    assert.ok(res.body.meta.total >= 1);
+  });
 });

@@ -6,17 +6,31 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, MapPin, FileDown, ArrowLeft, Award, Search, X, Images, Video, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { t, resolveMediaUrl, resolveVideoEmbed } from '@/lib/api';
+import { useToast } from '@/context/ToastContext';
+import { t, resolveMediaUrl, resolveVideoEmbed, stripDangerousHtml } from '@/lib/api';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 import { formatDate } from '@/lib/format';
 import { Reveal } from './Motion';
 import { ContentBlocksView } from './ContentBlocksView';
+import { useMenuBanner } from './PublicShell';
 
-function PageBanner({ title, subtitle }) {
+function PageBanner({ title, subtitle, backgroundImage = '' }) {
+  const resolvedBanner = useMenuBanner(backgroundImage);
+  const bgUrl = resolvedBanner ? resolveMediaUrl(resolvedBanner) : '';
   return (
     <section
-      style={{
-        background: 'linear-gradient(90deg, var(--brand-primary, #0a2558) 0%, var(--brand-secondary, #1d6ef5) 100%)',
-      }}
+      style={
+        bgUrl
+          ? {
+              backgroundImage: `linear-gradient(120deg, rgba(10, 37, 88, 0.84) 0%, rgba(21, 66, 150, 0.72) 100%), url("${bgUrl}")`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : {
+              background: 'linear-gradient(90deg, var(--brand-primary, #0a2558) 0%, var(--brand-secondary, #1d6ef5) 100%)',
+            }
+      }
       className="text-white py-12"
     >
       <div className="max-w-7xl mx-auto px-4 animate-fade-up">
@@ -27,17 +41,20 @@ function PageBanner({ title, subtitle }) {
   );
 }
 
-export function TeachersView({ teachers = [] }) {
+export function TeachersView({ teachers = [], seo = null }) {
   const { lang } = useLanguage();
   return (
     <div>
       <PageBanner
-        title={lang === 'km' ? 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន' : 'Teachers & Academic Staff'}
-        subtitle={
+        title={t(seo?.metaTitle, lang, lang === 'km' ? 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន' : 'Teachers & Academic Staff')}
+        subtitle={t(
+          seo?.metaDescription,
+          lang,
           lang === 'km'
             ? 'បញ្ជីគ្រូបង្រៀនដែលបានអនុម័តសម្រាប់បង្ហាញជាសាធារណៈ'
             : 'Meet our dedicated educators and school leadership team.'
-        }
+        )}
+        backgroundImage={seo?.ogImage || ''}
       />
       <div className="max-w-7xl mx-auto px-4 py-12">
         {teachers.length === 0 ? (
@@ -51,7 +68,7 @@ export function TeachersView({ teachers = [] }) {
             <div className="group flex flex-col h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
               {teacher.photoUrl && (
                 <div className="h-64 overflow-hidden bg-slate-100 shrink-0">
-                  <img src={resolveMediaUrl(teacher.photoUrl)} alt={t(teacher.fullName, lang)} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <img src={resolveMediaUrl(teacher.photoUrl)} alt={t(teacher.fullName, lang)} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
               )}
               <div className="p-6 flex-1 flex flex-col">
@@ -77,7 +94,7 @@ export function TeachersView({ teachers = [] }) {
   );
 }
 
-export function NewsListView({ items = [], categories = [], activeCategory = '', initialSearch = '' }) {
+export function NewsListView({ items = [], categories = [], activeCategory = '', initialSearch = '', seo = null }) {
   const { lang } = useLanguage();
   const router = useRouter();
   const [searchText, setSearchText] = useState(initialSearch);
@@ -93,8 +110,9 @@ export function NewsListView({ items = [], categories = [], activeCategory = '',
   return (
     <div>
       <PageBanner
-        title={lang === 'km' ? 'ព័ត៌មាន និងសេចក្តីជូនដំណឹង' : 'News & Announcements'}
-        subtitle={lang === 'km' ? 'ព័ត៌មានថ្មីៗ និងសកម្មភាពសាលា' : 'Latest campus stories, achievements, and official notices.'}
+        title={t(seo?.metaTitle, lang, lang === 'km' ? 'ព័ត៌មាន និងសេចក្តីជូនដំណឹង' : 'News & Announcements')}
+        subtitle={t(seo?.metaDescription, lang, lang === 'km' ? 'ព័ត៌មានថ្មីៗ និងសកម្មភាពសាលា' : 'Latest campus stories, achievements, and official notices.')}
+        backgroundImage={seo?.ogImage || ''}
       />
       <div className="max-w-7xl mx-auto px-4 py-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -153,7 +171,7 @@ export function NewsListView({ items = [], categories = [], activeCategory = '',
               <Link href={`/news/${item.slug}`} className="group block h-full bg-white rounded-2xl border border-slate-200 overflow-hidden hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
                 {item.featuredImage && (
                   <div className="h-48 overflow-hidden bg-slate-100">
-                    <img src={resolveMediaUrl(item.featuredImage)} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <img src={resolveMediaUrl(item.featuredImage)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   </div>
                 )}
                 <div className="p-5">
@@ -175,11 +193,28 @@ export function NewsListView({ items = [], categories = [], activeCategory = '',
 
 export function NewsDetailView({ item }) {
   const { lang } = useLanguage();
+  const isProgram = item.type === 'program';
+  const backHref = isProgram ? '/' : '/news';
+  const backLabel = isProgram
+    ? (lang === 'km' ? 'ត្រឡប់ទៅទំព័រដើម' : 'Back to Home')
+    : (lang === 'km' ? 'ត្រឡប់ទៅព័ត៌មាន' : 'Back to News');
+
   return (
     <article className="max-w-4xl mx-auto px-4 py-12">
-      <Link href="/news" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1d6ef5] mb-6 hover:underline">
-        <ArrowLeft className="w-3.5 h-3.5" /> {lang === 'km' ? 'ត្រឡប់ទៅព័ត៌មាន' : 'Back to News'}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+        <nav className="flex items-center gap-1.5 text-xs text-slate-500">
+          <Link href="/" className="hover:text-[#1d6ef5]">{lang === 'km' ? 'ទំព័រដើម' : 'Home'}</Link>
+          <span>/</span>
+          <Link href={backHref} className="hover:text-[#1d6ef5] capitalize">
+            {isProgram ? (lang === 'km' ? 'កម្មវិធីសិក្សា' : 'Programs') : (lang === 'km' ? 'ព័ត៌មាន' : 'News')}
+          </Link>
+          <span>/</span>
+          <span className="text-slate-700 font-semibold truncate max-w-[220px]">{t(item.title, lang)}</span>
+        </nav>
+        <Link href={backHref} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1d6ef5] hover:underline">
+          <ArrowLeft className="w-3.5 h-3.5" /> {backLabel}
+        </Link>
+      </div>
       <div className="bg-white rounded-2xl border border-slate-200 p-8 lg:p-12 shadow-sm">
         <span className="inline-block px-3 py-1 rounded-full bg-blue-50 text-[#1d6ef5] text-xs font-bold uppercase">{item.type}</span>
         <h1 className="text-3xl font-extrabold text-[#0a2558] mt-3">{t(item.title, lang)}</h1>
@@ -189,14 +224,14 @@ export function NewsDetailView({ item }) {
             <ContentBlocksView blocks={item.contentBlocks} lang={lang} />
           </div>
         ) : (
-          <div className="prose-school mt-6" dangerouslySetInnerHTML={{ __html: t(item.body, lang) }} />
+          <div className="prose-school mt-6" dangerouslySetInnerHTML={{ __html: stripDangerousHtml(t(item.body, lang)) }} />
         )}
       </div>
     </article>
   );
 }
 
-export function EventsListView({ events = [] }) {
+export function EventsListView({ events = [], seo = null }) {
   const { lang } = useLanguage();
   const [query, setQuery] = useState('');
   const filteredEvents = events.filter((ev) => {
@@ -210,8 +245,9 @@ export function EventsListView({ events = [] }) {
   return (
     <div>
       <PageBanner
-        title={lang === 'km' ? 'ព្រឹត្តិការណ៍សាលា' : 'School Events'}
-        subtitle={lang === 'km' ? 'ស្វែងយល់ពីប្រតិទិន និងព្រឹត្តិការណ៍សំខាន់ៗរបស់សាលា' : 'Stay up to date with competitions, festivals, and school calendar highlights.'}
+        title={t(seo?.metaTitle, lang, lang === 'km' ? 'ព្រឹត្តិការណ៍សាលា' : 'School Events')}
+        subtitle={t(seo?.metaDescription, lang, lang === 'km' ? 'ស្វែងយល់ពីប្រតិទិន និងព្រឹត្តិការណ៍សំខាន់ៗរបស់សាលា' : 'Stay up to date with competitions, festivals, and school calendar highlights.')}
+        backgroundImage={seo?.ogImage || ''}
       />
       <div className="max-w-6xl mx-auto px-4 py-10 space-y-6">
         {events.length > 0 && (
@@ -242,7 +278,7 @@ export function EventsListView({ events = [] }) {
               <Link href={`/events/${ev.slug}`} className="group flex flex-col h-full bg-white rounded-2xl border border-slate-200 overflow-hidden hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
                 {ev.coverImage && (
                   <div className="overflow-hidden h-52 bg-slate-100 shrink-0">
-                    <img src={resolveMediaUrl(ev.coverImage)} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <img src={resolveMediaUrl(ev.coverImage)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   </div>
                 )}
                 <div className="p-6 flex-1 flex flex-col">
@@ -267,22 +303,125 @@ export function EventsListView({ events = [] }) {
 
 export function EventDetailView({ event }) {
   const { lang } = useLanguage();
+  const { toast } = useToast();
+  const [showRsvp, setShowRsvp] = useState(false);
+  const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
+  const [rsvpDone, setRsvpDone] = useState(false);
+  const [rsvpForm, setRsvpForm] = useState({ fullName: '', phone: '', email: '', notes: '' });
+
+  const submitRsvp = async (e) => {
+    e.preventDefault();
+    setRsvpSubmitting(true);
+    try {
+      const res = await fetch(`${API_BASE}/public/inquiries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'custom',
+          fullName: rsvpForm.fullName,
+          phone: rsvpForm.phone,
+          email: rsvpForm.email,
+          subject: `Event RSVP: ${event.title?.en || event.title?.km || event.slug}`,
+          message: rsvpForm.notes || `RSVP registration for event "${event.title?.en || event.slug}"`,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Registration failed');
+      setRsvpDone(true);
+      toast.success(lang === 'km' ? 'បានចុះឈ្មោះចូលរួមព្រឹត្តិការណ៍ដោយជោគជ័យ!' : 'Event registration submitted!');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setRsvpSubmitting(false);
+    }
+  };
+
   return (
     <article className="max-w-4xl mx-auto px-4 py-12">
-      <Link href="/events" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1d6ef5] mb-6 hover:underline">
-        <ArrowLeft className="w-3.5 h-3.5" /> {lang === 'km' ? 'ត្រឡប់ទៅព្រឹត្តិការណ៍' : 'Back to Events'}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+        <nav className="flex items-center gap-1.5 text-xs text-slate-500">
+          <Link href="/" className="hover:text-[#1d6ef5]">{lang === 'km' ? 'ទំព័រដើម' : 'Home'}</Link>
+          <span>/</span>
+          <Link href="/events" className="hover:text-[#1d6ef5]">{lang === 'km' ? 'ព្រឹត្តិការណ៍' : 'Events'}</Link>
+          <span>/</span>
+          <span className="text-slate-700 font-semibold truncate max-w-[220px]">{t(event.title, lang)}</span>
+        </nav>
+        <Link href="/events" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1d6ef5] hover:underline">
+          <ArrowLeft className="w-3.5 h-3.5" /> {lang === 'km' ? 'ត្រឡប់ទៅព្រឹត្តិការណ៍' : 'Back to Events'}
+        </Link>
+      </div>
       <div className="bg-white rounded-2xl border border-slate-200 p-8 lg:p-12 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#1d6ef5]">
-            <Calendar className="w-3.5 h-3.5" /> {formatDate(event.startDate)}
-          </span>
-          {event.location && (
-            <span className="inline-flex items-center gap-1.5 text-slate-600">
-              <MapPin className="w-3.5 h-3.5 text-[#1d6ef5]" /> {t(event.location, lang)}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#1d6ef5]">
+              <Calendar className="w-3.5 h-3.5" /> {formatDate(event.startDate)}
             </span>
-          )}
+            {event.location && (
+              <span className="inline-flex items-center gap-1.5 text-slate-600">
+                <MapPin className="w-3.5 h-3.5 text-[#1d6ef5]" /> {t(event.location, lang)}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRsvp((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold shadow-sm cursor-pointer"
+          >
+            {lang === 'km' ? 'ចុះឈ្មោះចូលរួម (RSVP)' : 'Register / RSVP'}
+          </button>
         </div>
+
+        {showRsvp && (
+          <div className="mt-5 p-5 rounded-2xl bg-slate-50 border border-slate-200">
+            {rsvpDone ? (
+              <p className="text-sm font-bold text-emerald-700">
+                {lang === 'km' ? 'សូមអរគុណ! ការចុះឈ្មោះរបស់អ្នកត្រូវបានកត់ត្រា។' : 'Thank you! Your event registration has been recorded.'}
+              </p>
+            ) : (
+              <form onSubmit={submitRsvp} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  required
+                  type="text"
+                  placeholder={lang === 'km' ? 'ឈ្មោះពេញ *' : 'Full Name *'}
+                  value={rsvpForm.fullName}
+                  onChange={(e) => setRsvpForm({ ...rsvpForm, fullName: e.target.value })}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <input
+                  required
+                  type="tel"
+                  placeholder={lang === 'km' ? 'លេខទូរស័ព្ទ (012...) *' : 'Phone Number (012...) *'}
+                  value={rsvpForm.phone}
+                  onChange={(e) => setRsvpForm({ ...rsvpForm, phone: e.target.value })}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <input
+                  type="email"
+                  placeholder={lang === 'km' ? 'អ៊ីមែល (ប្រសិនបើមាន)' : 'Email (Optional)'}
+                  value={rsvpForm.email}
+                  onChange={(e) => setRsvpForm({ ...rsvpForm, email: e.target.value })}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder={lang === 'km' ? 'ចំនួនអ្នកចូលរួម ឬកំណត់ចំណាំ' : 'Attendees / Notes'}
+                  value={rsvpForm.notes}
+                  onChange={(e) => setRsvpForm({ ...rsvpForm, notes: e.target.value })}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <div className="sm:col-span-2 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={rsvpSubmitting}
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {rsvpSubmitting ? '...' : (lang === 'km' ? 'បញ្ជាក់ការចុះឈ្មោះ' : 'Confirm Registration')}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
         <h1 className="text-3xl font-extrabold text-[#0a2558] mt-3">{t(event.title, lang)}</h1>
         {event.coverImage && <img src={resolveMediaUrl(event.coverImage)} alt="" className="w-full h-80 object-cover rounded-xl my-6" />}
         {Array.isArray(event.contentBlocks) && event.contentBlocks.length > 0 ? (
@@ -290,7 +429,7 @@ export function EventDetailView({ event }) {
             <ContentBlocksView blocks={event.contentBlocks} lang={lang} />
           </div>
         ) : event.body?.en || event.body?.km ? (
-          <div className="prose-school mt-6" dangerouslySetInnerHTML={{ __html: t(event.body, lang) }} />
+          <div className="prose-school mt-6" dangerouslySetInnerHTML={{ __html: stripDangerousHtml(t(event.body, lang)) }} />
         ) : (
           <p className="text-base text-slate-700 leading-relaxed mt-6">{t(event.description, lang)}</p>
         )}
@@ -299,7 +438,7 @@ export function EventDetailView({ event }) {
   );
 }
 
-export function GalleryView({ galleries = [], mode = 'photo' }) {
+export function GalleryView({ galleries = [], mode = 'photo', seo = null }) {
   const { lang } = useLanguage();
   const [lightboxState, setLightboxState] = useState(null); // { items, index }
   const [activeAlbum, setActiveAlbum] = useState('all');
@@ -328,12 +467,16 @@ export function GalleryView({ galleries = [], mode = 'photo' }) {
   return (
     <div className="bg-slate-50/70 min-h-[70vh]">
       <PageBanner
-        title={
+        title={t(
+          seo?.metaTitle,
+          lang,
           mode === 'photo'
             ? lang === 'km' ? 'កម្រងរូបភាពសាលា' : 'Photo Gallery'
             : lang === 'km' ? 'កម្រងវីដេអូសាលា' : 'Video Gallery'
-        }
-        subtitle={
+        )}
+        subtitle={t(
+          seo?.metaDescription,
+          lang,
           mode === 'photo'
             ? lang === 'km'
               ? 'ស្វែងយល់ពីសកម្មភាពសិក្សា ព្រឹត្តិការណ៍ និងបរិយាកាសសាលា'
@@ -341,7 +484,8 @@ export function GalleryView({ galleries = [], mode = 'photo' }) {
             : lang === 'km'
               ? 'ទស្សនាវីដេអូសកម្មភាព និងព្រឹត្តិការណ៍សំខាន់ៗរបស់សាលា'
               : 'Watch highlights from school events, student projects, and campus activities.'
-        }
+        )}
+        backgroundImage={seo?.ogImage || ''}
       />
       <div className="max-w-7xl mx-auto px-4 py-10 space-y-8">
         {galleries.length > 1 && (
@@ -433,6 +577,8 @@ export function GalleryView({ galleries = [], mode = 'photo' }) {
                             <img
                               src={resolveMediaUrl(item.mediaUrl)}
                               alt={t(item.caption, lang) || t(gal.title, lang)}
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-[#0a2558]/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -560,7 +706,7 @@ export function GalleryView({ galleries = [], mode = 'photo' }) {
   );
 }
 
-export function DocumentsView({ docs = [] }) {
+export function DocumentsView({ docs = [], seo = null }) {
   const { lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -578,8 +724,9 @@ export function DocumentsView({ docs = [] }) {
   return (
     <div>
       <PageBanner
-        title={lang === 'km' ? 'ឯកសារ និងទម្រង់បែបបទសាលា' : 'School Documents & Forms'}
-        subtitle={lang === 'km' ? 'ទាញយកសៀវភៅណែនាំ ប្រតិទិនសិក្សា និងទម្រង់បែបបទផ្សេងៗ' : 'Download official school handbooks, calendars, policies, and admission forms.'}
+        title={t(seo?.metaTitle, lang, lang === 'km' ? 'ឯកសារ និងទម្រង់បែបបទសាលា' : 'School Documents & Forms')}
+        subtitle={t(seo?.metaDescription, lang, lang === 'km' ? 'ទាញយកសៀវភៅណែនាំ ប្រតិទិនសិក្សា និងទម្រង់បែបបទផ្សេងៗ' : 'Download official school handbooks, calendars, policies, and admission forms.')}
+        backgroundImage={seo?.ogImage || ''}
       />
       <div className="max-w-5xl mx-auto px-4 py-10 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -16,19 +16,33 @@ import {
   Check,
   Save,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
-import { MobilePhoneFrame, MobilePreviewModal } from '@/components/admin/MobilePreviewFrame';
+import dynamic from 'next/dynamic';
 import {
-  VisualBlockEditor,
   createBlock,
   htmlToInitialBlocks,
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
+
+const MobilePhoneFrame = dynamic(
+  () => import('@/components/admin/MobilePreviewFrame').then((m) => m.MobilePhoneFrame),
+  { ssr: false }
+);
+const MobilePreviewModal = dynamic(
+  () => import('@/components/admin/MobilePreviewFrame').then((m) => m.MobilePreviewModal),
+  { ssr: false }
+);
+const VisualBlockEditor = dynamic(
+  () => import('@/components/admin/VisualBlockEditor').then((m) => m.VisualBlockEditor),
+  { ssr: false, loading: () => <div className="h-48 rounded-xl bg-slate-100 animate-pulse" /> }
+);
 import { adminFetch } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { formatDateTime } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -54,6 +68,7 @@ export default function ContentManagementPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState('');
   const [approvalFilter, setApprovalFilter] = useState('');
   const [editing, setEditing] = useState(null);
@@ -72,7 +87,7 @@ export default function ContentManagementPage() {
     setErrorMsg('');
     try {
       const qs = new URLSearchParams({ limit: '20', page: String(page) });
-      if (search) qs.set('search', search);
+      if (debouncedSearch) qs.set('search', debouncedSearch);
       if (statusFilter) qs.set('status', statusFilter);
       if (approvalFilter) qs.set('approvalStatus', approvalFilter);
       const [cRes, catRes] = await Promise.all([
@@ -91,7 +106,7 @@ export default function ContentManagementPage() {
 
   useEffect(() => {
     load();
-  }, [page, search, statusFilter, approvalFilter]);
+  }, [page, debouncedSearch, statusFilter, approvalFilter]);
 
   const openCreate = () => {
     setEditing('new');
@@ -618,7 +633,7 @@ export default function ContentManagementPage() {
                   </tr>
                 ) : (
                   items.map((item) => (
-                    <tr key={item._id} className="hover:bg-slate-50">
+                    <tr key={item._id} className="virtual-row hover:bg-slate-50">
                       <td className="py-3">
                         <div className="font-semibold text-slate-900">{item.title?.en}</div>
                         <div className="text-xs text-slate-500 font-khmer">{item.title?.km}</div>
@@ -627,6 +642,17 @@ export default function ContentManagementPage() {
                       <td className="py-3"><StatusBadge status={item.approvalStatus} /></td>
                       <td className="py-3"><StatusBadge status={item.status} /></td>
                       <td className="py-3 text-right space-x-1">
+                        {item.status === 'published' && item.approvalStatus === 'approved' && (
+                          <a
+                            href={item.type === 'program' ? `/programs/${item.slug}` : `/news/${item.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex p-1.5 rounded-lg hover:bg-blue-50 text-[#1d6ef5]"
+                            title="View Live"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
                         <button onClick={() => setPreviewItem(item)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Mobile Preview">
                           <Eye className="w-4 h-4 text-slate-600" />
                         </button>

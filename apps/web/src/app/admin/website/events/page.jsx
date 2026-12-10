@@ -14,19 +14,33 @@ import {
   MapPin,
   Save,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
-import { MobilePhoneFrame, MobilePreviewModal } from '@/components/admin/MobilePreviewFrame';
+import dynamic from 'next/dynamic';
 import {
-  VisualBlockEditor,
   createBlock,
   htmlToInitialBlocks,
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
+
+const MobilePhoneFrame = dynamic(
+  () => import('@/components/admin/MobilePreviewFrame').then((m) => m.MobilePhoneFrame),
+  { ssr: false }
+);
+const MobilePreviewModal = dynamic(
+  () => import('@/components/admin/MobilePreviewFrame').then((m) => m.MobilePreviewModal),
+  { ssr: false }
+);
+const VisualBlockEditor = dynamic(
+  () => import('@/components/admin/VisualBlockEditor').then((m) => m.VisualBlockEditor),
+  { ssr: false, loading: () => <div className="h-48 rounded-xl bg-slate-100 animate-pulse" /> }
+);
 import { adminFetch } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { formatDate } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -50,6 +64,7 @@ export default function EventsManagementPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [form, setForm] = useState(INITIAL);
   const [blocks, setBlocks] = useState([createBlock('content')]);
   const [editing, setEditing] = useState(null);
@@ -63,7 +78,7 @@ export default function EventsManagementPage() {
     setLoadingList(true);
     setErrorMsg('');
     try {
-      const res = await adminFetch(`/admin/website/events?limit=20&page=${page}&search=${encodeURIComponent(search)}`);
+      const res = await adminFetch(`/admin/website/events?limit=20&page=${page}&search=${encodeURIComponent(debouncedSearch)}`);
       setEvents(res.data || []);
       setMeta(res.meta || null);
     } catch (err) {
@@ -75,7 +90,7 @@ export default function EventsManagementPage() {
 
   useEffect(() => {
     load();
-  }, [page, search]);
+  }, [page, debouncedSearch]);
 
   const openCreate = () => {
     setEditing('new');
@@ -458,7 +473,7 @@ export default function EventsManagementPage() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.22, delay: (i % 8) * 0.04 }}
-                      className="hover:bg-slate-50 transition-colors"
+                      className="virtual-row hover:bg-slate-50 transition-colors"
                     >
                       <td className="py-3">
                         <div className="font-semibold text-slate-900">{ev.title?.en}</div>
@@ -478,6 +493,17 @@ export default function EventsManagementPage() {
                       </td>
                       <td className="py-3"><StatusBadge status={ev.status} /></td>
                       <td className="py-3 text-right space-x-1">
+                        {ev.status === 'published' && (
+                          <a
+                            href={`/events/${ev.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex p-1.5 rounded-lg hover:bg-blue-50 text-[#1d6ef5]"
+                            title="View Live Event"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
                         <button onClick={() => setPreviewEvent(ev)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Mobile Preview">
                           <Eye className="w-4 h-4 text-slate-600" />
                         </button>

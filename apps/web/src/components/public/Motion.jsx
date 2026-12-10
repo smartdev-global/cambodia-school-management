@@ -45,7 +45,7 @@ export function SmoothScrollProvider({ children }) {
   return children;
 }
 
-export function PageLoader({ logoUrl = '/images/school-logo.jpg', schoolName = 'RoboTech Academy' }) {
+export function PageLoader({ logoUrl = '/images/school-logo.jpg', schoolName = 'School Portal' }) {
   const prefersReduced = useReducedMotion();
   const [show, setShow] = useState(false);
 

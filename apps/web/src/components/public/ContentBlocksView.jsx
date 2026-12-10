@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, FileDown, MapPin, Quote } from 'lucide-react';
 import { resolveMediaUrl, resolveVideoEmbed } from '@/lib/api';
 
 export function ContentBlocksView({ blocks = [], lang = 'en' }) {
@@ -156,6 +156,339 @@ export function ContentBlocksView({ blocks = [], lang = 'en' }) {
               >
                 {lang === 'km' ? 'ស្វែងយល់បន្ថែម →' : 'Learn More →'}
               </Link>
+            </div>
+          );
+        }
+
+        if (block.type === 'cards') {
+          const cols = Number(block.columns || 3);
+          const gridClass =
+            cols === 1
+              ? 'grid-cols-1'
+              : cols === 2
+                ? 'grid-cols-1 sm:grid-cols-2'
+                : cols === 4
+                  ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+          const cardAlign =
+            block.cardAlign === 'center'
+              ? 'text-center items-center'
+              : block.cardAlign === 'right'
+                ? 'text-right items-end'
+                : 'text-left items-start';
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="py-2 space-y-4">
+              {text && (
+                <h3 className={`text-xl sm:text-2xl font-extrabold text-[#0a2558] ${alignClass}`}>
+                  {text}
+                </h3>
+              )}
+              <div className={`grid ${gridClass} gap-5`}>
+                {(block.items || []).map((card, cIdx) => {
+                  const badge = lang === 'km' ? card.badgeKm || card.badgeEn : card.badgeEn || card.badgeKm;
+                  const title = lang === 'km' ? card.titleKm || card.titleEn : card.titleEn || card.titleKm;
+                  const desc = lang === 'km' ? card.descKm || card.descEn : card.descEn || card.descKm;
+                  const cta = lang === 'km' ? card.ctaLabelKm || card.ctaLabelEn : card.ctaLabelEn || card.ctaLabelKm;
+                  return (
+                    <div
+                      key={cIdx}
+                      className={`bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col`}
+                    >
+                      {card.imageUrl && (
+                        <div className="h-44 bg-slate-100 overflow-hidden">
+                          <img
+                            src={resolveMediaUrl(card.imageUrl)}
+                            alt={title || ''}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className={`p-5 flex-1 flex flex-col ${cardAlign}`}>
+                        {badge && (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold mb-2">
+                            {badge}
+                          </span>
+                        )}
+                        <h4 className="font-bold text-base text-[#0a2558]">{title}</h4>
+                        {desc && <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed flex-1">{desc}</p>}
+                        {card.url && (
+                          <Link
+                            href={card.url}
+                            className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#1d6ef5] hover:underline"
+                          >
+                            {cta || (lang === 'km' ? 'មើលលម្អិត' : 'Learn More')} →
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'split') {
+          const isRight = block.mediaPosition === 'right';
+          const ctaUrl = block.items?.[0]?.ctaUrl || '';
+          return (
+            <div
+              key={block.id || idx}
+              style={wrapperStyle}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-slate-50/70 rounded-2xl border border-slate-200 p-5 sm:p-7"
+            >
+              <div className={`lg:col-span-5 ${isRight ? 'lg:order-2' : ''}`}>
+                {block.url ? (
+                  <img
+                    src={resolveMediaUrl(block.url)}
+                    alt={text || ''}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-64 object-cover rounded-2xl shadow-sm"
+                  />
+                ) : (
+                  <div className="w-full h-56 rounded-2xl bg-gradient-to-br from-[#0a2558] to-[#1d6ef5] flex items-center justify-center text-white/80 text-xs font-semibold">
+                    Split Section Image
+                  </div>
+                )}
+              </div>
+              <div className={`lg:col-span-7 space-y-3 ${isRight ? 'lg:order-1' : ''}`}>
+                {text && <h3 className="text-xl sm:text-2xl font-extrabold text-[#0a2558]">{text}</h3>}
+                {body && <p className="text-sm sm:text-base text-slate-600 leading-relaxed whitespace-pre-line">{body}</p>}
+                {ctaUrl && (
+                  <div className="pt-1">
+                    <Link
+                      href={ctaUrl}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1d6ef5] text-white text-xs font-bold hover:opacity-90 transition"
+                    >
+                      {subtitle || (lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Learn More')} →
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'divider') {
+          if (block.preset === 'gradient') {
+            return (
+              <div
+                key={block.id || idx}
+                style={wrapperStyle}
+                className="h-1 rounded-full bg-gradient-to-r from-[#0a2558] via-[#1d6ef5] to-[#facc15] my-4"
+              />
+            );
+          }
+          return (
+            <hr
+              key={block.id || idx}
+              style={wrapperStyle}
+              className={`my-4 border-0 border-t ${block.preset === 'dashed' ? 'border-dashed border-slate-300' : 'border-slate-200'}`}
+            />
+          );
+        }
+
+        if (block.type === 'table') {
+          const tableData = block.items?.[0] && Array.isArray(block.items[0].headers)
+            ? block.items[0]
+            : {
+                headers: ['Program Track', 'Age Group', 'Tuition'],
+                rows: [
+                  ['Creative Coding', 'Ages 6–18', '$120 / term'],
+                  ['Robotics & Automation', 'Ages 6–18', '$150 / term'],
+                ],
+              };
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className={`space-y-2.5 my-2 ${containerPad}`}>
+              {text && <h3 className={`text-lg font-extrabold text-[#0a2558] ${alignClass}`}>{text}</h3>}
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-[#0a2558] text-white text-xs uppercase tracking-wider">
+                    <tr>
+                      {(tableData.headers || []).map((h, hIdx) => (
+                        <th key={hIdx} className="px-4 py-3 font-bold">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {(tableData.rows || []).map((row, rIdx) => (
+                      <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-slate-50/70' : ''}>
+                        {(Array.isArray(row) ? row : []).map((cell, cIdx) => (
+                          <td key={cIdx} className="px-4 py-3 text-slate-700">{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'stats') {
+          const cols = Number(block.columns || 3);
+          const gridClass =
+            cols === 2
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : cols === 4
+                ? 'grid-cols-2 lg:grid-cols-4'
+                : 'grid-cols-1 sm:grid-cols-3';
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="py-2 space-y-3">
+              {text && <h3 className={`text-lg font-extrabold text-[#0a2558] ${alignClass}`}>{text}</h3>}
+              <div className={`grid ${gridClass} gap-4`}>
+                {(block.items || []).map((st, sIdx) => (
+                  <div key={sIdx} className="rounded-2xl bg-white border border-slate-200 p-5 text-center shadow-xs">
+                    <div className="text-2xl sm:text-3xl font-extrabold text-[#1d6ef5]">{st.value}</div>
+                    <div className="text-xs font-semibold text-slate-600 mt-1">
+                      {lang === 'km' ? st.labelKm || st.labelEn : st.labelEn || st.labelKm}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'gallery') {
+          const cols = Number(block.columns || 3);
+          const gridClass =
+            cols === 2
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : cols === 4
+                ? 'grid-cols-2 lg:grid-cols-4'
+                : 'grid-cols-1 sm:grid-cols-3';
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="space-y-3 my-2">
+              {text && <h3 className={`text-lg font-extrabold text-[#0a2558] ${alignClass}`}>{text}</h3>}
+              <div className={`grid ${gridClass} gap-4`}>
+                {(block.items || []).map((it, gIdx) => {
+                  const cap = lang === 'km' ? it.captionKm || it.captionEn : it.captionEn || it.captionKm;
+                  return (
+                    <figure key={gIdx} className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-xs">
+                      {it.image && <img src={resolveMediaUrl(it.image)} alt={cap || ''} className="w-full h-48 object-cover" />}
+                      {cap && <figcaption className="px-3.5 py-2.5 text-xs font-semibold text-slate-700">{cap}</figcaption>}
+                    </figure>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'testimonial') {
+          return (
+            <blockquote key={block.id || idx} style={wrapperStyle} className="rounded-2xl border border-blue-100 bg-blue-50/50 p-6 space-y-4 my-2">
+              <Quote className="w-6 h-6 text-[#1d6ef5] opacity-70" />
+              <p className="text-base italic text-slate-800 leading-relaxed">“{text}”</p>
+              <footer className="flex items-center gap-3">
+                {block.url && <img src={resolveMediaUrl(block.url)} alt={subtitle} className="w-10 h-10 rounded-full object-cover border border-slate-200" />}
+                <div>
+                  <div className="text-sm font-extrabold text-[#0a2558]">{block.subtitleEn}</div>
+                  {block.subtitleKm && <div className="text-xs text-slate-500">{block.subtitleKm}</div>}
+                </div>
+              </footer>
+            </blockquote>
+          );
+        }
+
+        if (block.type === 'timeline') {
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="space-y-3 my-2">
+              {text && <h3 className={`text-lg font-extrabold text-[#0a2558] ${alignClass}`}>{text}</h3>}
+              <div className="space-y-3 border-l-2 border-[#1d6ef5]/30 pl-5 ml-2">
+                {(block.items || []).map((st, tIdx) => {
+                  const stTitle = lang === 'km' ? st.titleKm || st.titleEn : st.titleEn || st.titleKm;
+                  const stDesc = lang === 'km' ? st.descKm || st.descEn : st.descEn || st.descKm;
+                  return (
+                    <div key={tIdx} className="relative rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#1d6ef5] text-white text-[11px] font-bold mb-1.5">
+                        {st.step || `Step ${tIdx + 1}`}
+                      </span>
+                      <h4 className="text-sm font-extrabold text-[#0a2558]">{stTitle}</h4>
+                      {stDesc && <p className="text-xs text-slate-600 mt-1 leading-relaxed">{stDesc}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'team') {
+          const cols = Number(block.columns || 3);
+          const gridClass =
+            cols === 2
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : cols === 4
+                ? 'grid-cols-2 lg:grid-cols-4'
+                : 'grid-cols-1 sm:grid-cols-3';
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="space-y-3 my-2">
+              {text && <h3 className={`text-lg font-extrabold text-[#0a2558] ${alignClass}`}>{text}</h3>}
+              <div className={`grid ${gridClass} gap-4`}>
+                {(block.items || []).map((m, mIdx) => {
+                  const role = lang === 'km' ? m.roleKm || m.roleEn : m.roleEn || m.roleKm;
+                  return (
+                    <div key={mIdx} className="rounded-2xl border border-slate-200 bg-white p-5 text-center space-y-2 shadow-xs">
+                      {m.image && <img src={resolveMediaUrl(m.image)} alt={m.nameEn || ''} className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-blue-100" />}
+                      <div className="text-sm font-extrabold text-[#0a2558]">{m.nameEn}</div>
+                      {role && <div className="text-xs font-semibold text-[#1d6ef5]">{role}</div>}
+                      {m.bioEn && <p className="text-xs text-slate-600 leading-relaxed">{m.bioEn}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'download') {
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="rounded-2xl border border-slate-200 bg-slate-50 p-5 flex flex-wrap items-center justify-between gap-4 my-2">
+              <div className="space-y-1 min-w-0">
+                <h4 className="text-base font-extrabold text-[#0a2558]">{text}</h4>
+                {body && <p className="text-xs text-slate-600">{body}</p>}
+              </div>
+              {block.url && (
+                <a
+                  href={resolveMediaUrl(block.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1d6ef5] hover:opacity-90 text-white text-xs font-bold shadow-sm"
+                >
+                  <FileDown className="w-4 h-4" />
+                  {subtitle || (lang === 'km' ? 'ទាញយកឯកសារ' : 'Download File')}
+                </a>
+              )}
+            </div>
+          );
+        }
+
+        if (block.type === 'map') {
+          return (
+            <div key={block.id || idx} style={wrapperStyle} className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs my-2">
+              {(text || subtitle) && (
+                <div className="p-4 border-b border-slate-100 flex items-center gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#1d6ef5] shrink-0" />
+                  <div>
+                    {text && <div className="text-sm font-extrabold text-[#0a2558]">{text}</div>}
+                    {subtitle && <div className="text-xs text-slate-500">{subtitle}</div>}
+                  </div>
+                </div>
+              )}
+              {block.url && (
+                <iframe
+                  src={block.url}
+                  title={text || 'Map'}
+                  style={{ height: `${block.height || 300}px` }}
+                  className="w-full border-0"
+                  loading="lazy"
+                />
+              )}
             </div>
           );
         }

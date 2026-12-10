@@ -1,20 +1,25 @@
 import Link from 'next/link';
 import { fetchPublicApi, resolveMediaUrl } from '@/lib/api';
-import { PublicHeader, PublicFooter, FloatingContactBar } from '@/components/public/PublicShell';
+import { PublicHeader, PublicFooter, FloatingContactBar, MenuBannerProvider } from '@/components/public/PublicShell';
+import { AdPopupOverlay } from '@/components/public/AdPopupOverlay';
 import { SmoothScrollProvider, PageLoader } from '@/components/public/Motion';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PublicLayout({ children }) {
-  const [settingsRes, headerRes, footerRes] = await Promise.all([
+  const [settingsRes, headerRes, footerRes, exploreRes, popupsRes] = await Promise.all([
     fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 30 }),
     fetchPublicApi('/menus?location=header', { tags: ['cms', 'menu'], revalidate: 30 }),
     fetchPublicApi('/menus?location=footer', { tags: ['cms', 'menu'], revalidate: 30 }),
+    fetchPublicApi('/menus?location=footer_explore', { tags: ['cms', 'menu'], revalidate: 30 }),
+    fetchPublicApi('/popups', { tags: ['cms', 'popup'], revalidate: 30 }),
   ]);
 
   const settings = settingsRes?.data || {};
   const headerMenus = headerRes?.data || [];
   const footerMenus = footerRes?.data || [];
+  const exploreMenus = exploreRes?.data || [];
+  const popups = popupsRes?.data || [];
 
   if (settings.maintenanceMode) {
     return (
@@ -23,10 +28,10 @@ export default async function PublicLayout({ children }) {
           <div className="text-xs font-bold uppercase tracking-widest text-[#facc15]">Scheduled Maintenance</div>
           <h1 className="text-2xl font-extrabold">{settings.schoolName?.en || 'School Website'}</h1>
           <p className="text-sm text-blue-100">
-            Our website is currently undergoing scheduled maintenance. Please check back shortly.
+            {settings.maintenanceMessage?.en || 'Our website is currently undergoing scheduled maintenance. Please check back shortly.'}
           </p>
           <p className="text-sm text-blue-100 font-khmer">
-            គេហទំព័រកំពុងធ្វើការថែទាំប្រព័ន្ធបណ្តោះអាសន្ន។ សូមអភ័យទោសចំពោះការរអាក់រអួល។
+            {settings.maintenanceMessage?.km || 'គេហទំព័រកំពុងធ្វើការថែទាំប្រព័ន្ធបណ្តោះអាសន្ន។ សូមអភ័យទោសចំពោះការរអាក់រអួល។'}
           </p>
           <Link href="/admin/login" className="inline-block mt-4 text-xs font-semibold text-[#facc15] hover:underline">
             Admin Login →
@@ -57,19 +62,22 @@ export default async function PublicLayout({ children }) {
     <SmoothScrollProvider>
       <PageLoader
         logoUrl={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
-        schoolName={settings?.schoolName?.en || 'RoboTech Academy Siem Reap'}
+        schoolName={settings?.schoolName?.en || 'School Portal'}
       />
-      <div
-        style={themeVars}
-        data-template={theme.template || 'modern'}
-        data-header-style={theme.headerStyle || 'light'}
-        className="min-h-screen flex flex-col"
-      >
-        <PublicHeader settings={settings} menus={headerMenus} />
-        <main className="flex-1">{children}</main>
-        <PublicFooter settings={settings} footerMenus={footerMenus} />
-      <FloatingContactBar settings={settings} />
-      </div>
+      <MenuBannerProvider menus={headerMenus}>
+        <div
+          style={themeVars}
+          data-template={theme.template || 'modern'}
+          data-header-style={theme.headerStyle || 'light'}
+          className="min-h-screen flex flex-col"
+        >
+          <PublicHeader settings={settings} menus={headerMenus} />
+          <main className="flex-1">{children}</main>
+          <PublicFooter settings={settings} footerMenus={footerMenus} exploreMenus={exploreMenus} />
+        <FloatingContactBar settings={settings} />
+        <AdPopupOverlay popups={popups} />
+        </div>
+      </MenuBannerProvider>
     </SmoothScrollProvider>
   );
 }

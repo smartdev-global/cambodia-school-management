@@ -13,19 +13,33 @@ import {
   Check,
   Save,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
-import { MobilePhoneFrame, MobilePreviewModal } from '@/components/admin/MobilePreviewFrame';
+import dynamic from 'next/dynamic';
 import {
-  VisualBlockEditor,
   createBlock,
   htmlToInitialBlocks,
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
+
+const MobilePhoneFrame = dynamic(
+  () => import('@/components/admin/MobilePreviewFrame').then((m) => m.MobilePhoneFrame),
+  { ssr: false }
+);
+const MobilePreviewModal = dynamic(
+  () => import('@/components/admin/MobilePreviewFrame').then((m) => m.MobilePreviewModal),
+  { ssr: false }
+);
+const VisualBlockEditor = dynamic(
+  () => import('@/components/admin/VisualBlockEditor').then((m) => m.VisualBlockEditor),
+  { ssr: false, loading: () => <div className="h-48 rounded-xl bg-slate-100 animate-pulse" /> }
+);
 import { adminFetch } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { formatDateTime } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -41,7 +55,9 @@ const EMPTY_PAGE = {
   excerpt: { km: '', en: '' },
   content: { km: '', en: '' },
   featuredImage: '',
+  bannerImage: '',
   template: 'default',
+  layoutMode: 'standard',
   formSlug: '',
   status: 'published',
   seo: { metaTitle: { km: '', en: '' }, metaDescription: { km: '', en: '' } },
@@ -57,6 +73,7 @@ export default function PageManagementPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [formsList, setFormsList] = useState([]);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [editing, setEditing] = useState(null);
   const [step, setStep] = useState(1);
   const [step1Error, setStep1Error] = useState(false);
@@ -72,7 +89,7 @@ export default function PageManagementPage() {
     setLoadingList(true);
     setErrorMsg('');
     try {
-      const res = await adminFetch(`/admin/website/pages?limit=20&page=${page}&search=${encodeURIComponent(search)}`);
+      const res = await adminFetch(`/admin/website/pages?limit=20&page=${page}&search=${encodeURIComponent(debouncedSearch)}`);
       setPages(res.data || []);
       setMeta(res.meta || null);
     } catch (err) {
@@ -84,7 +101,7 @@ export default function PageManagementPage() {
 
   useEffect(() => {
     loadPages();
-  }, [page, search]);
+  }, [page, debouncedSearch]);
 
   useEffect(() => {
     adminFetch('/admin/website/forms')
@@ -111,7 +128,9 @@ export default function PageManagementPage() {
       excerpt: page.excerpt || { km: '', en: '' },
       content: page.content || { km: '', en: '' },
       featuredImage: page.featuredImage || '',
+      bannerImage: page.bannerImage || '',
       template: page.template || 'default',
+      layoutMode: page.layoutMode || 'standard',
       formSlug: page.formSlug || '',
       status: page.status || 'draft',
       seo: page.seo || { metaTitle: { km: '', en: '' }, metaDescription: { km: '', en: '' } },
@@ -368,13 +387,23 @@ export default function PageManagementPage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-                  <ImageUploadField
-                    label="Featured Banner Image"
-                    folder="pages"
-                    value={form.featuredImage}
-                    onChange={(featuredImage) => setForm({ ...form, featuredImage })}
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                    <ImageUploadField
+                      label="Featured Content Image"
+                      folder="pages"
+                      value={form.featuredImage}
+                      onChange={(featuredImage) => setForm({ ...form, featuredImage })}
+                    />
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                    <ImageUploadField
+                      label="Header Banner Background Image (Optional)"
+                      folder="pages"
+                      value={form.bannerImage}
+                      onChange={(bannerImage) => setForm({ ...form, bannerImage })}
+                    />
+                  </div>
                 </div>
 
                 <BilingualInput
@@ -385,7 +414,7 @@ export default function PageManagementPage() {
                   onChange={(title) => setForm({ ...form, title })}
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                       URL Slug
@@ -410,6 +439,20 @@ export default function PageManagementPage() {
                       {TEMPLATES.map((t) => (
                         <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
                       ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      Page Layout
+                    </label>
+                    <select
+                      value={form.layoutMode || 'standard'}
+                      onChange={(e) => setForm({ ...form, layoutMode: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    >
+                      <option value="standard">Standard Boxed</option>
+                      <option value="wide">Wide Boxed</option>
+                      <option value="landing">Landing Page (Open)</option>
                     </select>
                   </div>
                   <div>
@@ -545,7 +588,7 @@ export default function PageManagementPage() {
                   </tr>
                 ) : (
                   pages.map((p) => (
-                    <tr key={p._id} className="hover:bg-slate-50">
+                    <tr key={p._id} className="virtual-row hover:bg-slate-50">
                       <td className="py-3">
                         <div className="font-semibold text-slate-900">{p.title?.en}</div>
                         <div className="text-xs text-slate-500 font-khmer">{p.title?.km}</div>
@@ -554,6 +597,17 @@ export default function PageManagementPage() {
                       <td className="py-3 text-xs text-slate-600">{p.template}</td>
                       <td className="py-3"><StatusBadge status={p.status} /></td>
                       <td className="py-3 text-right space-x-1">
+                        {p.status === 'published' && (
+                          <a
+                            href={p.slug?.startsWith('programs-') ? `/programs/${p.slug.replace(/^programs-/, '')}` : `/${p.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex p-1.5 rounded-lg hover:bg-blue-50 text-[#1d6ef5]"
+                            title="View Live Page"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
                         <button onClick={() => setPreviewPage(p)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Mobile Preview">
                           <Eye className="w-4 h-4 text-slate-600" />
                         </button>

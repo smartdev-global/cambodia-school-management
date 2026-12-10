@@ -1,9 +1,10 @@
 'use client';
 
+import { memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, AlertCircle, RotateCw } from 'lucide-react';
 
-export function StatusBadge({ status }) {
+export const StatusBadge = memo(function StatusBadge({ status }) {
   const styles = {
     published: 'bg-emerald-100 text-emerald-800',
     approved: 'bg-emerald-100 text-emerald-800',
@@ -31,7 +32,7 @@ export function StatusBadge({ status }) {
       {String(status || 'unknown').replace(/_/g, ' ')}
     </span>
   );
-}
+});
 
 export function ConfirmModal({ open, title, message, onConfirm, onCancel }) {
   return (
@@ -86,7 +87,7 @@ export function EmptyState({ title = 'No records found', message = 'Try adjustin
   );
 }
 
-export function LoadingSkeleton({ rows = 5 }) {
+export const LoadingSkeleton = memo(function LoadingSkeleton({ rows = 5 }) {
   return (
     <div className="space-y-3 py-2">
       {Array.from({ length: rows }).map((_, i) => (
@@ -94,9 +95,9 @@ export function LoadingSkeleton({ rows = 5 }) {
       ))}
     </div>
   );
-}
+});
 
-export function ErrorBanner({ message, onRetry }) {
+export const ErrorBanner = memo(function ErrorBanner({ message, onRetry }) {
   if (!message) return null;
   return (
     <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-center justify-between gap-3 text-xs text-rose-800">
@@ -115,9 +116,9 @@ export function ErrorBanner({ message, onRetry }) {
       )}
     </div>
   );
-}
+});
 
-export function PaginationBar({ meta, onPageChange }) {
+export const PaginationBar = memo(function PaginationBar({ meta, onPageChange }) {
   if (!meta || (meta.totalPages <= 1 && (meta.total || 0) <= (meta.limit || 20))) return null;
   const page = meta.page || 1;
   const totalPages = meta.totalPages || 1;
@@ -148,4 +149,4 @@ export function PaginationBar({ meta, onPageChange }) {
       </div>
     </div>
   );
-}
+});

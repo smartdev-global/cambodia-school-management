@@ -50,6 +50,10 @@ export const visualBlockSchema = new mongoose.Schema(
     width: { type: Number, default: 0 },
     height: { type: Number, default: 0 },
     url: { type: String, default: '' },
+    columns: { type: Number, default: 3 },
+    cardAlign: { type: String, default: 'left' },
+    mediaPosition: { type: String, default: 'left' },
+    items: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
   { _id: false }
 );

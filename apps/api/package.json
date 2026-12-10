@@ -7,7 +7,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seeds/seed.js",
-    "test": "node --test tests/cms.integration.test.js"
+    "test": "node --test tests/cms.integration.test.js && node --test tests/security.test.js"
   },
   "dependencies": {
     "@sothikhorn/cambodia-gazetteer": "^2.2.0",

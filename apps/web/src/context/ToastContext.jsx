@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 
@@ -19,13 +19,18 @@ export function ToastProvider({ children }) {
     }, 3500);
   }, []);
 
-  const toast = {
-    success: (msg) => push('success', msg),
-    error: (msg) => push('error', msg),
-  };
+  const toast = useMemo(
+    () => ({
+      success: (msg) => push('success', msg),
+      error: (msg) => push('error', msg),
+    }),
+    [push]
+  );
+
+  const value = useMemo(() => ({ toast }), [toast]);
 
   return (
-    <ToastContext.Provider value={{ toast }}>
+    <ToastContext.Provider value={value}>
       {children}
       <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-full max-w-md px-4 pointer-events-none">
         <AnimatePresence>

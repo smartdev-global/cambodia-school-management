@@ -1,7 +1,12 @@
 import { fetchPublicApi } from '@/lib/api';
+import { buildSeoMetadata } from '@/lib/seo';
 import { HomeView } from '@/components/public/HomeView';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata() {
+  return buildSeoMetadata('home', 'Home', 'Official School Website & Dynamic CMS');
+}
 
 export default async function HomePage() {
   const [homepageRes, settingsRes] = await Promise.all([

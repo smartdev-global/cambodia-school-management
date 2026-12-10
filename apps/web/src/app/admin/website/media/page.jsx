@@ -182,7 +182,7 @@ export default function MediaLibraryPage() {
             return (
               <div key={m._id} className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col shadow-xs hover:shadow-md transition">
                 {m.mimeType?.startsWith('image/') ? (
-                  <img src={resolveMediaUrl(m.url)} alt={m.originalName} className="w-full h-36 object-cover bg-slate-100" />
+                  <img src={resolveMediaUrl(m.url)} alt={m.originalName} loading="lazy" decoding="async" className="w-full h-36 object-cover bg-slate-100" />
                 ) : isPdf ? (
                   <a
                     href={resolveMediaUrl(m.url)}
