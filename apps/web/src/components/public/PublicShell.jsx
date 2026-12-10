@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -25,9 +25,37 @@ import {
   Users,
   Images,
   ShieldCheck,
+  Search,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { t, resolveMediaUrl } from '@/lib/api';
+
+const MenuBannerContext = createContext([]);
+
+export function MenuBannerProvider({ menus = [], children }) {
+  return <MenuBannerContext.Provider value={menus}>{children}</MenuBannerContext.Provider>;
+}
+
+export function useMenuBanner(fallback = '') {
+  const menus = useContext(MenuBannerContext);
+  const pathname = usePathname();
+  const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
+
+  for (const parent of menus || []) {
+    for (const child of parent.children || []) {
+      const childPath = String(child.resolvedUrl || '').split('?')[0].replace(/\/+$/, '') || '/';
+      if (childPath === cleanPath) {
+        return child.bannerImage || parent.bannerImage || fallback || '';
+      }
+    }
+    const parentPath = String(parent.resolvedUrl || '').split('?')[0].replace(/\/+$/, '') || '/';
+    if (parentPath === cleanPath && parent.bannerImage) {
+      return parent.bannerImage;
+    }
+  }
+  return fallback || '';
+}
 
 export function PublicHeader({ settings, menus = [] }) {
   const { lang, setLang } = useLanguage();
@@ -44,6 +72,8 @@ export function PublicHeader({ settings, menus = [] }) {
 
   const headerStyle = settings?.theme?.headerStyle || 'light';
   const isBrandHeader = headerStyle === 'brand';
+  const ctaUrl = settings?.headerCtaUrl || '/admissions';
+  const ctaLabel = t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Apply Now');
 
   return (
     <header
@@ -82,27 +112,8 @@ export function PublicHeader({ settings, menus = [] }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Segmented Language Switcher */}
-            <div className="inline-flex items-center rounded-full bg-white/10 p-0.5 border border-white/15">
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold transition ${
-                  lang === 'en' ? 'bg-[#facc15] text-[#0a2558]' : 'text-slate-200 hover:text-white'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('km')}
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold font-khmer transition ${
-                  lang === 'km' ? 'bg-[#facc15] text-[#0a2558]' : 'text-slate-200 hover:text-white'
-                }`}
-              >
-                ខ្មែរ
-              </button>
-            </div>
+            {/* Segmented Language Switcher with Flags */}
+            <LanguageSwitcher variant="dark" compact />
 
             <Link
               href="/admin/login"
@@ -119,12 +130,12 @@ export function PublicHeader({ settings, menus = [] }) {
         <Link href="/" className="flex items-center gap-3 min-w-0 group">
           <img
             src={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
-            alt={t(settings?.schoolName, lang, 'SmartEdu International School')}
+            alt={t(settings?.schoolName, lang, 'School Portal')}
             className="w-11 h-11 rounded-xl object-cover border-2 border-[#1d6ef5]/30 group-hover:border-[#1d6ef5] group-hover:scale-105 shadow-sm shrink-0 transition-all duration-300"
           />
           <div className="min-w-0">
             <div className={`text-sm sm:text-base font-extrabold truncate tracking-tight ${isBrandHeader ? 'text-white' : 'text-[#0a2558]'}`}>
-              {t(settings?.schoolName, lang, 'SmartEdu International School')}
+              {t(settings?.schoolName, lang, 'School Portal')}
             </div>
             <div className={`text-[11px] font-semibold truncate ${isBrandHeader ? 'text-[#facc15]' : 'text-[#1d6ef5]'}`}>
               {t(settings?.tagline, lang, 'Inspiring Excellence, Building Future Leaders')}
@@ -156,8 +167,11 @@ export function PublicHeader({ settings, menus = [] }) {
                 </Link>
 
                 {hasChildren && (
-                  <div className="opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 absolute left-0 top-full pt-2 w-72 z-50">
-                    <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 border-t-2 border-t-[#1d6ef5] p-2 ring-1 ring-black/5">
+                  <div className="opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 absolute left-0 top-full pt-2 w-max min-w-[200px] max-w-[280px] z-50">
+                    <div
+                      style={{ borderTopColor: 'var(--brand-secondary, #1d6ef5)' }}
+                      className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 border-t-2 p-2 ring-1 ring-black/5"
+                    >
                       {item.children.map((child) => {
                         const childActive = pathname === child.resolvedUrl;
                         return (
@@ -165,25 +179,35 @@ export function PublicHeader({ settings, menus = [] }) {
                             key={child._id}
                             href={child.resolvedUrl || '/'}
                             target={child.openInNewTab ? '_blank' : undefined}
-                            className={`group/item flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition ${
+                            style={
                               childActive
-                                ? 'bg-blue-50 text-[#1d6ef5] font-bold'
-                                : 'text-slate-700 hover:bg-blue-50/70 hover:text-[#0a2558]'
+                                ? {
+                                    backgroundColor: 'color-mix(in srgb, var(--brand-secondary, #1d6ef5) 12%, transparent)',
+                                    color: 'var(--brand-secondary, #1d6ef5)',
+                                  }
+                                : undefined
+                            }
+                            className={`group/item flex items-center justify-between gap-4 px-3.5 py-2 rounded-xl text-[13px] font-medium transition ${
+                              childActive
+                                ? 'font-bold'
+                                : 'text-slate-700 hover:bg-slate-100/80 hover:text-[#0a2558]'
                             }`}
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <span
+                                style={childActive ? { backgroundColor: 'var(--brand-secondary, #1d6ef5)' } : undefined}
                                 className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
-                                  childActive ? 'bg-[#1d6ef5]' : 'bg-slate-300 group-hover/item:bg-[#1d6ef5]'
+                                  childActive ? '' : 'bg-slate-300 group-hover/item:bg-slate-500'
                                 }`}
                               />
-                              <span className="truncate">{t(child.label, lang)}</span>
+                              <span className="whitespace-nowrap">{t(child.label, lang)}</span>
                             </span>
                             <ArrowRight
+                              style={{ color: 'var(--brand-secondary, #1d6ef5)' }}
                               className={`w-3.5 h-3.5 shrink-0 transition-all ${
                                 childActive
-                                  ? 'text-[#1d6ef5] opacity-100'
-                                  : 'text-[#1d6ef5] opacity-0 -translate-x-1 group-hover/item:opacity-100 group-hover/item:translate-x-0'
+                                  ? 'opacity-100'
+                                  : 'opacity-0 -translate-x-1 group-hover/item:opacity-100 group-hover/item:translate-x-0'
                               }`}
                             />
                           </Link>
@@ -196,21 +220,46 @@ export function PublicHeader({ settings, menus = [] }) {
             );
           })}
           <Link
-            href="/admissions"
+            href="/search"
+            aria-label="Search Website"
+            title={lang === 'km' ? 'ស្វែងរក' : 'Search'}
+            className={`ml-1 p-2 rounded-full transition ${
+              isBrandHeader
+                ? 'text-blue-100 hover:text-white hover:bg-white/10'
+                : 'text-slate-600 hover:text-[#0a2558] hover:bg-slate-100'
+            }`}
+          >
+            <Search className="w-4 h-4" />
+          </Link>
+          <Link
+            href={ctaUrl}
             style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
             className="ml-2 inline-flex items-center gap-1.5 px-5 py-2 rounded-full hover:brightness-105 hover:-translate-y-0.5 text-xs font-extrabold shadow-sm hover:shadow-md transition-all duration-200"
           >
-            {lang === 'km' ? 'ចុះឈ្មោះ' : 'Apply Now'}
+            {ctaLabel}
           </Link>
         </nav>
 
-        <button
-          onClick={() => setMobileOpen((v) => !v)}
-          className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-          aria-label="Toggle Menu"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="lg:hidden flex items-center gap-1.5">
+          <Link
+            href="/search"
+            aria-label="Search Website"
+            className={`p-2 rounded-xl border transition ${
+              isBrandHeader
+                ? 'border-white/20 text-white hover:bg-white/10'
+                : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Search className="w-4 h-4" />
+          </Link>
+          <button
+            onClick={() => setMobileOpen((v) => !v)}
+            className="p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 bg-white"
+            aria-label="Toggle Menu"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer */}
@@ -234,26 +283,40 @@ export function PublicHeader({ settings, menus = [] }) {
                 </Link>
                 {item.children?.length > 0 && (
                   <div className="pl-4 border-l-2 border-[#1d6ef5]/40 space-y-1 ml-3">
-                    {item.children.map((child) => (
-                      <Link
-                        key={child._id}
-                        href={child.resolvedUrl || '/'}
-                        onClick={() => setMobileOpen(false)}
-                        className="block px-3 py-1.5 text-sm text-slate-600 hover:text-[#0a2558]"
-                      >
-                        {t(child.label, lang)}
-                      </Link>
-                    ))}
+                    {item.children.map((child) => {
+                      const childActive = pathname === child.resolvedUrl;
+                      return (
+                        <Link
+                          key={child._id}
+                          href={child.resolvedUrl || '/'}
+                          onClick={() => setMobileOpen(false)}
+                          style={
+                            childActive
+                              ? {
+                                  backgroundColor: 'color-mix(in srgb, var(--brand-secondary, #1d6ef5) 12%, transparent)',
+                                  color: 'var(--brand-secondary, #1d6ef5)',
+                                }
+                              : undefined
+                          }
+                          className={`block px-3 py-1.5 rounded-lg text-sm transition ${
+                            childActive ? 'font-bold' : 'text-slate-600 hover:text-[#0a2558]'
+                          }`}
+                        >
+                          {t(child.label, lang)}
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             ))}
             <Link
-              href="/admissions"
+              href={ctaUrl}
               onClick={() => setMobileOpen(false)}
-              className="block text-center mt-3 px-4 py-2.5 rounded-full bg-[#facc15] text-[#0a2558] text-sm font-extrabold"
+              style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
+              className="block text-center mt-3 px-4 py-2.5 rounded-full text-sm font-extrabold"
             >
-              {lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Apply for Admission'}
+              {t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Apply for Admission')}
             </Link>
           </motion.div>
         )}
@@ -262,16 +325,19 @@ export function PublicHeader({ settings, menus = [] }) {
   );
 }
 
-export function PublicFooter({ settings, footerMenus = [] }) {
+export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) {
   const { lang } = useLanguage();
+  const ctaUrl = settings?.headerCtaUrl || '/admissions';
+  const ctaLabel = t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ដាក់ពាក្យចូលរៀន' : 'Apply for Admission');
 
-  const exploreLinks = [
-    { href: '/news', label: lang === 'km' ? 'ព័ត៌មាន និងសេចក្តីជូនដំណឹង' : 'News & Announcements', icon: Newspaper },
-    { href: '/events', label: lang === 'km' ? 'ព្រឹត្តិការណ៍សាលា' : 'School Events', icon: CalendarDays },
-    { href: '/teachers', label: lang === 'km' ? 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន' : 'Teachers & Staff', icon: Users },
-    { href: '/gallery/photos', label: lang === 'km' ? 'កម្រងរូបភាព' : 'Photo Gallery', icon: Images },
-    { href: '/admin/login', label: lang === 'km' ? 'ចូលផ្ទាំងគ្រប់គ្រង' : 'Admin Portal', icon: ShieldCheck },
+  const fallbackExploreLinks = [
+    { _id: 'exp-news', resolvedUrl: '/news', label: { km: 'ព័ត៌មាន និងសេចក្តីជូនដំណឹង', en: 'News & Announcements' }, icon: Newspaper },
+    { _id: 'exp-events', resolvedUrl: '/events', label: { km: 'ព្រឹត្តិការណ៍សាលា', en: 'School Events' }, icon: CalendarDays },
+    { _id: 'exp-teachers', resolvedUrl: '/teachers', label: { km: 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន', en: 'Teachers & Staff' }, icon: Users },
+    { _id: 'exp-photos', resolvedUrl: '/gallery/photos', label: { km: 'កម្រងរូបភាព', en: 'Photo Gallery' }, icon: Images },
+    { _id: 'exp-admin', resolvedUrl: '/admin/login', label: { km: 'ចូលផ្ទាំងគ្រប់គ្រង', en: 'Admin Portal' }, icon: ShieldCheck },
   ];
+  const exploreItems = exploreMenus.length > 0 ? exploreMenus : fallbackExploreLinks;
 
   return (
     <footer
@@ -287,12 +353,12 @@ export function PublicFooter({ settings, footerMenus = [] }) {
           <div className="flex items-center gap-3 mb-4">
             <img
               src={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
-              alt={t(settings?.schoolName, lang, 'SmartEdu International School')}
+              alt={t(settings?.schoolName, lang, 'School Portal')}
               className="w-12 h-12 rounded-2xl object-cover border-2 border-[#facc15]/70 shadow-md shrink-0"
             />
             <div>
               <div className="font-extrabold text-white text-base leading-tight">
-                {t(settings?.schoolName, lang, 'SmartEdu International School')}
+                {t(settings?.schoolName, lang, 'School Portal')}
               </div>
               <div className="text-xs font-medium text-[#facc15] mt-0.5">{t(settings?.tagline, lang)}</div>
             </div>
@@ -356,10 +422,10 @@ export function PublicFooter({ settings, footerMenus = [] }) {
 
         <Reveal delay={80} className="lg:col-span-2">
           <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
-            {lang === 'km' ? 'តំណភ្ជាប់រហ័ស' : 'Quick Links'}
+            {t(settings?.footerQuickLinksTitle, lang, lang === 'km' ? 'តំណភ្ជាប់រហ័ស' : 'Quick Links')}
           </h3>
           <ul className="space-y-2.5 text-sm">
-            {footerMenus.map((m) => (
+            {footerMenus.slice(0, 5).map((m) => (
               <li key={m._id}>
                 <Link href={m.resolvedUrl || '/'} className="group inline-flex items-center gap-2 text-slate-300 hover:text-white transition">
                   <ChevronRight className="w-3.5 h-3.5 text-[#facc15]/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -372,16 +438,21 @@ export function PublicFooter({ settings, footerMenus = [] }) {
 
         <Reveal delay={140} className="lg:col-span-2">
           <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
-            {lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Explore School'}
+            {t(settings?.footerExploreTitle, lang, lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Explore School')}
           </h3>
           <ul className="space-y-2.5 text-sm">
-            {exploreLinks.map((item) => {
-              const Icon = item.icon;
+            {exploreItems.slice(0, 5).map((item) => {
+              const Icon = item.icon || ChevronRight;
               return (
-                <li key={item.href}>
-                  <Link href={item.href} className="group inline-flex items-center gap-2 text-slate-300 hover:text-white transition">
+                <li key={item._id}>
+                  <Link
+                    href={item.resolvedUrl || '/'}
+                    target={item.openInNewTab ? '_blank' : undefined}
+                    rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+                    className="group inline-flex items-center gap-2 text-slate-300 hover:text-white transition"
+                  >
                     <Icon className="w-3.5 h-3.5 text-[#facc15]/80 group-hover:text-[#facc15] transition shrink-0" />
-                    <span>{item.label}</span>
+                    <span>{t(item.label, lang)}</span>
                   </Link>
                 </li>
               );
@@ -391,7 +462,7 @@ export function PublicFooter({ settings, footerMenus = [] }) {
 
         <Reveal delay={200} className="lg:col-span-4">
           <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
-            {lang === 'km' ? 'ព័ត៌មានទំនាក់ទំនង' : 'Campus Contact'}
+            {t(settings?.footerContactTitle, lang, lang === 'km' ? 'ព័ត៌មានទំនាក់ទំនង' : 'Campus Contact')}
           </h3>
           <div className="space-y-3 text-sm bg-white/5 backdrop-blur-sm rounded-2xl p-5 border border-white/10 shadow-lg">
             {t(settings?.address, lang) && (
@@ -420,10 +491,10 @@ export function PublicFooter({ settings, footerMenus = [] }) {
             )}
             <div className="pt-2">
               <Link
-                href="/admissions"
+                href={ctaUrl}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#facc15] hover:bg-yellow-300 text-[#0a2558] text-xs font-extrabold transition shadow-sm"
               >
-                <span>{lang === 'km' ? 'ដាក់ពាក្យចូលរៀន' : 'Apply for Admission'}</span>
+                <span>{ctaLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -433,17 +504,13 @@ export function PublicFooter({ settings, footerMenus = [] }) {
 
       <div className="relative border-t border-white/10 bg-black/20">
         <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <div>{t(settings?.copyrightText, lang, '© 2026 SmartEdu International School')}</div>
+          <div>{t(settings?.copyrightText, lang, `© ${new Date().getFullYear()} ${t(settings?.schoolName, lang, 'School Portal')}`)}</div>
           <div className="flex items-center gap-4">
-            <Link href="/admissions" className="hover:text-white transition">
-              {lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Admissions'}
-            </Link>
-            <Link href="/contact" className="hover:text-white transition">
-              {lang === 'km' ? 'ទំនាក់ទំនង' : 'Contact Us'}
-            </Link>
-            <Link href="/documents" className="hover:text-white transition">
-              {lang === 'km' ? 'ឯកសារ' : 'Documents'}
-            </Link>
+            {footerMenus.slice(0, 3).map((m) => (
+              <Link key={m._id} href={m.resolvedUrl || '/'} className="hover:text-white transition">
+                {t(m.label, lang)}
+              </Link>
+            ))}
           </div>
         </div>
       </div>

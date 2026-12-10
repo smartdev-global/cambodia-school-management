@@ -28,8 +28,9 @@ export function parsePagination(query = {}) {
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 12));
   const skip = (page - 1) * limit;
-  const search = typeof query.search === 'string' ? query.search.trim() : '';
-  const sortField = typeof query.sortBy === 'string' && query.sortBy ? query.sortBy : 'createdAt';
+  const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
+  const rawSort = typeof query.sortBy === 'string' ? query.sortBy.trim() : '';
+  const sortField = rawSort && /^[a-zA-Z0-9_.]+$/.test(rawSort) ? rawSort : 'createdAt';
   const sortOrder = query.sortOrder === 'asc' ? 1 : -1;
   return { page, limit, skip, search, sort: { [sortField]: sortOrder } };
 }

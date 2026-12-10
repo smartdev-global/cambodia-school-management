@@ -8,6 +8,8 @@ export default async function sitemap() {
 
   const staticRoutes = [
     '',
+    '/apply',
+    '/search',
     '/teachers',
     '/news',
     '/events',
@@ -21,17 +23,30 @@ export default async function sitemap() {
     url: `${siteUrl}${path}`,
     lastModified: now,
     changeFrequency: 'weekly',
-    priority: path === '' ? 1.0 : 0.8,
+    priority: path === '' ? 1.0 : path === '/apply' ? 0.9 : 0.8,
   }));
 
-  const [contentsRes, eventsRes, formsRes] = await Promise.all([
+  const [pagesRes, contentsRes, eventsRes, formsRes] = await Promise.all([
+    fetchPublicApi('/pages?limit=100', { revalidate: 300 }),
     fetchPublicApi('/contents?limit=100', { revalidate: 300 }),
     fetchPublicApi('/events?limit=100', { revalidate: 300 }),
     fetchPublicApi('/forms', { revalidate: 300 }),
   ]);
 
+  const pageEntries = (pagesRes?.data || []).map((p) => {
+    const path = p.slug?.startsWith('programs-')
+      ? `/programs/${p.slug.replace(/^programs-/, '')}`
+      : `/${p.slug}`;
+    return {
+      url: `${siteUrl}${path}`,
+      lastModified: p.updatedAt ? new Date(p.updatedAt) : now,
+      changeFrequency: 'weekly',
+      priority: 0.75,
+    };
+  });
+
   const contentEntries = (contentsRes?.data || []).map((item) => ({
-    url: `${siteUrl}/news/${item.slug}`,
+    url: `${siteUrl}${item.type === 'program' ? '/programs/' : '/news/'}${item.slug}`,
     lastModified: item.updatedAt ? new Date(item.updatedAt) : now,
     changeFrequency: 'weekly',
     priority: 0.7,
@@ -51,5 +66,5 @@ export default async function sitemap() {
     priority: 0.6,
   }));
 
-  return [...staticRoutes, ...contentEntries, ...eventEntries, ...formEntries];
+  return [...staticRoutes, ...pageEntries, ...contentEntries, ...eventEntries, ...formEntries];
 }

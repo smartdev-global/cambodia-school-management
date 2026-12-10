@@ -4,6 +4,7 @@ import { uploadMedia } from '../../controllers/adminCmsController.js';
 import {
   login,
   refresh,
+  logout,
   me,
   updateProfile,
   changePassword,
@@ -19,7 +20,8 @@ import { authLimiter } from '../../middlewares/rateLimit.js';
 const router = Router();
 
 router.post('/login', authLimiter, validateBody(loginSchema), login);
-router.post('/refresh', validateBody(refreshSchema), refresh);
+router.post('/refresh', authLimiter, validateBody(refreshSchema), refresh);
+router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, me);
 router.put('/profile', authenticate, validateBody(updateProfileSchema), updateProfile);
 router.post('/avatar', authenticate, uploadMiddleware.single('file'), uploadMedia);

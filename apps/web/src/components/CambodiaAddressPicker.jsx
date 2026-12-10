@@ -5,6 +5,24 @@ import { MapPin, Navigation } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const addressCache = new Map();
+const inFlightAddress = new Map();
+
+async function fetchAddressLevel(query) {
+  if (addressCache.has(query)) return addressCache.get(query);
+  if (inFlightAddress.has(query)) return inFlightAddress.get(query);
+  const p = fetch(`${API_BASE}/public/cambodia-addresses?${query}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const data = j?.data || [];
+      addressCache.set(query, data);
+      return data;
+    })
+    .catch(() => [])
+    .finally(() => inFlightAddress.delete(query));
+  inFlightAddress.set(query, p);
+  return p;
+}
 
 const EMPTY_ADDRESS = {
   gpsCoords: '',
@@ -65,10 +83,7 @@ export function CambodiaAddressPicker({
   }, [value?.gpsCoords]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/public/cambodia-addresses?level=provinces`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setProvinces(j?.data || []))
-      .catch(() => {});
+    fetchAddressLevel('level=provinces').then(setProvinces);
   }, []);
 
   useEffect(() => {
@@ -76,10 +91,7 @@ export function CambodiaAddressPicker({
       setDistricts([]);
       return;
     }
-    fetch(`${API_BASE}/public/cambodia-addresses?level=districts&provinceCode=${encodeURIComponent(addr.provinceCode)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setDistricts(j?.data || []))
-      .catch(() => {});
+    fetchAddressLevel(`level=districts&provinceCode=${encodeURIComponent(addr.provinceCode)}`).then(setDistricts);
   }, [addr.provinceCode]);
 
   useEffect(() => {
@@ -87,10 +99,7 @@ export function CambodiaAddressPicker({
       setCommunes([]);
       return;
     }
-    fetch(`${API_BASE}/public/cambodia-addresses?level=communes&districtCode=${encodeURIComponent(addr.districtCode)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setCommunes(j?.data || []))
-      .catch(() => {});
+    fetchAddressLevel(`level=communes&districtCode=${encodeURIComponent(addr.districtCode)}`).then(setCommunes);
   }, [addr.districtCode]);
 
   useEffect(() => {
@@ -98,10 +107,7 @@ export function CambodiaAddressPicker({
       setVillages([]);
       return;
     }
-    fetch(`${API_BASE}/public/cambodia-addresses?level=villages&communeCode=${encodeURIComponent(addr.communeCode)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setVillages(j?.data || []))
-      .catch(() => {});
+    fetchAddressLevel(`level=villages&communeCode=${encodeURIComponent(addr.communeCode)}`).then(setVillages);
   }, [addr.communeCode]);
 
   const handleProvince = (code) => {

@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import gsap from 'gsap';
 import { Loader2 } from 'lucide-react';
 
 export function AdminPageTransition({ routeKey, children }) {
@@ -42,7 +41,6 @@ export function AdminCounter({ value, className = '' }) {
   const prefersReduced = useReducedMotion();
   const target = Number(value);
   const [display, setDisplay] = useState(Number.isFinite(target) ? 0 : value);
-  const objRef = useRef({ val: 0 });
 
   useEffect(() => {
     if (!Number.isFinite(target) || prefersReduced) {
@@ -50,15 +48,21 @@ export function AdminCounter({ value, className = '' }) {
       return;
     }
 
-    const tween = gsap.to(objRef.current, {
-      val: target,
-      duration: 1.1,
-      ease: 'power3.out',
-      onUpdate: () => {
-        setDisplay(Math.round(objRef.current.val).toLocaleString());
-      },
-    });
-    return () => tween.kill();
+    let rafId = 0;
+    const duration = 900;
+    const start = performance.now();
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(target * eased).toLocaleString());
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
   }, [target, value, prefersReduced]);
 
   return <span className={className}>{display}</span>;

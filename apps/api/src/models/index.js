@@ -20,3 +20,4 @@ export { WebsiteForm } from './WebsiteForm.js';
 export { CambodiaAddress } from './CambodiaAddress.js';
 export { WebsiteSeo } from './WebsiteSeo.js';
 export { WebsiteRevision } from './WebsiteRevision.js';
+export { WebsitePopup } from './WebsitePopup.js';

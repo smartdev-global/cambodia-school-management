@@ -14,6 +14,7 @@ import {
   WebsiteInquiry,
   WebsiteForm,
   WebsiteSeo,
+  WebsitePopup,
   TeacherStaff,
 } from '../models/index.js';
 import { DEFAULT_FORM_TEMPLATES } from '../models/WebsiteForm.js';
@@ -90,7 +91,7 @@ export async function getPublicMenus(req, res, next) {
     if (cached) return sendSuccess(res, cached);
 
     const filter = { deletedAt: null, status: 'published', isVisible: true };
-    if (location === 'header' || location === 'footer') {
+    if (location === 'header' || location === 'footer' || location === 'footer_explore') {
       filter.location = location;
     }
 
@@ -108,11 +109,52 @@ export async function getPublicMenus(req, res, next) {
   }
 }
 
+let partnersSeedPromise = null;
+
+async function ensurePartnersSectionOnce() {
+  if (!partnersSeedPromise) {
+    partnersSeedPromise = (async () => {
+      const existing = await WebsitePageSection.find({ sectionType: 'partners', deletedAt: null })
+        .sort({ createdAt: 1 })
+        .select('_id')
+        .lean();
+      if (existing.length > 1) {
+        const dupIds = existing.slice(1).map((d) => d._id);
+        await WebsitePageSection.updateMany({ _id: { $in: dupIds } }, { $set: { deletedAt: new Date() } });
+      } else if (existing.length === 0) {
+        const anyDeleted = await WebsitePageSection.exists({ sectionType: 'partners' });
+        if (!anyDeleted) {
+          await WebsitePageSection.create({
+            sectionType: 'partners',
+            subtitle: { km: 'ដៃគូសហការ និងការទទួលស្គាល់', en: 'Accreditations & Partners' },
+            title: { km: 'ដៃគូអប់រំ និងស្ថាប័នទទួលស្គាល់', en: 'Our Accreditations & STEM Partners' },
+            items: [
+              { titleEn: 'MoEYS Cambodia', titleKm: 'ក្រសួងអប់រំ យុវជន និងកីឡា', imageUrl: '', url: '' },
+              { titleEn: 'Cambridge International', titleKm: 'Cambridge International', imageUrl: '', url: '' },
+              { titleEn: 'STEAM Education', titleKm: 'ការអប់រំ STEAM', imageUrl: '', url: '' },
+              { titleEn: 'ENJOY AI Robotics', titleKm: 'ENJOY AI Robotics', imageUrl: '', url: '' },
+              { titleEn: 'STEM Cambodia', titleKm: 'STEM Cambodia', imageUrl: '', url: '' },
+            ],
+            order: 13,
+            isVisible: true,
+            status: 'published',
+          });
+        }
+      }
+    })().finally(() => {
+      partnersSeedPromise = null;
+    });
+  }
+  return partnersSeedPromise;
+}
+
 export async function getPublicHomepage(_req, res, next) {
   try {
     const cacheKey = 'public:homepage';
     const cached = getCache(cacheKey);
     if (cached) return sendSuccess(res, cached);
+
+    await ensurePartnersSectionOnce();
 
     const nowFilter = isPublishedNowFilter();
     const startOfToday = new Date();
@@ -148,6 +190,36 @@ export async function getPublicHomepage(_req, res, next) {
     const payload = { sections, banners, latestNews, upcomingEvents, galleries };
     setCache(cacheKey, payload);
     return sendSuccess(res, payload);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicPages(req, res, next) {
+  try {
+    const { page, limit, skip } = parsePagination(req.query);
+    const templateKey = typeof req.query.template === 'string' ? req.query.template.trim() : 'all';
+    const cacheKey = `public:pages:${page}:${limit}:${templateKey}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendPaginated(res, cached.items, cached.total, page, limit);
+
+    const filter = { ...isPublishedNowFilter() };
+    if (templateKey !== 'all') {
+      filter.template = templateKey;
+    }
+
+    const [items, total] = await Promise.all([
+      WebsitePage.find(filter)
+        .select('title slug excerpt template featuredImage updatedAt')
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      WebsitePage.countDocuments(filter),
+    ]);
+
+    setCache(cacheKey, { items, total });
+    return sendPaginated(res, items, total, page, limit);
   } catch (err) {
     return next(err);
   }
@@ -189,20 +261,30 @@ export async function getPublicCategories(_req, res, next) {
 export async function getPublicContents(req, res, next) {
   try {
     const { page, limit, skip, search } = parsePagination(req.query);
+    const typeKey = typeof req.query.type === 'string' ? req.query.type.trim() : 'all';
+    const catKey = typeof req.query.category === 'string' ? req.query.category.trim() : 'all';
+    const cacheKey = `public:contents:${page}:${limit}:${typeKey}:${catKey}:${search || ''}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendPaginated(res, cached.items, cached.total, page, limit);
+
     const filter = { ...isPublishedNowFilter(), approvalStatus: 'approved' };
 
-    if (req.query.type) filter.type = req.query.type;
-    if (req.query.category) {
-      const cat = await WebsiteCategory.findOne({ slug: req.query.category, isActive: true, deletedAt: null }).lean();
+    if (typeof req.query.type === 'string' && req.query.type.trim()) {
+      filter.type = req.query.type.trim();
+    }
+    if (typeof req.query.category === 'string' && req.query.category.trim()) {
+      const cat = await WebsiteCategory.findOne({ slug: req.query.category.trim(), isActive: true, deletedAt: null }).lean();
       if (cat) filter.categoryId = cat._id;
     }
     if (search) {
-      const regex = new RegExp(search, 'i');
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
       filter.$and = [{ $or: [{ 'title.en': regex }, { 'title.km': regex }, { 'excerpt.en': regex }] }];
     }
 
     const [items, total] = await Promise.all([
       WebsiteContent.find(filter)
+        .select('-body -contentBlocks')
         .populate('categoryId', 'name slug')
         .sort({ publishedAt: -1, createdAt: -1 })
         .skip(skip)
@@ -211,6 +293,7 @@ export async function getPublicContents(req, res, next) {
       WebsiteContent.countDocuments(filter),
     ]);
 
+    setCache(cacheKey, { items, total });
     return sendPaginated(res, items, total, page, limit);
   } catch (err) {
     return next(err);
@@ -220,6 +303,10 @@ export async function getPublicContents(req, res, next) {
 export async function getPublicContentBySlug(req, res, next) {
   try {
     const slug = String(req.params.slug).toLowerCase();
+    const cacheKey = `public:content:${slug}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
     const item = await WebsiteContent.findOne({
       slug,
       ...isPublishedNowFilter(),
@@ -229,6 +316,7 @@ export async function getPublicContentBySlug(req, res, next) {
       .lean();
 
     if (!item) return sendError(res, 'Content not found', 404);
+    setCache(cacheKey, item);
     return sendSuccess(res, item);
   } catch (err) {
     return next(err);
@@ -238,6 +326,11 @@ export async function getPublicContentBySlug(req, res, next) {
 export async function getPublicEvents(req, res, next) {
   try {
     const { page, limit, skip } = parsePagination(req.query);
+    const timeframe = req.query.timeframe || 'all';
+    const cacheKey = `public:events:${page}:${limit}:${timeframe}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendPaginated(res, cached.items, cached.total, page, limit);
+
     const filter = isPublishedNowFilter();
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -264,9 +357,10 @@ export async function getPublicEvents(req, res, next) {
 
     const sortDir = req.query.timeframe === 'past' ? -1 : 1;
     const [items, total] = await Promise.all([
-      WebsiteEvent.find(filter).sort({ startDate: sortDir }).skip(skip).limit(limit).lean(),
+      WebsiteEvent.find(filter).select('-body -contentBlocks').sort({ startDate: sortDir }).skip(skip).limit(limit).lean(),
       WebsiteEvent.countDocuments(filter),
     ]);
+    setCache(cacheKey, { items, total });
     return sendPaginated(res, items, total, page, limit);
   } catch (err) {
     return next(err);
@@ -275,11 +369,17 @@ export async function getPublicEvents(req, res, next) {
 
 export async function getPublicEventBySlug(req, res, next) {
   try {
+    const slug = String(req.params.slug).toLowerCase();
+    const cacheKey = `public:event:${slug}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
     const item = await WebsiteEvent.findOne({
-      slug: String(req.params.slug).toLowerCase(),
+      slug,
       ...isPublishedNowFilter(),
     }).lean();
     if (!item) return sendError(res, 'Event not found', 404);
+    setCache(cacheKey, item);
     return sendSuccess(res, item);
   } catch (err) {
     return next(err);
@@ -288,9 +388,14 @@ export async function getPublicEventBySlug(req, res, next) {
 
 export async function getPublicGalleries(req, res, next) {
   try {
+    const typeKey = req.query.type === 'photo' || req.query.type === 'video' ? req.query.type : 'all';
+    const cacheKey = `public:galleries:${typeKey}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
     const filter = { deletedAt: null, status: 'published' };
-    if (req.query.type === 'photo' || req.query.type === 'video') {
-      filter.type = req.query.type;
+    if (typeKey !== 'all') {
+      filter.type = typeKey;
     }
     const galleries = await WebsiteGallery.find(filter).sort({ order: 1, createdAt: -1 }).lean();
     const ids = galleries.map((g) => g._id);
@@ -309,6 +414,7 @@ export async function getPublicGalleries(req, res, next) {
       ...g,
       items: byGallery.get(String(g._id)) || [],
     }));
+    setCache(cacheKey, result);
     return sendSuccess(res, result);
   } catch (err) {
     return next(err);
@@ -317,9 +423,15 @@ export async function getPublicGalleries(req, res, next) {
 
 export async function getPublicDocuments(req, res, next) {
   try {
+    const catKey = req.query.category || 'all';
+    const cacheKey = `public:documents:${catKey}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
     const filter = { deletedAt: null, status: 'published' };
     if (req.query.category) filter.category = req.query.category;
     const docs = await WebsiteDocument.find(filter).sort({ createdAt: -1 }).lean();
+    setCache(cacheKey, docs);
     return sendSuccess(res, docs);
   } catch (err) {
     return next(err);
@@ -328,6 +440,11 @@ export async function getPublicDocuments(req, res, next) {
 
 export async function getPublicTeachers(req, res, next) {
   try {
+    const deptKey = req.query.department || 'all';
+    const cacheKey = `public:teachers:${deptKey}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
     const filter = { deletedAt: null, isActive: true, isPublicApproved: true };
     if (req.query.department) filter.department = req.query.department;
 
@@ -336,6 +453,7 @@ export async function getPublicTeachers(req, res, next) {
       .select('fullName position department bio qualifications photoUrl displayOrder')
       .sort({ displayOrder: 1, createdAt: 1 })
       .lean();
+    setCache(cacheKey, teachers);
     return sendSuccess(res, teachers);
   } catch (err) {
     return next(err);
@@ -345,8 +463,29 @@ export async function getPublicTeachers(req, res, next) {
 export async function getPublicSeo(req, res, next) {
   try {
     const routeKey = String(req.query.routeKey || 'home').toLowerCase();
+    const cacheKey = `public:seo:${routeKey}`;
+    const cached = getCache(cacheKey);
+    if (cached !== undefined) return sendSuccess(res, cached);
+
     const seo = await WebsiteSeo.findOne({ routeKey, deletedAt: null }).lean();
+    setCache(cacheKey, seo || null);
     return sendSuccess(res, seo || null);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicPopups(_req, res, next) {
+  try {
+    const cacheKey = 'public:popups';
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
+    const popups = await WebsitePopup.find({ isActive: true, deletedAt: null })
+      .sort({ order: 1, createdAt: -1 })
+      .lean();
+    setCache(cacheKey, popups);
+    return sendSuccess(res, popups);
   } catch (err) {
     return next(err);
   }
@@ -532,6 +671,204 @@ export async function submitPublicInquiry(req, res, next) {
       'Inquiry submitted successfully',
       201
     );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+function normalizePhoneDigits(phone = '') {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('855')) return `0${digits.slice(3)}`;
+  return digits;
+}
+
+export const enrollmentCreateSchema = z.object({
+  studentNameEn: z.string().trim().min(2, 'Student English name is required').max(120),
+  studentNameKm: z.string().trim().max(120).optional().default(''),
+  gender: z.enum(['male', 'female', 'other']).optional().default('female'),
+  dateOfBirth: z.string().trim().min(4, 'Date of birth is required').max(30),
+  nationality: z.string().trim().max(80).optional().default('Cambodian'),
+  previousSchool: z.string().trim().max(160).optional().default(''),
+  programSlug: z.string().trim().max(120).optional().default(''),
+  programTitle: z.string().trim().max(160).optional().default(''),
+  gradeApplying: z.string().trim().min(1, 'Program or grade level is required').max(80),
+  studyShift: z.enum(['morning', 'afternoon', 'full_day', 'weekend']).optional().default('full_day'),
+  guardianName: z.string().trim().min(2, 'Parent / Guardian name is required').max(120),
+  guardianRelationship: z.enum(['mother', 'father', 'guardian']).optional().default('guardian'),
+  phone: z.string().trim().min(6).max(30),
+  email: z.string().trim().email().optional().or(z.literal('')),
+  cambodiaAddress: z.any().optional(),
+  notes: z.string().trim().max(1500).optional().default(''),
+});
+
+export async function submitPublicEnrollment(req, res, next) {
+  try {
+    const data = req.body || {};
+    if (!isValidPhone(data.phone)) {
+      return sendError(res, 'Please enter a valid Cambodian phone number (e.g. 012 345 678)', 400);
+    }
+    if (data.email && !isValidEmail(data.email)) {
+      return sendError(res, 'Please enter a valid email address', 400);
+    }
+
+    const dob = new Date(data.dateOfBirth);
+    if (Number.isNaN(dob.getTime())) {
+      return sendError(res, 'Please provide a valid date of birth', 400);
+    }
+
+    const year = new Date().getFullYear();
+    const randomPart = String(Math.floor(10000 + Math.random() * 90000));
+    const applicationCode = `APP-${year}-${randomPart}`;
+
+    const created = await WebsiteInquiry.create({
+      type: 'admission',
+      formSlug: 'online-enrollment',
+      formTitle: 'Online Student Enrollment',
+      applicationCode,
+      reviewStatus: 'submitted',
+      fullName: data.guardianName,
+      email: data.email || '',
+      phone: data.phone,
+      subject: `Enrollment: ${data.studentNameEn} (${data.programTitle || data.gradeApplying})`,
+      studentName: data.studentNameEn,
+      gradeApplying: data.gradeApplying,
+      message: data.notes || `Online enrollment application for ${data.studentNameEn}`,
+      enrollmentDetails: {
+        studentNameEn: data.studentNameEn,
+        studentNameKm: data.studentNameKm || '',
+        gender: data.gender,
+        dateOfBirth: data.dateOfBirth,
+        nationality: data.nationality || 'Cambodian',
+        previousSchool: data.previousSchool || '',
+        programSlug: data.programSlug || '',
+        programTitle: data.programTitle || data.gradeApplying,
+        studyShift: data.studyShift || 'full_day',
+        guardianRelationship: data.guardianRelationship || 'guardian',
+        cambodiaAddress: data.cambodiaAddress || null,
+      },
+      responses: [
+        { name: 'studentNameEn', label: { en: 'Student Name (EN)', km: 'ឈ្មោះសិស្ស (EN)' }, type: 'text', value: data.studentNameEn },
+        { name: 'studentNameKm', label: { en: 'Student Name (KM)', km: 'ឈ្មោះសិស្ស (ខ្មែរ)' }, type: 'text', value: data.studentNameKm || '' },
+        { name: 'dateOfBirth', label: { en: 'Date of Birth', km: 'ថ្ងៃខែឆ្នាំកំណើត' }, type: 'date', value: data.dateOfBirth },
+        { name: 'gender', label: { en: 'Gender', km: 'ភេទ' }, type: 'select', value: data.gender },
+        { name: 'programTitle', label: { en: 'Program / Grade', km: 'កម្មវិធី / កម្រិតថ្នាក់' }, type: 'text', value: data.programTitle || data.gradeApplying },
+        { name: 'studyShift', label: { en: 'Study Shift', km: 'វេនសិក្សា' }, type: 'select', value: data.studyShift },
+        { name: 'guardianName', label: { en: 'Parent / Guardian', km: 'អាណាព្យាបាល' }, type: 'text', value: data.guardianName },
+        { name: 'phone', label: { en: 'Phone', km: 'លេខទូរស័ព្ទ' }, type: 'phone', value: data.phone },
+      ],
+    });
+
+    return sendSuccess(
+      res,
+      {
+        id: created._id,
+        applicationCode: created.applicationCode,
+        reviewStatus: created.reviewStatus,
+        status: created.status,
+        studentName: created.studentName,
+        programTitle: created.enrollmentDetails?.programTitle || created.gradeApplying,
+        createdAt: created.createdAt,
+      },
+      'Enrollment application submitted successfully',
+      201
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicEnrollmentStatus(req, res, next) {
+  try {
+    const code = String(req.query.code || '').trim().toUpperCase();
+    const phone = String(req.query.phone || '').trim();
+    if (!code || !phone) {
+      return sendError(res, 'Application code and phone number are required', 400);
+    }
+
+    const inquiry = await WebsiteInquiry.findOne({
+      applicationCode: code,
+      type: 'admission',
+      deletedAt: null,
+    }).lean();
+
+    if (!inquiry) {
+      return sendError(res, 'No matching application found for that code and phone number', 404);
+    }
+
+    const inputDigits = normalizePhoneDigits(phone);
+    const storedDigits = normalizePhoneDigits(inquiry.phone);
+    if (!inputDigits || inputDigits !== storedDigits) {
+      return sendError(res, 'No matching application found for that code and phone number', 404);
+    }
+
+    return sendSuccess(res, {
+      applicationCode: inquiry.applicationCode,
+      reviewStatus: inquiry.reviewStatus || 'submitted',
+      interviewDate: inquiry.interviewDate || null,
+      studentName: inquiry.studentName || '',
+      programTitle: inquiry.enrollmentDetails?.programTitle || inquiry.gradeApplying || '',
+      gradeApplying: inquiry.gradeApplying || '',
+      studyShift: inquiry.enrollmentDetails?.studyShift || 'full_day',
+      convertedStudentCode: inquiry.convertedStudentCode || '',
+      submittedAt: inquiry.createdAt,
+      updatedAt: inquiry.updatedAt,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicSearch(req, res, next) {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) {
+      return sendSuccess(res, { query: q, pages: [], contents: [], events: [], documents: [] });
+    }
+
+    const cacheKey = `public:search:${q.toLowerCase()}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'i');
+    const pubFilter = isPublishedNowFilter();
+
+    const [pages, contents, events, documents] = await Promise.all([
+      WebsitePage.find({
+        ...pubFilter,
+        $or: [{ 'title.en': regex }, { 'title.km': regex }, { 'excerpt.en': regex }, { 'excerpt.km': regex }],
+      })
+        .select('title slug excerpt template featuredImage')
+        .limit(8)
+        .lean(),
+      WebsiteContent.find({
+        ...pubFilter,
+        approvalStatus: 'approved',
+        $or: [{ 'title.en': regex }, { 'title.km': regex }, { 'excerpt.en': regex }, { 'excerpt.km': regex }],
+      })
+        .select('title slug excerpt type featuredImage publishedAt')
+        .limit(8)
+        .lean(),
+      WebsiteEvent.find({
+        ...pubFilter,
+        $or: [{ 'title.en': regex }, { 'title.km': regex }, { 'description.en': regex }, { 'location.en': regex }],
+      })
+        .select('title slug description startDate location coverImage')
+        .limit(6)
+        .lean(),
+      WebsiteDocument.find({
+        deletedAt: null,
+        status: 'published',
+        $or: [{ 'title.en': regex }, { 'title.km': regex }, { 'description.en': regex }, { category: regex }],
+      })
+        .select('title description fileUrl fileName category')
+        .limit(6)
+        .lean(),
+    ]);
+
+    const result = { query: q, pages, contents, events, documents };
+    setCache(cacheKey, result, 60);
+    return sendSuccess(res, result);
   } catch (err) {
     return next(err);
   }

@@ -27,25 +27,51 @@ import {
   Megaphone,
   Minus,
   Plus,
+  LayoutGrid,
+  Columns2,
+  BarChart3,
+  Table2,
+  Undo2,
+  Redo2,
+  GripVertical,
+  Sparkles,
+  Images,
+  Quote,
+  ListOrdered,
+  Users,
+  FileDown,
+  MapPin,
 } from 'lucide-react';
 import { MobilePhoneFrame, BlockRenderer } from './MobilePreviewFrame';
 import { ImageUploadField } from './ImageUploadField';
+import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
 import { resolveMediaUrl } from '@/lib/api';
 
 const BLOCK_TOOLS = [
-  { type: 'content', label: 'Content', badge: 'C', icon: Type },
-  { type: 'bullet', label: 'Bullet', badge: '•', icon: List },
-  { type: 'button', label: 'Button', badge: 'B', icon: MousePointerClick },
-  { type: 'h1', label: 'H1', badge: 'H1', textIcon: 'H₁' },
-  { type: 'h2', label: 'H2', badge: 'H2', textIcon: 'H₂' },
-  { type: 'h3', label: 'H3', badge: 'H3', textIcon: 'H₃' },
-  { type: 'h4', label: 'H4', badge: 'H4', textIcon: 'H₄' },
-  { type: 'h5', label: 'H5', badge: 'H5', textIcon: 'H₅' },
-  { type: 'link', label: 'Link', badge: 'L', icon: LinkIcon },
-  { type: 'image', label: 'Image', badge: 'I', icon: ImageIcon },
-  { type: 'video', label: 'Video', badge: 'V', icon: Video },
-  { type: 'accordion', label: 'Accordion', badge: 'A', icon: ListCollapse },
-  { type: 'advertising', label: 'Advertising', badge: 'AD', icon: Megaphone },
+  { type: 'content', label: 'Content', badge: 'C', cat: 'text', icon: Type },
+  { type: 'bullet', label: 'Bullet', badge: '•', cat: 'text', icon: List },
+  { type: 'button', label: 'Button', badge: 'B', cat: 'text', icon: MousePointerClick },
+  { type: 'h1', label: 'H1', badge: 'H1', cat: 'text', textIcon: 'H₁' },
+  { type: 'h2', label: 'H2', badge: 'H2', cat: 'text', textIcon: 'H₂' },
+  { type: 'h3', label: 'H3', badge: 'H3', cat: 'text', textIcon: 'H₃' },
+  { type: 'h4', label: 'H4', badge: 'H4', cat: 'text', textIcon: 'H₄' },
+  { type: 'h5', label: 'H5', badge: 'H5', cat: 'text', textIcon: 'H₅' },
+  { type: 'link', label: 'Link', badge: 'L', cat: 'text', icon: LinkIcon },
+  { type: 'image', label: 'Image', badge: 'I', cat: 'media', icon: ImageIcon },
+  { type: 'video', label: 'Video', badge: 'V', cat: 'media', icon: Video },
+  { type: 'gallery', label: 'Gallery', badge: 'GL', cat: 'media', icon: Images },
+  { type: 'accordion', label: 'Accordion', badge: 'A', cat: 'layout', icon: ListCollapse },
+  { type: 'advertising', label: 'Advertising', badge: 'AD', cat: 'school', icon: Megaphone },
+  { type: 'cards', label: 'Cards Grid', badge: 'CG', cat: 'layout', icon: LayoutGrid },
+  { type: 'split', label: 'Split Layout', badge: 'SL', cat: 'layout', icon: Columns2 },
+  { type: 'stats', label: 'Stats Row', badge: 'ST', cat: 'layout', icon: BarChart3 },
+  { type: 'table', label: 'Table / Fee', badge: 'TB', cat: 'layout', icon: Table2 },
+  { type: 'divider', label: 'Divider', badge: '—', cat: 'layout', icon: Minus },
+  { type: 'testimonial', label: 'Testimonial', badge: 'QT', cat: 'school', icon: Quote },
+  { type: 'timeline', label: 'Timeline', badge: 'TL', cat: 'school', icon: ListOrdered },
+  { type: 'team', label: 'Team / Mentor', badge: 'TM', cat: 'school', icon: Users },
+  { type: 'download', label: 'File Download', badge: 'DL', cat: 'media', icon: FileDown },
+  { type: 'map', label: 'Map / Campus', badge: 'MP', cat: 'school', icon: MapPin },
 ];
 
 const TEXT_COLORS = ['#0f172a', '#334155', '#64748b', '#e11d48', '#2563eb', '#10b981', '#d97706', '#6d4aff'];
@@ -87,6 +113,116 @@ export function createBlock(type = 'content', overrides = {}) {
       subtitleKm: 'មានអាហារូបករណ៍ពិសេសសម្រាប់សិស្សពូកែ។',
       url: '/admissions',
     },
+    cards: {
+      textEn: 'Featured Highlights',
+      textKm: 'ចំណុចសំខាន់ៗ',
+      columns: 3,
+      cardAlign: 'left',
+      items: [
+        {
+          badgeEn: 'Track 01',
+          badgeKm: 'កម្មវិធី ០១',
+          titleEn: 'Hands-On Learning',
+          titleKm: 'ការរៀនតាមរយៈការអនុវត្តផ្ទាល់',
+          descEn: 'Students build real projects every week with mentor guidance.',
+          descKm: 'សិស្សបង្កើតគម្រោងជាក់ស្តែងរៀងរាល់សប្តាហ៍។',
+          imageUrl: '',
+          url: '/admissions',
+          ctaLabelEn: 'Learn More',
+          ctaLabelKm: 'ស្វែងយល់បន្ថែម',
+        },
+      ],
+    },
+    split: {
+      textEn: 'Modern STEM & AI Approach',
+      textKm: 'វិធីសាស្ត្រសិក្សា STEM និង AI ទំនើប',
+      bodyEn: 'Our curriculum blends theoretical foundations with practical engineering challenges for ages 6 to 18.',
+      bodyKm: 'កម្មវិធីសិក្សាបញ្ចូលទ្រឹស្តី និងការអនុវត្តវិស្វកម្មជាក់ស្តែងសម្រាប់អាយុ ៦–១៨ ឆ្នាំ។',
+      mediaPosition: 'left',
+      url: '',
+      subtitleEn: 'Apply Now',
+      subtitleKm: 'ដាក់ពាក្យឥឡូវនេះ',
+      items: [{ ctaUrl: '/admissions' }],
+    },
+    stats: {
+      textEn: 'Key Program Metrics',
+      textKm: 'សូចនាករសំខាន់ៗ',
+      columns: 3,
+      items: [
+        { value: '6–18', labelEn: 'Age Range (Years)', labelKm: 'កម្រិតអាយុសិស្ស' },
+        { value: '100%', labelEn: 'Project-Based Labs', labelKm: 'អនុវត្តផ្ទាល់ក្នុង Lab' },
+        { value: '15:1', labelEn: 'Student–Mentor Ratio', labelKm: 'សមាមាត្រសិស្ស-គ្រូ' },
+      ],
+    },
+    table: {
+      textEn: 'Schedule & Tuition Overview',
+      textKm: 'តារាងកាលវិភាគ និងតម្លៃសិក្សា',
+      items: [
+        {
+          headers: ['Program Track', 'Age Group', 'Tuition'],
+          rows: [
+            ['Creative Coding', 'Ages 6–18', '$120 / term'],
+            ['Robotics & Automation', 'Ages 6–18', '$150 / term'],
+          ],
+        },
+      ],
+    },
+    divider: {
+      textEn: 'Section Divider',
+      preset: 'solid',
+    },
+    gallery: {
+      textEn: 'Campus & Lab Gallery',
+      textKm: 'កម្រងរូបភាពសាលា និងបន្ទប់ពិសោធន៍',
+      columns: 3,
+      items: [
+        { image: '', captionEn: 'Robotics Lab Session', captionKm: 'ម៉ោងអនុវត្តរ៉ូបូត' },
+        { image: '', captionEn: 'Student Coding Showcase', captionKm: 'ការបង្ហាញស្នាដៃសរសេរកូដ' },
+        { image: '', captionEn: 'Team Competition', captionKm: 'ការប្រកួតប្រជែងជាក្រុម' },
+      ],
+    },
+    testimonial: {
+      textEn: 'Our child built her first autonomous robot in just one term and gained real confidence in STEM.',
+      textKm: 'កូនរបស់យើងបានបង្កើតរ៉ូបូតដំបូងក្នុងរយៈពេលតែមួយវគ្គ និងមានទំនុកចិត្តខ្ពស់លើផ្នែក STEM។',
+      subtitleEn: 'Sokha Chan',
+      subtitleKm: 'Parent • Grade 6',
+      url: '',
+    },
+    timeline: {
+      textEn: 'Learning Roadmap',
+      textKm: 'ដំណើរការសិក្សា',
+      items: [
+        { step: 'Step 1', titleEn: 'Foundation & Logic', titleKm: 'មូលដ្ឋានគ្រឹះ និងតក្កវិទ្យា', descEn: 'Visual coding, sensors, and problem solving.', descKm: '' },
+        { step: 'Step 2', titleEn: 'Hardware & Prototyping', titleKm: 'គ្រឿងអេឡិចត្រូនិច និងគម្រូ', descEn: 'Build circuits, motors, and smart IoT devices.', descKm: '' },
+        { step: 'Step 3', titleEn: 'AI & Competition Ready', titleKm: 'AI និងការប្រកួតប្រជែង', descEn: 'Deploy real projects and join national/global events.', descKm: '' },
+      ],
+    },
+    team: {
+      textEn: 'Meet Our Mentors',
+      textKm: 'គ្រូបង្រៀន និងអ្នកណែនាំ',
+      columns: 3,
+      items: [
+        { image: '', nameEn: 'Dara Sok', roleEn: 'Lead Robotics Mentor', roleKm: 'គ្រូបង្រៀនរ៉ូបូត', bioEn: '10+ years in STEM & embedded systems.' },
+        { image: '', nameEn: 'Vanna Chea', roleEn: 'AI & Python Instructor', roleKm: 'គ្រូបង្រៀន AI និង Python', bioEn: 'Specializes in computer vision & youth AI.' },
+      ],
+    },
+    download: {
+      textEn: '2026–2027 Program Brochure & Syllabus',
+      textKm: 'ឯកសារកម្មវិធីសិក្សា ២០២៦–២០២៧',
+      bodyEn: 'Download the full curriculum guide, class schedule, and fee structure (PDF).',
+      bodyKm: 'ទាញយកឯកសារកម្មវិធីសិក្សា កាលវិភាគ និងតម្លៃសិក្សា។',
+      subtitleEn: 'Download PDF',
+      subtitleKm: 'ទាញយក PDF',
+      url: '',
+    },
+    map: {
+      textEn: 'Siem Reap Campus Location',
+      textKm: 'ទីតាំងសាលា ខេត្តសៀមរាប',
+      subtitleEn: 'Wat Bo Village, Sala Kamreuk, Siem Reap',
+      subtitleKm: 'ភូមិវត្តបូព៌ សង្កាត់សាលាកំរើក ក្រុងសៀមរាប',
+      url: 'https://maps.google.com/maps?q=Siem+Reap+Cambodia&t=&z=14&ie=UTF8&iwloc=&output=embed',
+      height: 300,
+    },
   }[type] || { textEn: '' };
 
   return {
@@ -116,6 +252,10 @@ export function createBlock(type = 'content', overrides = {}) {
     bodyKm: '',
     subtitleEn: '',
     subtitleKm: '',
+    columns: 3,
+    cardAlign: 'left',
+    mediaPosition: 'left',
+    items: [],
     ...defaults,
     ...overrides,
   };
@@ -162,6 +302,48 @@ export function blocksToBilingualHtml(blocks = []) {
         }
         if (b.type === 'button' || b.type === 'link') {
           return `<p><a href="${b.url || '#'}"><strong>${esc}</strong></a></p>`;
+        }
+        if (b.type === 'divider') {
+          return '<hr/>';
+        }
+        if (b.type === 'table') {
+          const td = b.items?.[0] || { headers: [], rows: [] };
+          const ths = (td.headers || []).map((h) => `<th>${String(h || '')}</th>`).join('');
+          const trs = (td.rows || [])
+            .map((r) => `<tr>${(Array.isArray(r) ? r : []).map((c) => `<td>${String(c || '')}</td>`).join('')}</tr>`)
+            .join('');
+          return `<div>${esc ? `<h3>${esc}</h3>` : ''}<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+        }
+        if (b.type === 'cards' || b.type === 'stats') {
+          const list = (b.items || [])
+            .map((it) => `<li><strong>${it.titleEn || it.value || ''}</strong> ${it.descEn || it.labelEn || ''}</li>`)
+            .join('');
+          return `<div>${esc ? `<h3>${esc}</h3>` : ''}<ul>${list}</ul></div>`;
+        }
+        if (b.type === 'split') {
+          const body = (langKey === 'km' && b.bodyKm ? b.bodyKm : b.bodyEn) || '';
+          return `<div><h3>${esc}</h3><p>${body}</p></div>`;
+        }
+        if (b.type === 'testimonial') {
+          return `<blockquote><p>${esc}</p><footer>${b.subtitleEn || ''} (${b.subtitleKm || ''})</footer></blockquote>`;
+        }
+        if (b.type === 'timeline') {
+          const steps = (b.items || []).map((it) => `<li><strong>${it.step || ''}: ${it.titleEn || ''}</strong> — ${it.descEn || ''}</li>`).join('');
+          return `<div><h3>${esc}</h3><ol>${steps}</ol></div>`;
+        }
+        if (b.type === 'team') {
+          const members = (b.items || []).map((it) => `<li><strong>${it.nameEn || ''}</strong> (${it.roleEn || ''})</li>`).join('');
+          return `<div><h3>${esc}</h3><ul>${members}</ul></div>`;
+        }
+        if (b.type === 'download') {
+          return `<div><h3>${esc}</h3><p><a href="${b.url || '#'}">${b.subtitleEn || 'Download File'}</a></p></div>`;
+        }
+        if (b.type === 'gallery') {
+          const imgs = (b.items || []).filter((it) => it.image).map((it) => `<figure><img src="${it.image}" alt="${it.captionEn || ''}" /></figure>`).join('');
+          return `<div><h3>${esc}</h3>${imgs}</div>`;
+        }
+        if (b.type === 'map') {
+          return `<div><h3>${esc}</h3><p>${b.subtitleEn || ''}</p></div>`;
         }
         return `<p>${esc.replace(/\n/g, '<br/>')}</p>`;
       })
@@ -214,19 +396,79 @@ export function VisualBlockEditor({
 }) {
   const [selectedId, setSelectedId] = useState(blocks[0]?.id || null);
   const [previewMode, setPreviewMode] = useState('mobile');
+  const [toolFilter, setToolFilter] = useState('all');
+  const [past, setPast] = useState([]);
+  const [future, setFuture] = useState([]);
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   const activeIndex = blocks.findIndex((b) => b.id === selectedId);
   const resolvedIndex = activeIndex >= 0 ? activeIndex : 0;
   const activeBlock = blocks[resolvedIndex] || null;
 
+  const commitBlocks = (nextBlocks) => {
+    setPast((prev) => [...prev.slice(-29), blocks]);
+    setFuture([]);
+    onChange(nextBlocks);
+  };
+
+  const undo = () => {
+    if (past.length === 0) return;
+    const previous = past[past.length - 1];
+    setPast((prev) => prev.slice(0, -1));
+    setFuture((prev) => [blocks, ...prev.slice(0, 29)]);
+    onChange(previous);
+  };
+
+  const redo = () => {
+    if (future.length === 0) return;
+    const next = future[0];
+    setFuture((prev) => prev.slice(1));
+    setPast((prev) => [...prev.slice(-29), blocks]);
+    onChange(next);
+  };
+
   const updateBlock = (id, patch) => {
-    onChange(blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+    commitBlocks(blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   };
 
   const addBlock = (type) => {
     const nb = createBlock(type);
-    onChange([...blocks, nb]);
+    commitBlocks([...blocks, nb]);
     setSelectedId(nb.id);
+  };
+
+  const insertPreset = (presetKey) => {
+    let added = [];
+    if (presetKey === 'program') {
+      added = [
+        createBlock('h2', { textEn: 'Curriculum & Learning Outcomes', textKm: 'កម្មវិធីសិក្សា និងលទ្ធផលរំពឹងទុក' }),
+        createBlock('stats'),
+        createBlock('cards', { columns: 2 }),
+        createBlock('advertising'),
+      ];
+    } else if (presetKey === 'tuition') {
+      added = [
+        createBlock('h2', { textEn: 'Tuition & Class Schedule', textKm: 'តម្លៃសិក្សា និងកាលវិភាគ' }),
+        createBlock('table'),
+        createBlock('button', { textEn: 'Apply for Admission', textKm: 'ដាក់ពាក្យចូលរៀន', url: '/admissions' }),
+      ];
+    } else if (presetKey === 'faq') {
+      added = [
+        createBlock('h2', { textEn: 'Frequently Asked Questions', textKm: 'សំណួរដែលសួរញឹកញាប់' }),
+        createBlock('accordion'),
+        createBlock('accordion', {
+          textEn: 'Are computers and robotics kits provided?',
+          textKm: 'តើសាលាមានផ្តល់ជូនកុំព្យូទ័រ និងឧបករណ៍រ៉ូបូតទេ?',
+          bodyEn: 'Yes! All lab workstations, robotics kits, and IoT sensors are provided on campus.',
+          bodyKm: 'បាទ/ចាស! សាលាផ្តល់ជូនឧបករណ៍សិក្សាគ្រប់គ្រាន់ក្នុងបន្ទប់ពិសោធន៍។',
+        }),
+      ];
+    }
+    if (added.length > 0) {
+      commitBlocks([...blocks, ...added]);
+      setSelectedId(added[0].id);
+    }
   };
 
   const moveBlock = (idx, dir) => {
@@ -235,12 +477,20 @@ export function VisualBlockEditor({
     const copy = [...blocks];
     const [item] = copy.splice(idx, 1);
     copy.splice(target, 0, item);
-    onChange(copy);
+    commitBlocks(copy);
+  };
+
+  const reorderBlock = (fromIdx, toIdx) => {
+    if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+    const copy = [...blocks];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    commitBlocks(copy);
   };
 
   const removeBlock = (id) => {
     const next = blocks.filter((b) => b.id !== id);
-    onChange(next);
+    commitBlocks(next);
     if (selectedId === id) setSelectedId(next[0]?.id || null);
   };
 
@@ -249,7 +499,7 @@ export function VisualBlockEditor({
     const idx = blocks.findIndex((b) => b.id === blk.id);
     const next = [...blocks];
     next.splice(idx + 1, 0, copy);
-    onChange(next);
+    commitBlocks(next);
     setSelectedId(copy.id);
   };
 
@@ -306,10 +556,32 @@ export function VisualBlockEditor({
       >
         <div>
           <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Layout</span>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
-              {blocks.length} Blocks
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Layout</span>
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                {blocks.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={undo}
+                disabled={past.length === 0}
+                title="Undo"
+                className="p-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={redo}
+                disabled={future.length === 0}
+                title="Redo"
+                className="p-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
           <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
             {blocks.map((b, idx) => {
@@ -318,14 +590,39 @@ export function VisualBlockEditor({
               return (
                 <div
                   key={b.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    setDragIdx(idx);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragIdx !== null) setDragOverIdx(idx);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragIdx !== null) {
+                      reorderBlock(dragIdx, idx);
+                    }
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
                   onClick={() => setSelectedId(b.id)}
                   className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition ${
-                    isSelected
-                      ? 'border-rose-300 bg-rose-50/70 text-rose-900 font-semibold'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    dragOverIdx === idx && dragIdx !== idx
+                      ? 'border-blue-500 bg-blue-50'
+                      : isSelected
+                        ? 'border-rose-300 bg-rose-50/70 text-rose-900 font-semibold'
+                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <GripVertical className="w-3 h-3 text-slate-400 shrink-0 cursor-grab" />
                     <span
                       className={`w-5 h-5 rounded-md text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
                         isSelected ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
@@ -334,7 +631,7 @@ export function VisualBlockEditor({
                       {toolMeta?.badge || 'B'}
                     </span>
                     <span className="truncate capitalize">
-                      {b.type}: {b.textEn?.slice(0, 18) || 'Untitled'}
+                      {b.type}: {b.textEn?.slice(0, 16) || 'Untitled'}
                     </span>
                   </div>
                   <div className="flex items-center gap-0.5 shrink-0">
@@ -355,12 +652,32 @@ export function VisualBlockEditor({
         </div>
 
         <div className="pt-3 border-t border-slate-100">
-          <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Toolbar</span>
             <span className="text-[10px] text-slate-400">Drag or click to add</span>
           </div>
+          <div className="flex flex-wrap gap-1 mb-2.5">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'text', label: 'Text' },
+              { id: 'media', label: 'Media' },
+              { id: 'layout', label: 'Layout' },
+              { id: 'school', label: 'School' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setToolFilter(tab.id)}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                  toolFilter === tab.id ? 'bg-[#0a2558] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-3 gap-2">
-            {BLOCK_TOOLS.map((tool) => {
+            {BLOCK_TOOLS.filter((t) => toolFilter === 'all' || t.cat === toolFilter).map((tool) => {
               const Icon = tool.icon;
               return (
                 <button
@@ -376,6 +693,34 @@ export function VisualBlockEditor({
                 </button>
               );
             })}
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+            <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#1d6ef5]">
+              <Sparkles className="w-3 h-3" /> Quick Section Presets
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => insertPreset('program')}
+                className="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0a2558] text-[10px] font-bold transition cursor-pointer"
+              >
+                + Program
+              </button>
+              <button
+                type="button"
+                onClick={() => insertPreset('tuition')}
+                className="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold transition cursor-pointer"
+              >
+                + Tuition
+              </button>
+              <button
+                type="button"
+                onClick={() => insertPreset('faq')}
+                className="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-bold transition cursor-pointer"
+              >
+                + FAQ Set
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -420,6 +765,10 @@ export function VisualBlockEditor({
             blocks={blocks}
             selectedBlockId={activeBlock?.id}
             onSelectBlock={setSelectedId}
+            onCloneBlock={cloneBlock}
+            onDeleteBlock={removeBlock}
+            onReorderBlock={reorderBlock}
+            onDropNewBlock={(type) => addBlock(type)}
           />
         ) : (
           <div className="w-full bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 max-h-[620px] overflow-y-auto">
@@ -429,41 +778,95 @@ export function VisualBlockEditor({
             <h2 className="text-xl font-extrabold text-[#0a2558]">{titleEn || 'Untitled Headline'}</h2>
             {titleKm && <p className="text-sm font-semibold text-[#1d6ef5] font-khmer">{titleKm}</p>}
             <div className="space-y-2.5 pt-2">
-              {blocks.map((blk) => (
-                <div
-                  key={blk.id}
-                  onClick={() => setSelectedId(blk.id)}
-                  className={`rounded-xl p-2 cursor-pointer transition ${
-                    activeBlock?.id === blk.id ? 'ring-2 ring-rose-500' : 'hover:bg-slate-50'
-                  }`}
-                >
-                  <BlockRenderer block={blk} />
-                </div>
-              ))}
+              {blocks.map((blk, webIdx) => {
+                const isWebSelected = activeBlock?.id === blk.id;
+                return (
+                  <div
+                    key={blk.id}
+                    draggable
+                    onDragStart={() => setDragIndex(webIdx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDropIndex(webIdx);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const toolType = e.dataTransfer.getData('text/block-type');
+                      if (toolType) {
+                        addBlock(toolType);
+                      } else if (dragIndex !== null && dragIndex !== webIdx) {
+                        reorderBlock(dragIndex, webIdx);
+                      }
+                      setDragIndex(null);
+                      setDropIndex(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragIndex(null);
+                      setDropIndex(null);
+                    }}
+                    onClick={() => setSelectedId(blk.id)}
+                    className={`relative rounded-xl p-2.5 cursor-grab active:cursor-grabbing transition ${
+                      dropIndex === webIdx && dragIndex !== webIdx
+                        ? 'ring-2 ring-dashed ring-[#1d6ef5] bg-blue-50/40'
+                        : isWebSelected
+                          ? 'ring-2 ring-blue-500 bg-blue-50/20'
+                          : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    {isWebSelected && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="mb-1.5 flex justify-end"
+                      >
+                        <div className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2 py-1 shadow-md">
+                          <button
+                            type="button"
+                            onClick={() => cloneBlock(blk)}
+                            title="Clone block"
+                            className="p-1 rounded-lg hover:bg-rose-100 text-rose-600 transition cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeBlock(blk.id)}
+                            title="Delete block"
+                            className="p-1 rounded-lg hover:bg-rose-100 text-rose-600 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <BlockRenderer block={blk} />
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
 
       {/* RIGHT PANEL: ACTIVE BLOCK INSPECTOR */}
-      <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm max-h-[680px] overflow-y-auto">
+      <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200 px-5 pb-5 pt-0 space-y-4 shadow-sm max-h-[720px] overflow-y-auto">
         {!activeBlock ? (
-          <p className="text-xs text-slate-500 py-10 text-center">Select or add a block to edit its properties.</p>
+          <p className="text-xs text-slate-500 py-14 text-center">Select or add a block to edit its properties.</p>
         ) : (
           <>
             {/* Inspector Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-sm -mx-5 px-5 pt-4 pb-3 flex items-center justify-between gap-2 border-b border-slate-100">
+              <div className="min-w-0">
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">
-                  Active Block Inspector • #{resolvedIndex + 1} / {blocks.length}
+                  Inspector • #{resolvedIndex + 1} of {blocks.length}
                 </div>
-                <div className="text-sm font-bold text-[#0a2558] capitalize mt-0.5">{activeBlock.type} Block</div>
+                <div className="text-sm font-bold text-[#0a2558] capitalize mt-0.5 truncate">{activeBlock.type} Block</div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => cloneBlock(activeBlock)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   title="Clone block"
                 >
                   <Copy className="w-3 h-3" /> Clone
@@ -471,28 +874,41 @@ export function VisualBlockEditor({
                 <button
                   type="button"
                   onClick={() => resetBlockStyle(activeBlock)}
-                  className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
                   title="Reset styles"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => removeBlock(activeBlock.id)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold hover:bg-rose-100"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" /> Remove
                 </button>
               </div>
             </div>
 
-            {/* Block Type Switcher + Move Up/Down */}
-            <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500 shrink-0">Block Type:</span>
+            {/* Block Type Switcher */}
+            <div className="flex items-center gap-2.5 bg-slate-50/90 px-3 py-2 rounded-xl border border-slate-200/80">
+              <span className="text-[11px] font-bold text-slate-500 shrink-0">Block Type</span>
               <select
                 value={activeBlock.type}
-                onChange={(e) => updateBlock(activeBlock.id, { type: e.target.value })}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  const patch = { type: nextType };
+                  if (['table', 'cards', 'stats', 'gallery', 'timeline', 'team'].includes(nextType) && (!activeBlock.items || activeBlock.items.length === 0)) {
+                    const tpl = createBlock(nextType);
+                    patch.items = tpl.items;
+                    if (!activeBlock.textEn) patch.textEn = tpl.textEn;
+                    if (!activeBlock.textKm && tpl.textKm) patch.textKm = tpl.textKm;
+                  }
+                  if (nextType === 'divider' && (!activeBlock.preset || activeBlock.preset === 'none')) {
+                    patch.preset = 'solid';
+                  }
+                  updateBlock(activeBlock.id, patch);
+                }}
+                className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25"
               >
                 {BLOCK_TOOLS.map((t) => (
                   <option key={t.type} value={t.type}>
@@ -500,12 +916,6 @@ export function VisualBlockEditor({
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={() => moveBlock(resolvedIndex, -1)} className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100">
-                <ArrowUp className="w-3 h-3" />
-              </button>
-              <button type="button" onClick={() => moveBlock(resolvedIndex, 1)} className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100">
-                <ArrowDown className="w-3 h-3" />
-              </button>
             </div>
 
             {/* Block Text Content + Case Transforms */}
@@ -612,6 +1022,509 @@ export function VisualBlockEditor({
                   value={activeBlock.subtitleKm || ''}
                   onChange={(e) => updateBlock(activeBlock.id, { subtitleKm: e.target.value })}
                   className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-khmer bg-white"
+                />
+              </div>
+            )}
+
+            {activeBlock.type === 'cards' && (
+              <div className="space-y-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Columns</label>
+                    <select
+                      value={activeBlock.columns || 3}
+                      onChange={(e) => updateBlock(activeBlock.id, { columns: Number(e.target.value) })}
+                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white font-semibold"
+                    >
+                      {[1, 2, 3, 4].map((c) => (
+                        <option key={c} value={c}>{c} Col</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Card Align</label>
+                    <select
+                      value={activeBlock.cardAlign || 'left'}
+                      onChange={(e) => updateBlock(activeBlock.id, { cardAlign: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white font-semibold"
+                    >
+                      <option value="left">Left</option>
+                      <option value="center">Center</option>
+                      <option value="right">Right</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs font-bold text-[#0a2558]">Cards ({(activeBlock.items || []).length})</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(activeBlock.id, {
+                        items: [
+                          ...(activeBlock.items || []),
+                          { badgeEn: '', badgeKm: '', titleEn: 'New Card', titleKm: '', descEn: '', descKm: '', imageUrl: '', url: '', ctaLabelEn: 'Learn More', ctaLabelKm: '' },
+                        ],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-[#1d6ef5] text-white text-[11px] font-bold"
+                  >
+                    + Add Card
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {(activeBlock.items || []).map((card, cIdx) => {
+                    const updateCard = (patch) => {
+                      const next = [...(activeBlock.items || [])];
+                      next[cIdx] = { ...next[cIdx], ...patch };
+                      updateBlock(activeBlock.id, { items: next });
+                    };
+                    return (
+                      <div key={cIdx} className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-slate-600">Card #{cIdx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateBlock(activeBlock.id, { items: (activeBlock.items || []).filter((_, i) => i !== cIdx) })}
+                            className="text-[11px] text-rose-600 font-semibold"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <ImageUploadField
+                          label="Card Image (Optional)"
+                          folder="pages"
+                          value={card.imageUrl || ''}
+                          onChange={(imageUrl) => updateCard({ imageUrl })}
+                        />
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input type="text" placeholder="Badge (EN)" value={card.badgeEn || ''} onChange={(e) => updateCard({ badgeEn: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                          <input type="text" placeholder="Badge (KM)" value={card.badgeKm || ''} onChange={(e) => updateCard({ badgeKm: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input type="text" placeholder="Title (EN)" value={card.titleEn || ''} onChange={(e) => updateCard({ titleEn: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold" />
+                          <input type="text" placeholder="Title (KM)" value={card.titleKm || ''} onChange={(e) => updateCard({ titleKm: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                        </div>
+                        <textarea rows={2} placeholder="Description (EN)" value={card.descEn || ''} onChange={(e) => updateCard({ descEn: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                        <textarea rows={2} placeholder="Description (KM)" value={card.descKm || ''} onChange={(e) => updateCard({ descKm: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input type="text" placeholder="Link URL (/admissions)" value={card.url || ''} onChange={(e) => updateCard({ url: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                          <input type="text" placeholder="CTA Label (EN)" value={card.ctaLabelEn || ''} onChange={(e) => updateCard({ ctaLabelEn: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeBlock.type === 'split' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Image Position</label>
+                  <select
+                    value={activeBlock.mediaPosition || 'left'}
+                    onChange={(e) => updateBlock(activeBlock.id, { mediaPosition: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white font-semibold"
+                  >
+                    <option value="left">Image Left • Content Right</option>
+                    <option value="right">Content Left • Image Right</option>
+                  </select>
+                </div>
+                <ImageUploadField
+                  label="Split Section Image"
+                  folder="pages"
+                  value={activeBlock.url || ''}
+                  onChange={(url) => updateBlock(activeBlock.id, { url })}
+                />
+                <label className="block text-xs font-bold text-slate-700">Body Content (EN)</label>
+                <textarea rows={2} value={activeBlock.bodyEn || ''} onChange={(e) => updateBlock(activeBlock.id, { bodyEn: e.target.value })} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
+                <label className="block text-xs font-bold text-[#1d6ef5]">Body Content (KM)</label>
+                <textarea rows={2} value={activeBlock.bodyKm || ''} onChange={(e) => updateBlock(activeBlock.id, { bodyKm: e.target.value })} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-khmer bg-white" />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input type="text" placeholder="CTA Label (EN)" value={activeBlock.subtitleEn || ''} onChange={(e) => updateBlock(activeBlock.id, { subtitleEn: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white" />
+                  <input type="text" placeholder="CTA URL (/admissions)" value={activeBlock.items?.[0]?.ctaUrl || ''} onChange={(e) => updateBlock(activeBlock.id, { items: [{ ctaUrl: e.target.value }] })} className="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white" />
+                </div>
+              </div>
+            )}
+
+            {activeBlock.type === 'divider' && (
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <label className="block text-[10px] font-bold uppercase text-slate-500">Divider Style</label>
+                <select
+                  value={activeBlock.preset || 'solid'}
+                  onChange={(e) => updateBlock(activeBlock.id, { preset: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="solid">Solid Line</option>
+                  <option value="dashed">Dashed Line</option>
+                  <option value="gradient">Brand Gradient Accent</option>
+                </select>
+              </div>
+            )}
+
+            {activeBlock.type === 'table' && (() => {
+              const tableData = activeBlock.items?.[0] || {
+                headers: ['Column 1', 'Column 2', 'Column 3'],
+                rows: [['Value 1', 'Value 2', 'Value 3']],
+              };
+              const setTable = (nextTable) => updateBlock(activeBlock.id, { items: [nextTable] });
+              return (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#0a2558]">Table Builder</span>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setTable({
+                          headers: [...tableData.headers, `Col ${tableData.headers.length + 1}`],
+                          rows: tableData.rows.map((r) => [...r, '']),
+                        })}
+                        className="px-2 py-1 rounded bg-white border border-slate-200 text-[10px] font-bold"
+                      >
+                        + Col
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTable({
+                          ...tableData,
+                          rows: [...tableData.rows, tableData.headers.map(() => '')],
+                        })}
+                        className="px-2 py-1 rounded bg-[#1d6ef5] text-white text-[10px] font-bold"
+                      >
+                        + Row
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 overflow-x-auto">
+                    <div className="flex gap-1">
+                      {tableData.headers.map((h, hIdx) => (
+                        <input
+                          key={hIdx}
+                          type="text"
+                          value={h}
+                          onChange={(e) => {
+                            const nextH = [...tableData.headers];
+                            nextH[hIdx] = e.target.value;
+                            setTable({ ...tableData, headers: nextH });
+                          }}
+                          className="min-w-[70px] flex-1 rounded border border-slate-300 bg-blue-50 px-1.5 py-1 text-[11px] font-bold"
+                        />
+                      ))}
+                    </div>
+                    {tableData.rows.map((row, rIdx) => (
+                      <div key={rIdx} className="flex gap-1 items-center">
+                        {row.map((cell, cIdx) => (
+                          <input
+                            key={cIdx}
+                            type="text"
+                            value={cell}
+                            onChange={(e) => {
+                              const nextR = tableData.rows.map((r, ri) =>
+                                ri === rIdx ? r.map((v, ci) => (ci === cIdx ? e.target.value : v)) : r
+                              );
+                              setTable({ ...tableData, rows: nextR });
+                            }}
+                            className="min-w-[70px] flex-1 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px]"
+                          />
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setTable({ ...tableData, rows: tableData.rows.filter((_, i) => i !== rIdx) })}
+                          className="text-rose-600 text-xs font-bold px-1"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {activeBlock.type === 'stats' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <select
+                    value={activeBlock.columns || 3}
+                    onChange={(e) => updateBlock(activeBlock.id, { columns: Number(e.target.value) })}
+                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white font-semibold"
+                  >
+                    {[2, 3, 4].map((c) => (
+                      <option key={c} value={c}>{c} Columns</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => updateBlock(activeBlock.id, { items: [...(activeBlock.items || []), { value: '100%', labelEn: 'Metric', labelKm: '' }] })}
+                    className="px-2.5 py-1 rounded-lg bg-[#1d6ef5] text-white text-[11px] font-bold"
+                  >
+                    + Add Stat
+                  </button>
+                </div>
+                {(activeBlock.items || []).map((st, sIdx) => {
+                  const updateStat = (patch) => {
+                    const next = [...(activeBlock.items || [])];
+                    next[sIdx] = { ...next[sIdx], ...patch };
+                    updateBlock(activeBlock.id, { items: next });
+                  };
+                  return (
+                    <div key={sIdx} className="p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <input type="text" placeholder="Value (e.g. 99%)" value={st.value || ''} onChange={(e) => updateStat({ value: e.target.value })} className="w-24 rounded border border-slate-200 px-2 py-1 text-xs font-bold" />
+                        <input type="text" placeholder="Label (EN)" value={st.labelEn || ''} onChange={(e) => updateStat({ labelEn: e.target.value })} className="flex-1 rounded border border-slate-200 px-2 py-1 text-xs" />
+                        <button type="button" onClick={() => updateBlock(activeBlock.id, { items: (activeBlock.items || []).filter((_, i) => i !== sIdx) })} className="text-[11px] text-rose-600 font-bold px-1">×</button>
+                      </div>
+                      <input type="text" placeholder="Label (KM)" value={st.labelKm || ''} onChange={(e) => updateStat({ labelKm: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeBlock.type === 'gallery' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <select
+                    value={activeBlock.columns || 3}
+                    onChange={(e) => updateBlock(activeBlock.id, { columns: Number(e.target.value) })}
+                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white font-semibold"
+                  >
+                    {[2, 3, 4].map((c) => (
+                      <option key={c} value={c}>{c} Columns</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(activeBlock.id, {
+                        items: [...(activeBlock.items || []), { image: '', captionEn: 'Photo', captionKm: '' }],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-[#1d6ef5] text-white text-[11px] font-bold"
+                  >
+                    + Add Photo
+                  </button>
+                </div>
+                {(activeBlock.items || []).map((it, gIdx) => {
+                  const updatePhoto = (patch) => {
+                    const next = [...(activeBlock.items || [])];
+                    next[gIdx] = { ...next[gIdx], ...patch };
+                    updateBlock(activeBlock.id, { items: next });
+                  };
+                  return (
+                    <div key={gIdx} className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#0a2558]">
+                        <span>Photo #{gIdx + 1}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateBlock(activeBlock.id, { items: (activeBlock.items || []).filter((_, i) => i !== gIdx) })}
+                          className="text-rose-600"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <ImageUploadField label="Image" value={it.image || ''} onChange={(val) => updatePhoto({ image: val })} category="gallery" />
+                      <input type="text" placeholder="Caption (EN)" value={it.captionEn || ''} onChange={(e) => updatePhoto({ captionEn: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs" />
+                      <input type="text" placeholder="Caption (KM)" value={it.captionKm || ''} onChange={(e) => updatePhoto({ captionKm: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeBlock.type === 'testimonial' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <input
+                  type="text"
+                  placeholder="Author Name (e.g. Sokha Chan)"
+                  value={activeBlock.subtitleEn || ''}
+                  onChange={(e) => updateBlock(activeBlock.id, { subtitleEn: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="Role / Grade (e.g. Parent • Grade 6)"
+                  value={activeBlock.subtitleKm || ''}
+                  onChange={(e) => updateBlock(activeBlock.id, { subtitleKm: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <ImageUploadField
+                  label="Avatar Photo (Optional)"
+                  value={activeBlock.url || ''}
+                  onChange={(val) => updateBlock(activeBlock.id, { url: val })}
+                  category="testimonials"
+                />
+              </div>
+            )}
+
+            {activeBlock.type === 'timeline' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#0a2558]">Timeline Steps</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(activeBlock.id, {
+                        items: [
+                          ...(activeBlock.items || []),
+                          { step: `Step ${(activeBlock.items || []).length + 1}`, titleEn: 'Milestone', titleKm: '', descEn: '', descKm: '' },
+                        ],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-[#1d6ef5] text-white text-[11px] font-bold"
+                  >
+                    + Add Step
+                  </button>
+                </div>
+                {(activeBlock.items || []).map((st, tIdx) => {
+                  const updateStepItem = (patch) => {
+                    const next = [...(activeBlock.items || [])];
+                    next[tIdx] = { ...next[tIdx], ...patch };
+                    updateBlock(activeBlock.id, { items: next });
+                  };
+                  return (
+                    <div key={tIdx} className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <input type="text" placeholder="Badge" value={st.step || ''} onChange={(e) => updateStepItem({ step: e.target.value })} className="w-20 rounded border border-slate-200 px-2 py-1 text-xs font-bold" />
+                        <input type="text" placeholder="Title (EN)" value={st.titleEn || ''} onChange={(e) => updateStepItem({ titleEn: e.target.value })} className="flex-1 rounded border border-slate-200 px-2 py-1 text-xs font-semibold" />
+                        <button type="button" onClick={() => updateBlock(activeBlock.id, { items: (activeBlock.items || []).filter((_, i) => i !== tIdx) })} className="text-rose-600 text-xs font-bold px-1">×</button>
+                      </div>
+                      <input type="text" placeholder="Title (KM)" value={st.titleKm || ''} onChange={(e) => updateStepItem({ titleKm: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                      <textarea rows={2} placeholder="Description (EN)" value={st.descEn || ''} onChange={(e) => updateStepItem({ descEn: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs" />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeBlock.type === 'team' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <select
+                    value={activeBlock.columns || 3}
+                    onChange={(e) => updateBlock(activeBlock.id, { columns: Number(e.target.value) })}
+                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white font-semibold"
+                  >
+                    {[2, 3, 4].map((c) => (
+                      <option key={c} value={c}>{c} Columns</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(activeBlock.id, {
+                        items: [...(activeBlock.items || []), { image: '', nameEn: 'Mentor Name', roleEn: 'Instructor', roleKm: '', bioEn: '' }],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-[#1d6ef5] text-white text-[11px] font-bold"
+                  >
+                    + Add Member
+                  </button>
+                </div>
+                {(activeBlock.items || []).map((m, mIdx) => {
+                  const updateMember = (patch) => {
+                    const next = [...(activeBlock.items || [])];
+                    next[mIdx] = { ...next[mIdx], ...patch };
+                    updateBlock(activeBlock.id, { items: next });
+                  };
+                  return (
+                    <div key={mIdx} className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#0a2558]">
+                        <span>Member #{mIdx + 1}</span>
+                        <button type="button" onClick={() => updateBlock(activeBlock.id, { items: (activeBlock.items || []).filter((_, i) => i !== mIdx) })} className="text-rose-600">Remove</button>
+                      </div>
+                      <ImageUploadField label="Photo" value={m.image || ''} onChange={(val) => updateMember({ image: val })} category="teachers" />
+                      <input type="text" placeholder="Full Name" value={m.nameEn || ''} onChange={(e) => updateMember({ nameEn: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs font-bold" />
+                      <input type="text" placeholder="Role (EN)" value={m.roleEn || ''} onChange={(e) => updateMember({ roleEn: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs" />
+                      <input type="text" placeholder="Role (KM)" value={m.roleKm || ''} onChange={(e) => updateMember({ roleKm: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs font-khmer" />
+                      <textarea rows={2} placeholder="Short Bio" value={m.bioEn || ''} onChange={(e) => updateMember({ bioEn: e.target.value })} className="w-full rounded border border-slate-200 px-2 py-1 text-xs" />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeBlock.type === 'download' && (
+              <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <ImageUploadField
+                  label="PDF / Document File"
+                  allowFile
+                  accept=".pdf,image/*"
+                  folder="documents"
+                  value={activeBlock.url || ''}
+                  onChange={(val) => updateBlock(activeBlock.id, { url: val })}
+                />
+                <input
+                  type="text"
+                  placeholder="Button Label (EN)"
+                  value={activeBlock.subtitleEn || ''}
+                  onChange={(e) => updateBlock(activeBlock.id, { subtitleEn: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Button Label (KM)"
+                  value={activeBlock.subtitleKm || ''}
+                  onChange={(e) => updateBlock(activeBlock.id, { subtitleKm: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-khmer"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Description (EN)"
+                  value={activeBlock.bodyEn || ''}
+                  onChange={(e) => updateBlock(activeBlock.id, { bodyEn: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+            )}
+
+            {activeBlock.type === 'map' && (
+              <div className="space-y-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="grid grid-cols-1 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Campus Address (EN)"
+                    value={activeBlock.subtitleEn || ''}
+                    onChange={(e) => updateBlock(activeBlock.id, { subtitleEn: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Campus Address (KM)"
+                    value={activeBlock.subtitleKm || ''}
+                    onChange={(e) => updateBlock(activeBlock.id, { subtitleKm: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-khmer"
+                  />
+                </div>
+                <CambodiaAddressPicker
+                  label="Quick Fill Campus Address from Cambodia MEF Dataset"
+                  value={activeBlock.items?.[0] || undefined}
+                  onChange={(addr) => {
+                    const addrEn = formatCambodiaAddress(addr, 'en');
+                    const addrKm = formatCambodiaAddress(addr, 'km');
+                    const embedUrl =
+                      addr.mapEmbedUrl ||
+                      (addr.gpsCoords
+                        ? `https://maps.google.com/maps?q=${encodeURIComponent(addr.gpsCoords)}&z=15&output=embed`
+                        : addrEn
+                          ? `https://maps.google.com/maps?q=${encodeURIComponent(addrEn)}&z=14&output=embed`
+                          : activeBlock.url || '');
+                    updateBlock(activeBlock.id, {
+                      items: [addr],
+                      subtitleEn: addrEn || activeBlock.subtitleEn || '',
+                      subtitleKm: addrKm || activeBlock.subtitleKm || '',
+                      url: embedUrl,
+                    });
+                  }}
+                />
+                <input
+                  type="text"
+                  placeholder="Google Maps Embed URL"
+                  value={activeBlock.url || ''}
+                  onChange={(e) => updateBlock(activeBlock.id, { url: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-mono text-slate-600"
                 />
               </div>
             )}

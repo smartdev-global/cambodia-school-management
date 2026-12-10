@@ -20,6 +20,7 @@ const websitePageSchema = new mongoose.Schema(
     content: bilingualString(false),
     contentBlocks: [visualBlockSchema],
     featuredImage: { type: String, default: '' },
+    bannerImage: { type: String, default: '' },
     template: {
       type: String,
       enum: [
@@ -37,6 +38,7 @@ const websitePageSchema = new mongoose.Schema(
       default: 'default',
     },
     formSlug: { type: String, trim: true, lowercase: true, default: '' },
+    layoutMode: { type: String, enum: ['standard', 'wide', 'landing'], default: 'standard' },
     sections: [pageSectionBlockSchema],
     seo: seoEmbedded,
     status: { type: String, enum: ['draft', 'published', 'scheduled'], default: 'draft', index: true },

@@ -266,7 +266,7 @@ export default function RbacManagementPage() {
           ) : (
             <div className="divide-y divide-slate-100">
               {auditLogs.map((log) => (
-                <div key={log._id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div key={log._id} className="virtual-row py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-slate-800">{log.userEmail || 'System'}</span>
                     <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#1d6ef5] font-mono font-bold text-[11px]">
@@ -666,7 +666,7 @@ export default function RbacManagementPage() {
                   .map((w) => w[0]?.toUpperCase())
                   .join('');
                 return (
-                  <div key={u._id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div key={u._id} className="virtual-row py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0a2558] to-[#1d6ef5] text-white font-bold flex items-center justify-center shrink-0">
                         {initials}

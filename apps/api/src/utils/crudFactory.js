@@ -2,6 +2,34 @@ import { parsePagination } from './pagination.js';
 import { sendSuccess, sendPaginated, sendError } from './apiResponse.js';
 import { invalidateCacheByPrefix, triggerNextRevalidate } from '../config/cache.js';
 import { logAudit } from '../middlewares/audit.js';
+import { escapeRegex } from './validators.js';
+
+const PROTECTED_BODY_FIELDS = new Set([
+  '_id',
+  'id',
+  'deletedAt',
+  'createdBy',
+  'updatedBy',
+  'passwordHash',
+  'tokenVersion',
+  'failedLoginAttempts',
+  'lockUntil',
+  'isSystem',
+]);
+
+function sanitizeBody(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return {};
+  const clean = {};
+  for (const [key, val] of Object.entries(body)) {
+    if (key.startsWith('$') || key.includes('.') || PROTECTED_BODY_FIELDS.has(key)) continue;
+    clean[key] = val;
+  }
+  return clean;
+}
+
+function safeQueryString(val) {
+  return typeof val === 'string' ? val.trim() : '';
+}
 
 export function createCrudHandlers({
   Model,
@@ -19,23 +47,35 @@ export function createCrudHandlers({
         const { page, limit, skip, search } = parsePagination(req.query);
         const filter = { deletedAt: null };
 
-        if (req.query.status) filter.status = req.query.status;
-        if (req.query.location) filter.location = req.query.location;
-        if (req.query.type) filter.type = req.query.type;
-        if (req.query.approvalStatus) filter.approvalStatus = req.query.approvalStatus;
-        if (req.query.categoryId) filter.categoryId = req.query.categoryId;
-        if (req.query.department) filter.department = req.query.department;
-        if (req.query.tuitionStatus) filter.tuitionStatus = req.query.tuitionStatus;
-        if (req.query.enrollmentStatus) filter.enrollmentStatus = req.query.enrollmentStatus;
-        if (req.query.studyShift) filter.studyShift = req.query.studyShift;
-        if (req.query.programTrack) filter.programTrack = req.query.programTrack;
-        if (req.query.gradeLevel) filter.gradeLevel = req.query.gradeLevel;
+        const status = safeQueryString(req.query.status);
+        const location = safeQueryString(req.query.location);
+        const type = safeQueryString(req.query.type);
+        const approvalStatus = safeQueryString(req.query.approvalStatus);
+        const categoryId = safeQueryString(req.query.categoryId);
+        const department = safeQueryString(req.query.department);
+        const tuitionStatus = safeQueryString(req.query.tuitionStatus);
+        const enrollmentStatus = safeQueryString(req.query.enrollmentStatus);
+        const studyShift = safeQueryString(req.query.studyShift);
+        const programTrack = safeQueryString(req.query.programTrack);
+        const gradeLevel = safeQueryString(req.query.gradeLevel);
+
+        if (status) filter.status = status;
+        if (location) filter.location = location;
+        if (type) filter.type = type;
+        if (approvalStatus) filter.approvalStatus = approvalStatus;
+        if (categoryId) filter.categoryId = categoryId;
+        if (department) filter.department = department;
+        if (tuitionStatus) filter.tuitionStatus = tuitionStatus;
+        if (enrollmentStatus) filter.enrollmentStatus = enrollmentStatus;
+        if (studyShift) filter.studyShift = studyShift;
+        if (programTrack) filter.programTrack = programTrack;
+        if (gradeLevel) filter.gradeLevel = gradeLevel;
         if (req.query.isPublicApproved === 'true' || req.query.isPublicApproved === 'false') {
           filter.isPublicApproved = req.query.isPublicApproved === 'true';
         }
 
         if (search && searchFields.length > 0) {
-          const regex = new RegExp(search, 'i');
+          const regex = new RegExp(escapeRegex(search), 'i');
           filter.$or = searchFields.map((f) => ({ [f]: regex }));
         }
 
@@ -63,7 +103,7 @@ export function createCrudHandlers({
 
     create: async (req, res, next) => {
       try {
-        let payload = { ...req.body, createdBy: req.user?.id || null };
+        let payload = { ...sanitizeBody(req.body), createdBy: req.user?.id || null };
         if (beforeCreate) {
           payload = await beforeCreate(payload, req);
         }
@@ -72,8 +112,10 @@ export function createCrudHandlers({
           await afterMutation(created, 'CREATE', req);
         }
         invalidateCacheByPrefix('public:');
+        invalidateCacheByPrefix('admin:');
+        if (resourceName === 'role' || resourceName === 'user') invalidateCacheByPrefix('auth:');
         triggerNextRevalidate(['cms', resourceName]);
-        await logAudit(req, 'CREATE', resourceName, created._id);
+        logAudit(req, 'CREATE', resourceName, created._id);
         return sendSuccess(res, created, `${resourceName} created`, 201);
       } catch (err) {
         return next(err);
@@ -85,7 +127,7 @@ export function createCrudHandlers({
         const existing = await Model.findOne({ _id: req.params.id, deletedAt: null });
         if (!existing) return sendError(res, `${resourceName} not found`, 404);
 
-        let payload = { ...req.body, updatedBy: req.user?.id || null };
+        let payload = { ...sanitizeBody(req.body), updatedBy: req.user?.id || null };
         if (beforeUpdate) {
           payload = await beforeUpdate(payload, existing, req);
         }
@@ -96,8 +138,10 @@ export function createCrudHandlers({
           await afterMutation(existing, 'UPDATE', req);
         }
         invalidateCacheByPrefix('public:');
+        invalidateCacheByPrefix('admin:');
+        if (resourceName === 'role' || resourceName === 'user') invalidateCacheByPrefix('auth:');
         triggerNextRevalidate(['cms', resourceName]);
-        await logAudit(req, 'UPDATE', resourceName, existing._id);
+        logAudit(req, 'UPDATE', resourceName, existing._id);
         return sendSuccess(res, existing, `${resourceName} updated`);
       } catch (err) {
         return next(err);
@@ -114,8 +158,10 @@ export function createCrudHandlers({
         await existing.save();
 
         invalidateCacheByPrefix('public:');
+        invalidateCacheByPrefix('admin:');
+        if (resourceName === 'role' || resourceName === 'user') invalidateCacheByPrefix('auth:');
         triggerNextRevalidate(['cms', resourceName]);
-        await logAudit(req, 'DELETE', resourceName, existing._id);
+        logAudit(req, 'DELETE', resourceName, existing._id);
         return sendSuccess(res, null, `${resourceName} deleted`);
       } catch (err) {
         return next(err);

@@ -18,6 +18,7 @@ import {
   WebsiteForm,
   WebsiteSeo,
   WebsiteRevision,
+  WebsitePopup,
   AuditLog,
   TeacherStaff,
   Student,
@@ -27,7 +28,7 @@ import { sanitizeBilingualHtml } from '../utils/sanitize.js';
 import { ensureUniqueSlug } from '../utils/pagination.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { isValidEmail, isValidPhone } from '../utils/validators.js';
-import { invalidateCacheByPrefix, triggerNextRevalidate } from '../config/cache.js';
+import { getCache, setCache, invalidateCacheByPrefix, triggerNextRevalidate } from '../config/cache.js';
 import { logAudit } from '../middlewares/audit.js';
 import { uploadRoot } from '../middlewares/upload.js';
 import { DEFAULT_FORM_TEMPLATES, FORM_FIELD_TYPES } from '../models/WebsiteForm.js';
@@ -49,6 +50,10 @@ async function saveRevision(entityType, doc, userId) {
 
 export async function getWebsiteOverview(_req, res, next) {
   try {
+    const cacheKey = 'admin:overview';
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
@@ -95,7 +100,7 @@ export async function getWebsiteOverview(_req, res, next) {
         .lean(),
     ]);
 
-    return sendSuccess(res, {
+    const payload = {
       stats: {
         menusTotal,
         pagesPublished,
@@ -113,7 +118,9 @@ export async function getWebsiteOverview(_req, res, next) {
       },
       recentLogs,
       upcomingEvents,
-    });
+    };
+    setCache(cacheKey, payload, 10);
+    return sendSuccess(res, payload);
   } catch (err) {
     return next(err);
   }
@@ -132,17 +139,25 @@ export async function reorderMenus(req, res, next) {
   try {
     const { items } = req.body;
     if (!Array.isArray(items)) return sendError(res, 'items array is required', 400);
-    await Promise.all(
-      items.map((item) =>
-        WebsiteMenu.updateOne(
-          { _id: item.id, deletedAt: null },
-          { order: item.order, ...(item.parentId !== undefined ? { parentId: item.parentId || null } : {}) }
-        )
-      )
-    );
+    if (items.length > 0) {
+      await WebsiteMenu.bulkWrite(
+        items.map((item) => ({
+          updateOne: {
+            filter: { _id: item.id, deletedAt: null },
+            update: {
+              $set: {
+                order: item.order,
+                ...(item.parentId !== undefined ? { parentId: item.parentId || null } : {}),
+              },
+            },
+          },
+        }))
+      );
+    }
     invalidateCacheByPrefix('public:');
+    invalidateCacheByPrefix('admin:');
     triggerNextRevalidate(['cms', 'menu']);
-    await logAudit(req, 'REORDER', 'menu', 'batch');
+    logAudit(req, 'REORDER', 'menu', 'batch');
     return sendSuccess(res, null, 'Menus reordered');
   } catch (err) {
     return next(err);
@@ -364,12 +379,18 @@ export async function reorderSections(req, res, next) {
   try {
     const { items } = req.body;
     if (!Array.isArray(items)) return sendError(res, 'items array is required', 400);
-    await Promise.all(
-      items.map((item) =>
-        WebsitePageSection.updateOne({ _id: item.id, deletedAt: null }, { order: item.order })
-      )
-    );
+    if (items.length > 0) {
+      await WebsitePageSection.bulkWrite(
+        items.map((item) => ({
+          updateOne: {
+            filter: { _id: item.id, deletedAt: null },
+            update: { $set: { order: item.order } },
+          },
+        }))
+      );
+    }
     invalidateCacheByPrefix('public:');
+    invalidateCacheByPrefix('admin:');
     triggerNextRevalidate(['cms', 'homepage']);
     return sendSuccess(res, null, 'Homepage sections reordered');
   } catch (err) {
@@ -389,12 +410,18 @@ export async function reorderBanners(req, res, next) {
   try {
     const { items } = req.body;
     if (!Array.isArray(items)) return sendError(res, 'items array is required', 400);
-    await Promise.all(
-      items.map((item) =>
-        WebsiteBanner.updateOne({ _id: item.id, deletedAt: null }, { order: item.order })
-      )
-    );
+    if (items.length > 0) {
+      await WebsiteBanner.bulkWrite(
+        items.map((item) => ({
+          updateOne: {
+            filter: { _id: item.id, deletedAt: null },
+            update: { $set: { order: item.order } },
+          },
+        }))
+      );
+    }
     invalidateCacheByPrefix('public:');
+    invalidateCacheByPrefix('admin:');
     triggerNextRevalidate(['cms', 'homepage']);
     return sendSuccess(res, null, 'Banners reordered');
   } catch (err) {
@@ -423,6 +450,13 @@ export const seoCrud = createCrudHandlers({
   Model: WebsiteSeo,
   resourceName: 'seo',
   searchFields: ['routeKey', 'metaTitle.en', 'metaTitle.km'],
+});
+
+export const popupCrud = createCrudHandlers({
+  Model: WebsitePopup,
+  resourceName: 'popup',
+  searchFields: ['targetSection', 'title.en', 'title.km'],
+  defaultSort: { order: 1, createdAt: -1 },
 });
 
 // Galleries & Items
@@ -614,6 +648,8 @@ export async function updateAdminSettings(req, res, next) {
 // Inquiries
 export const inquiryUpdateSchema = z.object({
   status: z.enum(['new', 'in_progress', 'resolved']).optional(),
+  reviewStatus: z.enum(['submitted', 'under_review', 'interview_scheduled', 'approved', 'waitlisted', 'rejected']).optional(),
+  interviewDate: z.string().nullable().optional(),
   adminNotes: z.string().max(3000).optional(),
   handledBy: z.string().nullable().optional(),
 });
@@ -621,7 +657,7 @@ export const inquiryUpdateSchema = z.object({
 export const inquiryCrud = createCrudHandlers({
   Model: WebsiteInquiry,
   resourceName: 'inquiry',
-  searchFields: ['fullName', 'email', 'phone', 'subject', 'studentName'],
+  searchFields: ['fullName', 'email', 'phone', 'subject', 'studentName', 'applicationCode'],
 });
 
 export async function getContentRevisions(req, res, next) {
@@ -667,13 +703,26 @@ export async function convertInquiryToStudent(req, res, next) {
   try {
     const inquiry = await WebsiteInquiry.findById(req.params.id);
     if (!inquiry) return sendError(res, 'Inquiry not found', 404);
+    if (inquiry.convertedStudentId) {
+      return sendError(res, `Already converted to student ${inquiry.convertedStudentCode || ''}`.trim(), 400);
+    }
 
-    const studentName = inquiry.studentName?.trim() || inquiry.fullName;
+    const details = inquiry.enrollmentDetails || {};
+    const studentNameEn = details.studentNameEn?.trim() || inquiry.studentName?.trim() || inquiry.fullName;
+    const studentNameKm = details.studentNameKm?.trim() || studentNameEn;
+    const validGender = ['male', 'female', 'other'].includes(details.gender) ? details.gender : 'female';
+    const validShift = ['morning', 'afternoon', 'full_day'].includes(details.studyShift) ? details.studyShift : 'full_day';
+    const parsedDob = details.dateOfBirth ? new Date(details.dateOfBirth) : null;
+
     const student = await Student.create({
       studentCode: `STU-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
-      fullNameKm: studentName,
-      fullNameEn: studentName,
-      gradeLevel: inquiry.gradeApplying || 'Grade 1',
+      fullNameKm: studentNameKm,
+      fullNameEn: studentNameEn,
+      gender: validGender,
+      dateOfBirth: parsedDob && !Number.isNaN(parsedDob.getTime()) ? parsedDob : null,
+      gradeLevel: inquiry.gradeApplying || details.programTitle || 'Grade 1',
+      studyShift: validShift,
+      ...(details.cambodiaAddress ? { cambodiaAddress: details.cambodiaAddress } : {}),
       guardianName: inquiry.fullName,
       guardianPhone: inquiry.phone,
       tuitionStatus: 'unpaid',
@@ -682,6 +731,9 @@ export async function convertInquiryToStudent(req, res, next) {
     });
 
     inquiry.status = 'resolved';
+    inquiry.reviewStatus = 'approved';
+    inquiry.convertedStudentId = student._id;
+    inquiry.convertedStudentCode = student.studentCode;
     inquiry.handledBy = req.user?.id || null;
     inquiry.adminNotes = `${inquiry.adminNotes ? `${inquiry.adminNotes}\n` : ''}Converted to student ${student.studentCode}`.trim();
     await inquiry.save();

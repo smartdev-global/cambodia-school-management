@@ -24,6 +24,10 @@ import {
   Users,
   Trophy,
   ShieldCheck,
+  Code2,
+  Bot,
+  Cpu,
+  BrainCircuit,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { t, resolveMediaUrl } from '@/lib/api';
@@ -90,6 +94,133 @@ function renderCardGrid(layout, items, renderItem, gapClass = 'gap-6') {
           {renderItem(item, i)}
         </div>
       ))}
+    </div>
+  );
+}
+
+function PartnersCarousel({ items = [], lang }) {
+  const [offset, setOffset] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused || items.length <= 1) return;
+    const timer = setInterval(() => {
+      setOffset((prev) => (prev + 1) % items.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [paused, items.length]);
+
+  if (items.length === 0) return null;
+
+  const visibleCount = Math.min(5, items.length);
+  // Keep all cards mounted in a horizontal track so images never flash/remount on slide
+  const trackItems = items.length > 1 ? [...items, ...items] : items;
+  const cardWidthClass =
+    visibleCount === 1
+      ? 'w-full max-w-xs mx-auto'
+      : visibleCount === 2
+        ? 'w-1/2'
+        : visibleCount === 3
+          ? 'w-1/2 sm:w-1/3'
+          : visibleCount === 4
+            ? 'w-1/2 sm:w-1/4'
+            : 'w-1/2 sm:w-1/3 lg:w-1/5';
+
+  return (
+    <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="space-y-5"
+    >
+      <div className="relative flex items-center gap-3 sm:gap-5">
+        {items.length > 1 && (
+          <button
+            type="button"
+            aria-label="Previous partner"
+            onClick={() => setOffset((prev) => (prev - 1 + items.length) % items.length)}
+            className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[#0a2558] flex items-center justify-center shadow-sm hover:shadow transition shrink-0 cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+        )}
+
+        <div className="flex-1 overflow-hidden">
+          <div
+            style={{
+              transform: items.length > 1 ? `translateX(-${(offset * 100) / visibleCount}%)` : undefined,
+            }}
+            className="flex transition-transform duration-700 ease-out"
+          >
+            {trackItems.map((item, idx) => {
+              const label = lang === 'km' ? item.titleKm || item.titleEn : item.titleEn || item.titleKm;
+              const imgSrc = item.imageUrl || item.logoUrl || item.image;
+              const cardBody = (
+                <div className="h-28 sm:h-32 w-full px-5 py-4 rounded-2xl bg-slate-50/70 hover:bg-white border border-slate-200/80 hover:border-slate-300 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col items-center justify-center gap-2 group">
+                  {imgSrc ? (
+                    <img
+                      src={resolveMediaUrl(imgSrc)}
+                      alt={label || 'Partner'}
+                      className="max-h-16 sm:max-h-20 w-auto max-w-[160px] object-contain group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-[#0a2558] text-center">
+                      {label || 'Partner'}
+                    </div>
+                  )}
+                </div>
+              );
+
+              return (
+                <div key={idx} className={`${cardWidthClass} shrink-0 px-2 sm:px-3`} title={label}>
+                  {item.url ? (
+                    <Link
+                      href={item.url}
+                      target={item.url.startsWith('http') ? '_blank' : undefined}
+                      rel={item.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      className="block w-full"
+                    >
+                      {cardBody}
+                    </Link>
+                  ) : (
+                    cardBody
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {items.length > 1 && (
+          <button
+            type="button"
+            aria-label="Next partner"
+            onClick={() => setOffset((prev) => (prev + 1) % items.length)}
+            className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[#0a2558] flex items-center justify-center shadow-sm hover:shadow transition shrink-0 cursor-pointer"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+
+      {items.length > 1 && (
+        <div className="flex items-center justify-center gap-1.5">
+          {items.map((_, idx) => {
+            const active = offset === idx;
+            return (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Go to partner ${idx + 1}`}
+                onClick={() => setOffset(idx)}
+                style={active ? { backgroundColor: 'var(--brand-secondary, #1d6ef5)' } : undefined}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  active ? 'w-6' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                }`}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -244,6 +375,8 @@ function HeroBannerSlider({ banners = [], sec, settings, lang }) {
             <img
               src={resolveMediaUrl(current.imageUrl)}
               alt={titleText || 'Campus Banner'}
+              fetchPriority="high"
+              decoding="async"
               className="hidden md:block absolute inset-0 w-full h-full object-cover object-center"
             />
           )}
@@ -251,6 +384,8 @@ function HeroBannerSlider({ banners = [], sec, settings, lang }) {
             <img
               src={resolveMediaUrl(current.mobileImageUrl || current.imageUrl)}
               alt={titleText || 'Campus Banner'}
+              fetchPriority="high"
+              decoding="async"
               className="md:hidden absolute inset-0 w-full h-full object-cover object-center"
             />
           )}
@@ -496,7 +631,8 @@ export function HomeView({ homepage, settings }) {
                 {sec.ctaUrl && (
                   <Link
                     href={sec.ctaUrl}
-                    className="group shrink-0 inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#facc15] text-[#0a2558] text-sm font-extrabold hover:bg-yellow-300 shadow-md transition"
+                    style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
+                    className="group shrink-0 inline-flex items-center gap-2 px-6 py-3.5 rounded-full hover:brightness-105 text-sm font-extrabold shadow-md transition"
                   >
                     {t(sec.ctaLabel, lang, 'Read More')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </Link>
@@ -591,12 +727,13 @@ export function HomeView({ homepage, settings }) {
 
       case 'academic_programs': {
         const layout = getSectionLayout(sec, { columns: 4, headerAlign: 'center', cardAlign: 'left', justifyCards: 'left' });
+        const programIcons = [Code2, Bot, Cpu, BrainCircuit, GraduationCap];
         return (
           <section key={sec._id} className="bg-white py-16">
             <div className="max-w-7xl mx-auto px-4">
               <div className={`max-w-2xl mb-10 ${layout.headerAlign === 'center' ? 'mx-auto text-center' : layout.headerAlign === 'right' ? 'ml-auto text-right' : 'text-left'}`}>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                  {lang === 'km' ? 'កម្រិតសិក្សា' : 'Academic Programs'}
+                  {lang === 'km' ? 'កម្មវិធីសិក្សា STEM និង AI' : 'STEM & AI Learning Programs'}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
                 <p className="text-slate-600 text-sm mt-2">{t(sec.subtitle, lang)}</p>
@@ -604,7 +741,9 @@ export function HomeView({ homepage, settings }) {
               {renderCardGrid(
                 layout,
                 sec.items || [],
-                (prog, i) => (
+                (prog, i) => {
+                  const ProgIcon = programIcons[i % programIcons.length];
+                  return (
                   <Reveal key={i} delay={i * 80} className="h-full flex-1">
                     <Link
                       href={prog.url || '/programs'}
@@ -612,7 +751,7 @@ export function HomeView({ homepage, settings }) {
                     >
                       <div className="flex items-center justify-between mb-5">
                         <div className="w-11 h-11 rounded-xl bg-[#0a2558] text-[#facc15] flex items-center justify-center font-bold group-hover:bg-[#1d6ef5] group-hover:text-white group-hover:scale-105 transition-all duration-300">
-                          <GraduationCap className="w-5 h-5" />
+                          <ProgIcon className="w-5 h-5" />
                         </div>
                         <span className="text-xs font-bold text-slate-300 group-hover:text-[#1d6ef5] transition-colors">0{i + 1}</span>
                       </div>
@@ -623,11 +762,12 @@ export function HomeView({ homepage, settings }) {
                         {lang === 'km' ? prog.descKm : prog.descEn}
                       </p>
                       <div className="mt-4 pt-2 inline-flex items-center gap-1 text-xs font-bold text-[#1d6ef5] opacity-80 group-hover:opacity-100">
-                        {lang === 'km' ? 'មើលលម្អិត' : 'Explore'} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                        {lang === 'km' ? 'មើលលម្អិត' : 'Explore Program'} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                       </div>
                     </Link>
                   </Reveal>
-                ),
+                  );
+                },
                 'gap-5'
               )}
             </div>
@@ -650,7 +790,7 @@ export function HomeView({ homepage, settings }) {
                   <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
                     {isFacilities
                       ? lang === 'km' ? 'បរិក្ខារសិក្សា' : 'Campus Environment'
-                      : lang === 'km' ? 'ភាពលេចធ្លោរបស់សាលា' : 'Why RoboTech Academy'}
+                      : t(sec.subtitle, lang) || t(settings?.schoolName, lang, lang === 'km' ? 'ភាពលេចធ្លោរបស់សាលា' : 'Why Choose Us')}
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">
                     {t(sec.title, lang)}
@@ -712,6 +852,8 @@ export function HomeView({ homepage, settings }) {
                           <img
                             src={resolveMediaUrl(item.featuredImage)}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                         </div>
@@ -802,7 +944,7 @@ export function HomeView({ homepage, settings }) {
               (g) => (
                 <Link key={g._id} href="/gallery/photos" className="group relative block rounded-2xl overflow-hidden h-56 bg-slate-200 shadow-sm">
                   {g.coverImage && (
-                    <img src={resolveMediaUrl(g.coverImage)} alt="" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <img src={resolveMediaUrl(g.coverImage)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0a2558]/85 via-black/20 to-transparent flex items-end p-5">
                     <span className="text-white font-bold text-sm">{t(g.title, lang)}</span>
@@ -846,7 +988,7 @@ export function HomeView({ homepage, settings }) {
                       <div className={`h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/50 transition-all duration-300 flex flex-col ${alignTextClass(layout.cardAlign)}`}>
                         {item.imageUrl && (
                           <div className="h-44 bg-slate-100 overflow-hidden">
-                            <img src={resolveMediaUrl(item.imageUrl)} alt={titleText || ''} className="w-full h-full object-cover" />
+                            <img src={resolveMediaUrl(item.imageUrl)} alt={titleText || ''} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </div>
                         )}
                         <div className="p-6 flex-1 flex flex-col">
@@ -901,6 +1043,36 @@ export function HomeView({ homepage, settings }) {
             </div>
           </section>
         );
+
+      case 'partners': {
+        const titleText = t(sec.title, lang);
+        const subText = t(sec.subtitle, lang);
+        return (
+          <section key={sec._id} className="bg-white border-y border-slate-200/80 py-10">
+            <div className="max-w-7xl mx-auto px-4">
+              {(titleText || subText) && (
+                <Reveal>
+                  <div className="text-center mb-6">
+                    {subText && (
+                      <span
+                        style={{
+                          backgroundColor: 'color-mix(in srgb, var(--brand-secondary, #1d6ef5) 12%, transparent)',
+                          color: 'var(--brand-secondary, #1d6ef5)',
+                        }}
+                        className="inline-block px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2"
+                      >
+                        {subText}
+                      </span>
+                    )}
+                    {titleText && <h2 className="text-xl sm:text-2xl font-extrabold text-[#0a2558]">{titleText}</h2>}
+                  </div>
+                </Reveal>
+              )}
+              <PartnersCarousel items={sec.items || []} lang={lang} />
+            </div>
+          </section>
+        );
+      }
 
       case 'contact_info': {
         const subText = t(sec.subtitle, lang);
@@ -972,6 +1144,8 @@ export function HomeView({ homepage, settings }) {
                       <img
                         src={resolveMediaUrl(sec.imageUrl)}
                         alt={t(sec.title, lang)}
+                        loading="lazy"
+                        decoding="async"
                         className="w-48 h-28 object-cover rounded-2xl border border-white/25 shadow-md"
                       />
                     )}
@@ -983,10 +1157,10 @@ export function HomeView({ homepage, settings }) {
                         {ctaText} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                       </Link>
                       <Link
-                        href="/admissions"
+                        href={settings?.headerCtaUrl || '/admissions'}
                         className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-bold border border-white/25 transition"
                       >
-                        {lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Admissions'}
+                        {t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Admissions')}
                       </Link>
                     </div>
                   </div>

@@ -6,7 +6,7 @@ import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { makeSlug, parsePagination } from '../utils/pagination.js';
 import { invalidateCacheByPrefix } from '../config/cache.js';
 import { logAudit } from '../middlewares/audit.js';
-import { isValidEmail, isValidPhone } from '../utils/validators.js';
+import { isValidEmail, isValidPhone, isStrongPassword, escapeRegex } from '../utils/validators.js';
 
 function badRequest(msg) {
   const err = new Error(msg);
@@ -32,8 +32,9 @@ export async function updateRoleSafe(req, res, next) {
   try {
     const role = await Role.findOne({ _id: req.params.id, deletedAt: null });
     if (!role) return sendError(res, 'Role not found', 404);
+    const normalizedName = String(role.name || '').toLowerCase().replace(/\s+/g, '');
     const isSuperAdmin =
-      role.slug === 'superadmin' || String(role.name || '').toLowerCase().replace(/\s+/g, '') === 'superadmin';
+      role.slug === 'super-admin' || role.slug === 'superadmin' || normalizedName === 'superadmin';
     if (isSuperAdmin) {
       return sendError(res, 'SuperAdmin role has full permissions and cannot be edited', 403);
     }
@@ -41,6 +42,7 @@ export async function updateRoleSafe(req, res, next) {
     if (req.body.description !== undefined) role.description = req.body.description;
     if (Array.isArray(req.body.permissions)) role.permissions = req.body.permissions;
     await role.save();
+    invalidateCacheByPrefix('auth:');
     await logAudit(req, 'UPDATE', 'role', role._id);
     return sendSuccess(res, role, 'Role updated');
   } catch (err) {
@@ -55,7 +57,8 @@ export async function deleteRoleSafe(req, res, next) {
     if (role.isSystem) return sendError(res, 'System roles cannot be deleted', 400);
     role.deletedAt = new Date();
     await role.save();
-    await logAudit(req, 'DELETE', 'role', role._id);
+    invalidateCacheByPrefix('auth:');
+    logAudit(req, 'DELETE', 'role', role._id);
     return sendSuccess(res, null, 'Role deleted');
   } catch (err) {
     return next(err);
@@ -69,20 +72,39 @@ export const userCrud = createCrudHandlers({
   populate: 'role',
   beforeCreate: async (payload) => {
     if (!isValidEmail(payload.email || '')) throw badRequest('Please enter a valid email address');
-    const rawPassword = payload.password || 'School@123';
-    const salt = await bcrypt.genSalt(10);
+    const rawPassword = String(payload.password || '');
+    if (!isStrongPassword(rawPassword)) {
+      throw badRequest(
+        'Password must be at least 8 characters and include uppercase, lowercase, number, and special character'
+      );
+    }
+    const salt = await bcrypt.genSalt(12);
     payload.passwordHash = await bcrypt.hash(rawPassword, salt);
     delete payload.password;
     return payload;
   },
-  beforeUpdate: async (payload) => {
+  beforeUpdate: async (payload, _existing, req) => {
     if (payload.email !== undefined && !isValidEmail(payload.email)) {
       throw badRequest('Please enter a valid email address');
     }
+    let bumpToken = false;
     if (payload.password) {
-      const salt = await bcrypt.genSalt(10);
+      if (!isStrongPassword(payload.password)) {
+        throw badRequest(
+          'Password must be at least 8 characters and include uppercase, lowercase, number, and special character'
+        );
+      }
+      const salt = await bcrypt.genSalt(12);
       payload.passwordHash = await bcrypt.hash(payload.password, salt);
       delete payload.password;
+      bumpToken = true;
+    }
+    if (payload.isActive === false || payload.role !== undefined) {
+      bumpToken = true;
+    }
+    if (bumpToken && req?.params?.id) {
+      const existing = await User.findById(req.params.id).select('tokenVersion').lean();
+      payload.tokenVersion = Number(existing?.tokenVersion || 0) + 1;
     }
     return payload;
   },
@@ -140,10 +162,21 @@ export const studentCrud = createCrudHandlers({
 
 export async function listAuditLogs(req, res, next) {
   try {
-    const { page, limit, skip } = parsePagination(req.query);
+    const { page, limit, skip, search } = parsePagination(req.query);
+    const filter = {};
+    if (typeof req.query.action === 'string' && req.query.action.trim()) {
+      filter.action = req.query.action.trim();
+    }
+    if (typeof req.query.resource === 'string' && req.query.resource.trim()) {
+      filter.resource = req.query.resource.trim();
+    }
+    if (search) {
+      const regex = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [{ userEmail: regex }, { action: regex }, { resource: regex }, { ip: regex }];
+    }
     const [items, total] = await Promise.all([
-      AuditLog.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-      AuditLog.countDocuments(),
+      AuditLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      AuditLog.countDocuments(filter),
     ]);
     return sendPaginated(res, items, total, page, limit);
   } catch (err) {

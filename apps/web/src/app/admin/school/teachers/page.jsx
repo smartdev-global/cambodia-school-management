@@ -7,6 +7,7 @@ import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { ConfirmModal, LoadingSkeleton, ErrorBanner, PaginationBar, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail, isValidPhone } from '@/lib/validators';
 
@@ -31,6 +32,7 @@ export default function TeachersManagementPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [form, setForm] = useState(INITIAL);
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
@@ -40,7 +42,7 @@ export default function TeachersManagementPage() {
     setLoadingList(true);
     setErrorMsg('');
     try {
-      const res = await adminFetch(`/admin/school/teachers?limit=20&page=${page}&search=${encodeURIComponent(search)}`);
+      const res = await adminFetch(`/admin/school/teachers?limit=20&page=${page}&search=${encodeURIComponent(debouncedSearch)}`);
       setTeachers(res.data || []);
       setMeta(res.meta || null);
     } catch (err) {
@@ -49,7 +51,7 @@ export default function TeachersManagementPage() {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load(); }, [page, search]);
+  useEffect(() => { load(); }, [page, debouncedSearch]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -210,12 +212,14 @@ export default function TeachersManagementPage() {
             <EmptyState title="No teachers found" message="Try adjusting your search or add a new staff member." />
           ) : (
             teachers.map((t) => (
-            <div key={t._id} className="py-3 flex items-center justify-between gap-4">
+            <div key={t._id} className="virtual-row py-3 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 {t.photoUrl ? (
                   <img
                     src={resolveMediaUrl(t.photoUrl)}
                     alt={t.fullName?.en || 'Staff'}
+                    loading="lazy"
+                    decoding="async"
                     className="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0"
                   />
                 ) : (

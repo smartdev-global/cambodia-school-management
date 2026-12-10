@@ -1,7 +1,7 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { adminFetch } from '@/lib/api';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { adminFetch, clearAdminFetchCache } from '@/lib/api';
 
 const AuthContext = createContext({
   user: null,
@@ -38,7 +38,7 @@ export function AuthProvider({ children }) {
     loadMe();
   }, [loadMe]);
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const res = await adminFetch('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
@@ -47,25 +47,31 @@ export function AuthProvider({ children }) {
     localStorage.setItem('cms_refresh_token', res.data.refreshToken);
     setUser(res.data.user);
     return res.data.user;
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
+    adminFetch('/auth/logout', { method: 'POST' }).catch(() => {});
     localStorage.removeItem('cms_access_token');
     localStorage.removeItem('cms_refresh_token');
+    clearAdminFetchCache();
     setUser(null);
-  };
+  }, []);
 
-  const hasPermission = (perm) => {
-    if (!user) return false;
-    if (user.role?.slug === 'super-admin') return true;
-    return Array.isArray(user.permissions) && user.permissions.includes(perm);
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser: loadMe, hasPermission }}>
-      {children}
-    </AuthContext.Provider>
+  const hasPermission = useCallback(
+    (perm) => {
+      if (!user) return false;
+      if (user.role?.slug === 'super-admin') return true;
+      return Array.isArray(user.permissions) && user.permissions.includes(perm);
+    },
+    [user]
   );
+
+  const value = useMemo(
+    () => ({ user, loading, login, logout, refreshUser: loadMe, hasPermission }),
+    [user, loading, login, logout, loadMe, hasPermission]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

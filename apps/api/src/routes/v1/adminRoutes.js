@@ -20,6 +20,7 @@ import {
   reorderSections,
   bannerCrud,
   reorderBanners,
+  popupCrud,
   eventCrud,
   documentCrud,
   seoCrud,
@@ -111,6 +112,12 @@ router.post('/website/banners', requirePermission('website.page.create'), banner
 router.put('/website/banners/reorder', requirePermission('website.page.edit'), reorderBanners);
 router.put('/website/banners/:id', requirePermission('website.page.edit'), bannerCrud.update);
 router.delete('/website/banners/:id', requirePermission('website.page.delete'), bannerCrud.remove);
+
+// Ads Pop-ups
+router.get('/website/popups', requirePermission('website.view'), popupCrud.list);
+router.post('/website/popups', requirePermission('website.page.create'), popupCrud.create);
+router.put('/website/popups/:id', requirePermission('website.page.edit'), popupCrud.update);
+router.delete('/website/popups/:id', requirePermission('website.page.delete'), popupCrud.remove);
 
 // Events
 router.get('/website/events', requirePermission('website.view'), eventCrud.list);

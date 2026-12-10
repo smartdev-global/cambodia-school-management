@@ -5,6 +5,7 @@ import { Trash2, UserPlus, Download, Search } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { formatDate } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -20,6 +21,7 @@ export default function InquiriesPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [notesDraft, setNotesDraft] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -30,7 +32,7 @@ export default function InquiriesPage() {
       const qs = new URLSearchParams({ limit: '20', page: String(page) });
       if (typeFilter) qs.set('type', typeFilter);
       if (statusFilter) qs.set('status', statusFilter);
-      if (search.trim()) qs.set('search', search.trim());
+      if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       const res = await adminFetch(`/admin/website/inquiries?${qs.toString()}`);
       setInquiries(res.data || []);
       setMeta(res.meta || null);
@@ -40,13 +42,13 @@ export default function InquiriesPage() {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load(); }, [page, typeFilter, statusFilter, search]);
+  useEffect(() => { load(); }, [page, typeFilter, statusFilter, debouncedSearch]);
 
   const filteredInquiries = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return inquiries;
     return inquiries.filter((inq) =>
-      [inq.fullName, inq.email, inq.phone, inq.studentName, inq.message, inq.formTitle]
+      [inq.fullName, inq.email, inq.phone, inq.studentName, inq.message, inq.formTitle, inq.applicationCode]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(q))
     );
@@ -56,6 +58,16 @@ export default function InquiriesPage() {
     try {
       await adminFetch(`/admin/website/inquiries/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
       toast.success(`Inquiry marked ${status.replace('_', ' ')}`);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const updateReview = async (id, payload) => {
+    try {
+      await adminFetch(`/admin/website/inquiries/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast.success('Admission review updated');
       load();
     } catch (err) {
       toast.error(err.message);
@@ -130,6 +142,32 @@ export default function InquiriesPage() {
       }
     >
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        {/* Admissions Pipeline Summary */}
+        {inquiries.some((i) => i.type === 'admission') && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            {[
+              { key: 'submitted', label: 'Submitted', tone: 'bg-slate-50 border-slate-200 text-slate-800' },
+              { key: 'under_review', label: 'Under Review', tone: 'bg-blue-50 border-blue-200 text-blue-900' },
+              { key: 'interview_scheduled', label: 'Interview', tone: 'bg-indigo-50 border-indigo-200 text-indigo-900' },
+              { key: 'approved', label: 'Approved / Enrolled', tone: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
+            ].map((stage) => {
+              const count = inquiries.filter(
+                (i) => i.type === 'admission' && (i.reviewStatus || 'submitted') === stage.key
+              ).length;
+              return (
+                <button
+                  key={stage.key}
+                  type="button"
+                  onClick={() => setTypeFilter('admission')}
+                  className={`p-3 rounded-xl border text-left transition hover:shadow-xs cursor-pointer ${stage.tone}`}
+                >
+                  <div className="text-[11px] font-bold uppercase opacity-75">{stage.label}</div>
+                  <div className="text-xl font-extrabold mt-0.5">{count}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100">
           <div className="flex flex-wrap gap-2">
             {['', 'contact', 'admission', 'custom'].map((t) => (
@@ -179,16 +217,26 @@ export default function InquiriesPage() {
             <EmptyState title="No inquiries found" subtitle="Incoming contact & admission submissions will appear here." />
           ) : (
             filteredInquiries.map((inq) => (
-              <div key={inq._id} className="py-4 flex flex-col md:flex-row md:items-start justify-between gap-4">
+              <div key={inq._id} className="virtual-row py-4 flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">{inq.type}</span>
+                    {inq.applicationCode && (
+                      <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        {inq.applicationCode}
+                      </span>
+                    )}
                     {inq.formTitle && (
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-[#1d6ef5]">
                         {inq.formTitle}
                       </span>
                     )}
                     <StatusBadge status={inq.status} />
+                    {inq.convertedStudentCode && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Enrolled: {inq.convertedStudentCode}
+                      </span>
+                    )}
                     <span className="font-semibold text-sm text-slate-900">{inq.fullName}</span>
                   </div>
                   <div className="text-xs text-slate-500 mt-1">
@@ -210,6 +258,37 @@ export default function InquiriesPage() {
                   ) : (
                     <p className="text-sm text-slate-700 mt-2">{inq.message}</p>
                   )}
+                  {inq.type === 'admission' && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 bg-indigo-50/60 border border-indigo-100 rounded-xl px-3 py-2">
+                      <span className="text-[11px] font-bold uppercase text-indigo-900">Admission Review:</span>
+                      <select
+                        value={inq.reviewStatus || 'submitted'}
+                        onChange={(e) => updateReview(inq._id, { reviewStatus: e.target.value })}
+                        className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800"
+                      >
+                        <option value="submitted">Submitted</option>
+                        <option value="under_review">Under Review</option>
+                        <option value="interview_scheduled">Interview Scheduled</option>
+                        <option value="approved">Approved</option>
+                        <option value="waitlisted">Waitlisted</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                        Interview:
+                        <input
+                          type="date"
+                          value={inq.interviewDate ? String(inq.interviewDate).slice(0, 10) : ''}
+                          onChange={(e) =>
+                            updateReview(inq._id, {
+                              interviewDate: e.target.value || null,
+                              ...(e.target.value ? { reviewStatus: 'interview_scheduled' } : {}),
+                            })
+                          }
+                          className="rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs text-slate-800"
+                        />
+                      </label>
+                    </div>
+                  )}
                   <div className="mt-2.5 flex items-center gap-2 max-w-md">
                     <input
                       type="text"
@@ -228,7 +307,7 @@ export default function InquiriesPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  {inq.type === 'admission' && inq.status !== 'resolved' && hasPermission('school.students.manage') && (
+                  {inq.type === 'admission' && !inq.convertedStudentId && hasPermission('school.students.manage') && (
                     <button
                       onClick={() => convertToStudent(inq)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"

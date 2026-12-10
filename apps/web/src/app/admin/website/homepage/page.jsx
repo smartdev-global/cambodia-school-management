@@ -51,6 +51,7 @@ const SECTION_TYPES = [
   'upcoming_events',
   'gallery',
   'testimonials',
+  'partners',
   'contact_info',
   'custom_cards',
 ];
@@ -67,6 +68,7 @@ const SECTION_ICONS = {
   upcoming_events: CalendarDays,
   gallery: Images,
   testimonials: Quote,
+  partners: Building2,
   contact_info: Phone,
   custom_cards: LayoutGrid,
 };
@@ -90,11 +92,19 @@ const SECTION_GUIDES = {
   upcoming_events: 'Automatically pulls upcoming published events from News & Events.',
   gallery: 'Automatically pulls published albums from Gallery Management.',
   testimonials: 'Uses Title and Parent Quote Items (Name, Role, Quote EN/KM) in an animated carousel.',
+  partners: 'Accreditations & Partner Logos Carousel! Upload Logo image (Card Image), Name (EN/KM), and optional Link URL.',
   contact_info: 'Uses Subtitle, Title, Description, CTA Button/URL, optional Image, custom Highlight Items, and Website Settings contact info.',
   custom_cards: 'Flexible Dynamic Cards section! Add unlimited cards with Image, Badge, Title, Description, and CTA link, with full column & alignment control.',
 };
 
 const STARTER_CARDS = {
+  partners: [
+    { titleEn: 'MoEYS Cambodia', titleKm: 'ក្រសួងអប់រំ យុវជន និងកីឡា', imageUrl: '', url: '' },
+    { titleEn: 'Cambridge International', titleKm: 'Cambridge International', imageUrl: '', url: '' },
+    { titleEn: 'STEAM Education', titleKm: 'ការអប់រំ STEAM', imageUrl: '', url: '' },
+    { titleEn: 'ENJOY AI Robotics', titleKm: 'ENJOY AI Robotics', imageUrl: '', url: '' },
+    { titleEn: 'STEM Cambodia', titleKm: 'STEM Cambodia', imageUrl: '', url: '' },
+  ],
   custom_cards: [
     {
       badgeEn: 'Scholarship',

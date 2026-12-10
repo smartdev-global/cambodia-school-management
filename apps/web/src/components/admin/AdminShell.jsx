@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AdminPageTransition } from './AdminMotion';
-import { ImageUploadField } from './ImageUploadField';
+import dynamic from 'next/dynamic';
+
+const ImageUploadField = dynamic(
+  () => import('./ImageUploadField').then((m) => m.ImageUploadField),
+  { ssr: false }
+);
 import {
   LayoutDashboard,
   Menu as MenuIcon,
@@ -39,10 +44,12 @@ import {
   Search,
   PanelLeftClose,
   PanelLeftOpen,
+  Megaphone,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { isValidEmail } from '@/lib/validators';
 
@@ -65,6 +72,7 @@ const SIDEBAR_MENUS = [
       { label: 'Page Management', labelKm: 'គ្រប់គ្រងទំព័រ', href: '/admin/website/pages', icon: FileText, perm: 'website.page.view' },
       { label: 'Homepage Builder', labelKm: 'រចនាទំព័រដើម', href: '/admin/website/homepage', icon: LayoutTemplate, perm: 'website.view' },
       { label: 'Banner Management', labelKm: 'គ្រប់គ្រងបដា', href: '/admin/website/banners', icon: ImageIcon, perm: 'website.view' },
+      { label: 'Ads Pop-ups', labelKm: 'ផ្ទាំងផ្សាយពាណិជ្ជកម្ម Pop-up', href: '/admin/website/popups', icon: Megaphone, perm: 'website.view' },
     ],
   },
   {
@@ -111,7 +119,22 @@ const SIDEBAR_MENUS = [
     icon: ShieldCheck,
     perm: 'rbac.manage',
   },
+  {
+    id: 'audit-logs',
+    label: 'Security Audit Logs',
+    labelKm: 'កំណត់ត្រាសុវត្ថិភាព',
+    href: '/admin/audit-logs',
+    icon: KeyRound,
+    perm: 'rbac.manage',
+  },
 ];
+
+function findActiveParentId(pathname) {
+  const activeParent = SIDEBAR_MENUS.find((m) =>
+    m.children?.some((c) => pathname === c.href || pathname?.startsWith(`${c.href}/`))
+  );
+  return activeParent ? activeParent.id : null;
+}
 
 export function AdminShell({ title, subtitle, actions, requiredPermission, children }) {
   const { user, loading, logout, refreshUser, hasPermission } = useAuth();
@@ -121,7 +144,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [openMenuId, setOpenMenuId] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(() => findActiveParentId(pathname));
   const [newInquiriesCount, setNewInquiriesCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -179,10 +202,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
 
   // Auto-expand only the parent menu that contains the current route
   useEffect(() => {
-    const activeParent = SIDEBAR_MENUS.find((m) =>
-      m.children?.some((c) => pathname === c.href)
-    );
-    setOpenMenuId(activeParent ? activeParent.id : null);
+    setOpenMenuId(findActiveParentId(pathname));
   }, [pathname]);
 
   const toggleMenu = (id) => {
@@ -239,12 +259,12 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
         }`}
       >
         {/* Brand Header */}
-        <div className="h-18 px-4 py-3 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className={`h-16 px-4 flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} border-b border-white/10 shrink-0 relative`}>
           <Link href="/admin/website" className="flex items-center gap-3 min-w-0">
             <img
               src="/images/school-logo.jpg"
               alt="SmartEdu School"
-              className="w-10 h-10 rounded-xl object-cover border-2 border-[#facc15]/70 shadow-sm shrink-0"
+              className="w-9 h-9 rounded-xl object-cover border-2 border-[#facc15]/75 shadow-sm shrink-0"
             />
             {!sidebarCollapsed && (
               <div className="min-w-0">
@@ -256,10 +276,14 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
           <button
             type="button"
             onClick={() => setSidebarCollapsed((v) => !v)}
-            className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className={`hidden lg:inline-flex items-center justify-center transition cursor-pointer ${
+              sidebarCollapsed
+                ? 'absolute -right-3 top-5 w-6 h-6 rounded-full bg-white text-[#0a2558] border border-slate-200 shadow-md hover:bg-[#facc15]'
+                : 'p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white'
+            }`}
             title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
-            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            {sidebarCollapsed ? <PanelLeftOpen className="w-3.5 h-3.5" /> : <PanelLeftClose className="w-4 h-4" />}
           </button>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-300">
             <X className="w-5 h-5" />
@@ -267,7 +291,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
         </div>
 
         {/* Collapsible Main & Sub Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+        <nav className={`flex-1 ${sidebarCollapsed ? 'overflow-y-auto lg:overflow-visible' : 'overflow-y-auto'} px-3 py-4 space-y-1.5`}>
           {SIDEBAR_MENUS.map((menu) => {
             const MainIcon = menu.icon;
             const menuLabel = lang === 'km' ? (menu.labelKm || menu.label) : menu.label;
@@ -277,20 +301,25 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               if (menu.perm && !hasPermission(menu.perm)) return null;
               const active = pathname === menu.href;
               return (
-                <Link
-                  key={menu.id}
-                  href={menu.href}
-                  title={menuLabel}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center ${sidebarCollapsed ? 'lg:justify-center' : ''} gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
-                    active
-                      ? 'bg-[#1d6ef5] text-white shadow-md shadow-blue-950/40'
-                      : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <MainIcon className="w-4 h-4 shrink-0" />
-                  {!sidebarCollapsed && <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{menuLabel}</span>}
-                </Link>
+                <div key={menu.id} className="relative group/nav">
+                  <Link
+                    href={menu.href}
+                    onClick={() => setSidebarOpen(false)}
+                    className={`flex items-center ${sidebarCollapsed ? 'lg:justify-center' : ''} gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+                      active
+                        ? 'bg-[#1d6ef5] text-white shadow-md shadow-blue-950/40'
+                        : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <MainIcon className="w-4 h-4 shrink-0" />
+                    {!sidebarCollapsed && <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{menuLabel}</span>}
+                  </Link>
+                  {sidebarCollapsed && (
+                    <div className="hidden lg:group-hover/nav:block absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 rounded-xl bg-[#0a2558] text-white text-xs font-semibold whitespace-nowrap border border-white/15 shadow-xl z-50 pointer-events-none">
+                      {menuLabel}
+                    </div>
+                  )}
+                </div>
               );
             }
 
@@ -300,36 +329,73 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
             );
             if (visibleChildren.length === 0) return null;
 
-            const isChildActive = visibleChildren.some((c) => pathname === c.href);
+            const isChildActive = visibleChildren.some(
+              (c) => pathname === c.href || pathname?.startsWith(`${c.href}/`)
+            );
             const isOpen = openMenuId === menu.id;
 
             return (
-              <div key={menu.id} className="space-y-1">
+              <div key={menu.id} className="relative group/nav space-y-1">
                 <button
                   type="button"
-                  title={menuLabel}
                   onClick={() => {
                     if (sidebarCollapsed) setSidebarCollapsed(false);
                     toggleMenu(menu.id);
                   }}
                   className={`w-full flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
                     isChildActive
-                      ? 'bg-white/10 text-white'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                      ? 'bg-white/12 text-white shadow-xs'
+                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
-                    <MainIcon className={`w-4 h-4 shrink-0 ${isChildActive ? 'text-blue-400' : ''}`} />
+                    <MainIcon className={`w-4 h-4 shrink-0 ${isChildActive ? 'text-[#facc15]' : ''}`} />
                     {!sidebarCollapsed && <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{menuLabel}</span>}
                   </span>
                   {!sidebarCollapsed && (
                     <ChevronDown
                       className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-blue-400' : ''
+                        isOpen ? 'rotate-180 text-[#facc15]' : ''
                       }`}
                     />
                   )}
                 </button>
+
+                {sidebarCollapsed && (
+                  <div className="hidden lg:group-hover/nav:block absolute left-full top-0 pl-2 z-50">
+                    <div className="w-56 bg-[#0a2558] border border-white/15 rounded-2xl shadow-2xl p-2 space-y-0.5">
+                      <div className={`px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#facc15] border-b border-white/10 mb-1 ${lang === 'km' ? 'font-khmer' : ''}`}>
+                        {menuLabel}
+                      </div>
+                      {visibleChildren.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const active = pathname === sub.href;
+                        const subLabel = lang === 'km' ? (sub.labelKm || sub.label) : sub.label;
+                        return (
+                          <Link
+                            key={sub.href}
+                            href={sub.href}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition ${
+                              active
+                                ? 'bg-[#1d6ef5] text-white font-semibold'
+                                : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <SubIcon className="w-3.5 h-3.5 shrink-0" />
+                              <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{subLabel}</span>
+                            </span>
+                            {sub.badgeKey === 'newInquiries' && newInquiriesCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
+                                {newInquiriesCount}
+                              </span>
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <AnimatePresence initial={false}>
                   {isOpen && !sidebarCollapsed && (
@@ -398,25 +464,30 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 bg-[#f4f7fc]">
-        <header className="h-16 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 lg:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <header className="h-16 bg-white border-b border-slate-200/90 shadow-[0_1px_4px_rgba(10,37,88,0.05)] px-4 lg:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600"
+              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
             >
               <MenuIcon className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
-              {/* <span className="hidden sm:inline font-medium text-slate-500">Admin Console</span>
-              <span className="hidden sm:inline">/</span> */}
-              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs truncate">
+              <span className="hidden sm:inline font-semibold text-slate-400">Admin</span>
+              <span className="hidden sm:inline text-slate-300">/</span>
+              <span className="px-2.5 py-1 rounded-lg bg-[#0a2558]/5 border border-[#0a2558]/10 text-[#0a2558] font-extrabold text-xs truncate">
                 {title}
               </span>
+              {/* {subtitle && (
+                <span className="hidden 2xl:inline text-xs text-slate-400 truncate max-w-xs ml-1">
+                  — {subtitle}
+                </span>
+              )} */}
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="relative hidden xl:block w-60">
+            <div className="relative hidden lg:block w-56 xl:w-64">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="admin-quick-search"
@@ -428,9 +499,12 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   setQuickQuery(e.target.value);
                   setQuickOpen(true);
                 }}
-                placeholder="Quick jump (Ctrl+K)..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]"
+                placeholder="Quick jump..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-14 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/30 focus:border-[#1d6ef5] transition"
               />
+              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-400">
+                Ctrl+K
+              </kbd>
               {quickOpen && (
                 <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 max-h-72 overflow-y-auto z-50">
                   {SIDEBAR_MENUS.flatMap((g) => (g.children ? g.children : [g]))
@@ -473,18 +547,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
             >
               Public Website <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </Link>
-            <button
-              onClick={toggleLang}
-              className="inline-flex items-center gap-1 rounded-full bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold"
-              title="Toggle Language"
-            >
-              <span className={`px-2.5 py-1 rounded-full transition ${lang === 'en' ? 'bg-[#2563eb] text-white shadow-sm' : 'text-slate-600'}`}>
-                English
-              </span>
-              <span className={`px-2.5 py-1 rounded-full font-khmer transition ${lang === 'km' ? 'bg-[#2563eb] text-white shadow-sm' : 'text-slate-600'}`}>
-                ខ្មែរ
-              </span>
-            </button>
+            <LanguageSwitcher variant="light" />
             <div className="relative hidden md:block pl-2 border-l border-slate-200">
               <button
                 type="button"
@@ -574,7 +637,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-5 lg:p-6 w-full max-w-[1680px] mx-auto">
           <AdminPageTransition routeKey={pathname}>
             {routePerm && !hasPermission(routePerm) ? (
               <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center max-w-lg mx-auto mt-10 shadow-sm">

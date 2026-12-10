@@ -2,19 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { motion } from 'framer-motion';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-} from 'recharts';
+
+const OverviewAreaChart = dynamic(
+  () => import('@/components/admin/OverviewCharts').then((m) => m.OverviewAreaChart),
+  { ssr: false, loading: () => <div className="h-full w-full rounded-xl bg-slate-100 animate-pulse" /> }
+);
+const OverviewDonutChart = dynamic(
+  () => import('@/components/admin/OverviewCharts').then((m) => m.OverviewDonutChart),
+  { ssr: false, loading: () => <div className="w-full h-full rounded-full bg-slate-100 animate-pulse" /> }
+);
 import {
   FileText,
   Newspaper,
@@ -339,35 +338,7 @@ export default function WebsiteOverviewPage() {
                 <span className="text-[11px] font-semibold text-slate-400">Live Metrics</span>
               </div>
               <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={areaData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="smartEduBlue" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1d6ef5" stopOpacity={0.32} />
-                        <stop offset="95%" stopColor="#1d6ef5" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: '12px',
-                        border: '1px solid #e2e8f0',
-                        fontSize: '12px',
-                        boxShadow: '0 8px 20px rgba(10,37,88,0.08)',
-                      }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="count"
-                      stroke="#1d6ef5"
-                      strokeWidth={2.5}
-                      fillOpacity={1}
-                      fill="url(#smartEduBlue)"
-                      animationDuration={1100}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+                <OverviewAreaChart data={areaData} />
               </div>
             </AdminCard>
 
@@ -519,24 +490,7 @@ export default function WebsiteOverviewPage() {
               </div>
               <div className="flex items-center gap-4">
                 <div className="w-28 h-28 shrink-0">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={breakdown}
-                        dataKey="val"
-                        nameKey="name"
-                        innerRadius={28}
-                        outerRadius={44}
-                        paddingAngle={3}
-                        animationDuration={1000}
-                      >
-                        {breakdown.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '11px' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <OverviewDonutChart data={breakdown} />
                 </div>
                 <div className="flex-1 space-y-2 text-xs">
                   {breakdown.map((b) => (

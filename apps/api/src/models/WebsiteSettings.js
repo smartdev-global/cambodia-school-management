@@ -37,6 +37,12 @@ const websiteSettingsSchema = new mongoose.Schema(
     },
     footerDescription: bilingualString(false),
     copyrightText: bilingualString(false),
+    footerQuickLinksTitle: bilingualString(false),
+    footerExploreTitle: bilingualString(false),
+    footerContactTitle: bilingualString(false),
+    maintenanceMessage: bilingualString(false),
+    headerCtaLabel: bilingualString(false),
+    headerCtaUrl: { type: String, trim: true, default: '/admissions' },
     defaultLanguage: { type: String, enum: ['km', 'en'], default: 'km' },
     maintenanceMode: { type: Boolean, default: false },
     theme: {
