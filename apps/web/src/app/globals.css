@@ -110,3 +110,25 @@ body {
     transition: none !important;
   }
 }
+
+/* Website Template Variants */
+[data-template="classic"] main section h1,
+[data-template="classic"] main section h2 {
+  letter-spacing: -0.015em;
+}
+
+[data-template="classic"] main .rounded-2xl,
+[data-template="classic"] main .rounded-3xl {
+  border-color: rgba(10, 37, 88, 0.16);
+}
+
+[data-template="minimal"] main .shadow-sm,
+[data-template="minimal"] main .shadow-md,
+[data-template="minimal"] main .shadow-lg,
+[data-template="minimal"] main .shadow-xl {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+[data-template="minimal"] main .rounded-3xl {
+  border-radius: 1rem;
+}

@@ -39,6 +39,17 @@ const websiteSettingsSchema = new mongoose.Schema(
     copyrightText: bilingualString(false),
     defaultLanguage: { type: String, enum: ['km', 'en'], default: 'km' },
     maintenanceMode: { type: Boolean, default: false },
+    theme: {
+      preset: { type: String, default: 'navy-gold' },
+      template: { type: String, enum: ['modern', 'classic', 'minimal'], default: 'modern' },
+      headerStyle: { type: String, enum: ['light', 'brand', 'glass'], default: 'light' },
+      primaryColor: { type: String, default: '#0a2558' },
+      secondaryColor: { type: String, default: '#1d6ef5' },
+      accentColor: { type: String, default: '#facc15' },
+      pageBgColor: { type: String, default: '#f8fafc' },
+      pageBgImage: { type: String, default: '' },
+      cardRadius: { type: String, enum: ['rounded-xl', 'rounded-2xl', 'rounded-3xl'], default: 'rounded-2xl' },
+    },
     ...auditFields,
   },
   { timestamps: true }

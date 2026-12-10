@@ -37,6 +37,8 @@ import {
   KeyRound,
   ClipboardList,
   Search,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -48,6 +50,7 @@ const SIDEBAR_MENUS = [
   {
     id: 'overview',
     label: 'Website Overview',
+    labelKm: 'ទិដ្ឋភាពទូទៅ',
     href: '/admin/website',
     icon: LayoutDashboard,
     perm: 'website.view',
@@ -55,50 +58,55 @@ const SIDEBAR_MENUS = [
   {
     id: 'structure',
     label: 'Website Structure',
+    labelKm: 'រចនាសម្ព័ន្ធគេហទំព័រ',
     icon: Layers,
     children: [
-      { label: 'Menu Management', href: '/admin/website/menus', icon: MenuIcon, perm: 'website.menu.view' },
-      { label: 'Page Management', href: '/admin/website/pages', icon: FileText, perm: 'website.page.view' },
-      { label: 'Homepage Builder', href: '/admin/website/homepage', icon: LayoutTemplate, perm: 'website.view' },
-      { label: 'Banner Management', href: '/admin/website/banners', icon: ImageIcon, perm: 'website.view' },
+      { label: 'Menu Management', labelKm: 'គ្រប់គ្រងម៉ឺនុយ', href: '/admin/website/menus', icon: MenuIcon, perm: 'website.menu.view' },
+      { label: 'Page Management', labelKm: 'គ្រប់គ្រងទំព័រ', href: '/admin/website/pages', icon: FileText, perm: 'website.page.view' },
+      { label: 'Homepage Builder', labelKm: 'រចនាទំព័រដើម', href: '/admin/website/homepage', icon: LayoutTemplate, perm: 'website.view' },
+      { label: 'Banner Management', labelKm: 'គ្រប់គ្រងបដា', href: '/admin/website/banners', icon: ImageIcon, perm: 'website.view' },
     ],
   },
   {
     id: 'content',
     label: 'Content & Media',
+    labelKm: 'មាតិកា និងរូបភាព',
     icon: PenTool,
     children: [
-      { label: 'Category Management', href: '/admin/website/categories', icon: FolderTree, perm: 'website.view' },
-      { label: 'Content Management', href: '/admin/website/contents', icon: Newspaper, perm: 'website.view' },
-      { label: 'News & Events', href: '/admin/website/events', icon: CalendarDays, perm: 'website.view' },
-      { label: 'Gallery Management', href: '/admin/website/galleries', icon: Images, perm: 'website.view' },
-      { label: 'Media Library', href: '/admin/website/media', icon: FolderOpen, perm: 'website.view' },
-      { label: 'Document Management', href: '/admin/website/documents', icon: FileSpreadsheet, perm: 'website.view' },
+      { label: 'Category Management', labelKm: 'គ្រប់គ្រងប្រភេទ', href: '/admin/website/categories', icon: FolderTree, perm: 'website.view' },
+      { label: 'Content Management', labelKm: 'គ្រប់គ្រងអត្ថបទ', href: '/admin/website/contents', icon: Newspaper, perm: 'website.view' },
+      { label: 'News & Events', labelKm: 'ព័ត៌មាន និងព្រឹត្តិការណ៍', href: '/admin/website/events', icon: CalendarDays, perm: 'website.view' },
+      { label: 'Gallery Management', labelKm: 'កម្រងរូបភាព និងវីដេអូ', href: '/admin/website/galleries', icon: Images, perm: 'website.view' },
+      { label: 'Media Library', labelKm: 'បណ្ណាល័យឯកសារ', href: '/admin/website/media', icon: FolderOpen, perm: 'website.view' },
+      { label: 'Document Management', labelKm: 'គ្រប់គ្រងឯកសារទាញយក', href: '/admin/website/documents', icon: FileSpreadsheet, perm: 'website.view' },
     ],
   },
   {
     id: 'inquiries-seo',
     label: 'Inquiries & Settings',
+    labelKm: 'សំណើ និងការកំណត់',
     icon: Sliders,
     children: [
-      { label: 'Contact Inquiries', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage' },
-      { label: 'Dynamic Forms', href: '/admin/website/forms', icon: ClipboardList, perm: 'website.inquiries.manage' },
-      { label: 'SEO Management', href: '/admin/website/seo', icon: SearchCheck, perm: 'website.seo.manage' },
-      { label: 'Website Settings', href: '/admin/website/settings', icon: Settings, perm: 'website.settings.manage' },
+      { label: 'Contact Inquiries', labelKm: 'សំណើទំនាក់ទំនង', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage', badgeKey: 'newInquiries' },
+      { label: 'Dynamic Forms', labelKm: 'ទម្រង់បែបបទ', href: '/admin/website/forms', icon: ClipboardList, perm: 'website.inquiries.manage' },
+      { label: 'SEO Management', labelKm: 'ការកំណត់ SEO', href: '/admin/website/seo', icon: SearchCheck, perm: 'website.seo.manage' },
+      { label: 'Website Settings', labelKm: 'ការកំណត់គេហទំព័រ', href: '/admin/website/settings', icon: Settings, perm: 'website.settings.manage' },
     ],
   },
   {
     id: 'school',
     label: 'School Management',
+    labelKm: 'គ្រប់គ្រងសាលា',
     icon: School,
     children: [
-      { label: 'Teachers & Staff', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
-      { label: 'Students (Private)', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
+      { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Students (Private)', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
     ],
   },
   {
     id: 'rbac',
     label: 'Roles & Permissions',
+    labelKm: 'តួនាទី និងសិទ្ធិ',
     href: '/admin/rbac',
     icon: ShieldCheck,
     perm: 'rbac.manage',
@@ -112,7 +120,9 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [newInquiriesCount, setNewInquiriesCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -126,6 +136,16 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [savingPassword, setSavingPassword] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [quickOpen, setQuickOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user || !hasPermission('website.inquiries.manage')) return;
+    adminFetch('/admin/website/inquiries?status=new&limit=1')
+      .then((res) => {
+        const total = res.meta?.total ?? (res.data?.length || 0);
+        setNewInquiriesCount(total);
+      })
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -212,23 +232,35 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
       )}
 
       <aside
-        className={`fixed lg:sticky lg:top-0 lg:h-screen lg:shrink-0 inset-y-0 left-0 z-50 w-68 bg-gradient-to-b from-[#0a2558] to-[#06183b] text-slate-200 flex flex-col transition-transform duration-200 border-r border-white/10 shadow-xl ${
+        className={`fixed lg:sticky lg:top-0 lg:h-screen lg:shrink-0 inset-y-0 left-0 z-50 ${
+          sidebarCollapsed ? 'lg:w-20 w-68' : 'w-68'
+        } bg-gradient-to-b from-[#0a2558] to-[#06183b] text-slate-200 flex flex-col transition-all duration-200 border-r border-white/10 shadow-xl ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Brand Header */}
-        <div className="h-18 px-5 py-3 flex items-center justify-between border-b border-white/10 shrink-0">
-          <Link href="/admin/website" className="flex items-center gap-3">
+        <div className="h-18 px-4 py-3 flex items-center justify-between border-b border-white/10 shrink-0">
+          <Link href="/admin/website" className="flex items-center gap-3 min-w-0">
             <img
               src="/images/school-logo.jpg"
               alt="SmartEdu School"
               className="w-10 h-10 rounded-xl object-cover border-2 border-[#facc15]/70 shadow-sm shrink-0"
             />
-            <div>
-              <div className="text-sm font-extrabold text-white leading-tight tracking-tight">SmartEdu</div>
-              <div className="text-[11px] text-[#facc15] font-medium">School Management</div>
-            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold text-white leading-tight tracking-tight">SmartEdu</div>
+                <div className="text-[11px] text-[#facc15] font-medium truncate">School Management</div>
+              </div>
+            )}
           </Link>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-300">
             <X className="w-5 h-5" />
           </button>
@@ -238,6 +270,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
           {SIDEBAR_MENUS.map((menu) => {
             const MainIcon = menu.icon;
+            const menuLabel = lang === 'km' ? (menu.labelKm || menu.label) : menu.label;
 
             // Direct single link
             if (menu.href) {
@@ -247,15 +280,16 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                 <Link
                   key={menu.id}
                   href={menu.href}
+                  title={menuLabel}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+                  className={`flex items-center ${sidebarCollapsed ? 'lg:justify-center' : ''} gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
                     active
                       ? 'bg-[#1d6ef5] text-white shadow-md shadow-blue-950/40'
                       : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <MainIcon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{menu.label}</span>
+                  {!sidebarCollapsed && <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{menuLabel}</span>}
                 </Link>
               );
             }
@@ -273,8 +307,12 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               <div key={menu.id} className="space-y-1">
                 <button
                   type="button"
-                  onClick={() => toggleMenu(menu.id)}
-                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+                  title={menuLabel}
+                  onClick={() => {
+                    if (sidebarCollapsed) setSidebarCollapsed(false);
+                    toggleMenu(menu.id);
+                  }}
+                  className={`w-full flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
                     isChildActive
                       ? 'bg-white/10 text-white'
                       : 'text-slate-300 hover:bg-white/5 hover:text-white'
@@ -282,17 +320,19 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <MainIcon className={`w-4 h-4 shrink-0 ${isChildActive ? 'text-blue-400' : ''}`} />
-                    <span className="truncate">{menu.label}</span>
+                    {!sidebarCollapsed && <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{menuLabel}</span>}
                   </span>
-                  <ChevronDown
-                    className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-blue-400' : ''
-                    }`}
-                  />
+                  {!sidebarCollapsed && (
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-blue-400' : ''
+                      }`}
+                    />
+                  )}
                 </button>
 
                 <AnimatePresence initial={false}>
-                  {isOpen && (
+                  {isOpen && !sidebarCollapsed && (
                     <motion.div
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
@@ -303,19 +343,27 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                       {visibleChildren.map((sub) => {
                         const SubIcon = sub.icon;
                         const active = pathname === sub.href;
+                        const subLabel = lang === 'km' ? (sub.labelKm || sub.label) : sub.label;
                         return (
                           <Link
                             key={sub.href}
                             href={sub.href}
                             onClick={() => setSidebarOpen(false)}
-                            className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all ${
+                            className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium transition-all ${
                               active
                                 ? 'bg-[#1d6ef5] text-white font-semibold shadow-md shadow-blue-950/40'
                                 : 'text-slate-300/80 hover:bg-white/10 hover:text-white'
                             }`}
                           >
-                            <SubIcon className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                            <span className="truncate">{sub.label}</span>
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <SubIcon className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
+                              <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{subLabel}</span>
+                            </span>
+                            {sub.badgeKey === 'newInquiries' && newInquiriesCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
+                                {newInquiriesCount}
+                              </span>
+                            )}
                           </Link>
                         );
                       })}
@@ -327,20 +375,24 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
           })}
         </nav>
 
-        {/* Bottom Tagline + Sign Out (Pic 1) */}
+        {/* Bottom Tagline + Sign Out */}
         <div className="p-4 border-t border-white/10 bg-black/15 shrink-0 space-y-3">
-          <div className="text-center">
-            <div className="text-xs font-bold text-[#facc15]">Better Education</div>
-            <div className="text-[11px] text-slate-300/80">A Brighter Future</div>
-          </div>
+          {!sidebarCollapsed && (
+            <div className="text-center">
+              <div className="text-xs font-bold text-[#facc15]">Better Education</div>
+              <div className="text-[11px] text-slate-300/80">A Brighter Future</div>
+            </div>
+          )}
           <button
             onClick={() => {
               logout();
               router.push('/admin/login');
             }}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
+            title="Sign Out"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" /> Sign Out
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            {!sidebarCollapsed && <span>{lang === 'km' ? 'ចាកចេញ' : 'Sign Out'}</span>}
           </button>
         </div>
       </aside>
@@ -382,9 +434,18 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               {quickOpen && (
                 <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 max-h-72 overflow-y-auto z-50">
                   {SIDEBAR_MENUS.flatMap((g) => (g.children ? g.children : [g]))
-                    .filter((item) => (!item.perm || hasPermission(item.perm)) && item.label.toLowerCase().includes(quickQuery.trim().toLowerCase()))
+                    .filter((item) => {
+                      if (item.perm && !hasPermission(item.perm)) return false;
+                      const q = quickQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        item.label.toLowerCase().includes(q) ||
+                        (item.labelKm || '').toLowerCase().includes(q)
+                      );
+                    })
                     .map((item) => {
                       const ItemIcon = item.icon;
+                      const itemLabel = lang === 'km' ? (item.labelKm || item.label) : item.label;
                       return (
                         <button
                           key={item.href}
@@ -397,7 +458,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                           className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1d6ef5] flex items-center gap-2"
                         >
                           <ItemIcon className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{item.label}</span>
+                          <span className={lang === 'km' ? 'font-khmer' : ''}>{itemLabel}</span>
                         </button>
                       );
                     })}

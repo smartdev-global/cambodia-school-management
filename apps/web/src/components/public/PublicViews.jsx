@@ -13,7 +13,12 @@ import { ContentBlocksView } from './ContentBlocksView';
 
 function PageBanner({ title, subtitle }) {
   return (
-    <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12">
+    <section
+      style={{
+        background: 'linear-gradient(90deg, var(--brand-primary, #0a2558) 0%, var(--brand-secondary, #1d6ef5) 100%)',
+      }}
+      className="text-white py-12"
+    >
       <div className="max-w-7xl mx-auto px-4 animate-fade-up">
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{title}</h1>
         {subtitle && <p className="text-blue-100 text-sm mt-2 max-w-2xl">{subtitle}</p>}
@@ -137,7 +142,7 @@ export function NewsListView({ items = [], categories = [], activeCategory = '',
             <p className="text-sm font-semibold text-slate-700">
               {lang === 'km' ? 'រកមិនឃើញព័ត៌មានដែលត្រូវនឹងការស្វែងរកទេ។' : 'No news or announcements matched your filter.'}
             </p>
-            <Link href="/news" className="inline-block mt-3 text-xs font-bold text-[#6d4aff] hover:underline">
+            <Link href="/news" className="inline-block mt-3 text-xs font-bold text-[#1d6ef5] hover:underline">
               {lang === 'km' ? 'សម្អាតតម្រង' : 'Clear Filters'}
             </Link>
           </div>

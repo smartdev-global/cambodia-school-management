@@ -3,12 +3,17 @@ import { connectDB } from './config/db.js';
 import { createApp } from './app.js';
 
 async function start() {
-  await connectDB(env.mongodbUri);
   const app = createApp();
   app.listen(env.port, () => {
     console.log(`API running at http://localhost:${env.port}`);
     console.log(`Swagger docs at http://localhost:${env.port}/api/docs`);
   });
+
+  connectDB(env.mongodbUri)
+    .then(() => console.log('MongoDB connected'))
+    .catch((err) => {
+      console.error('MongoDB connection error:', err);
+    });
 }
 
 start().catch((err) => {

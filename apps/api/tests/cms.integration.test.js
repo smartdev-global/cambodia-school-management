@@ -394,4 +394,33 @@ describe('Cambodia School CMS & API v1 Integration Tests', () => {
     assert.ok(foundGal);
     assert.equal(foundGal.items[0].caption.en, 'Updated Caption');
   });
+
+  test('Website settings theme colors, background, and template persist and reflect in public API', async () => {
+    const updated = await request(app)
+      .put('/api/v1/admin/website/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        schoolName: { km: 'សាលាអន្តរជាតិ', en: 'SmartEdu International School' },
+        theme: {
+          preset: 'emerald-gold',
+          template: 'classic',
+          headerStyle: 'brand',
+          primaryColor: '#064e3b',
+          secondaryColor: '#10b981',
+          accentColor: '#facc15',
+          pageBgColor: '#f0fdf4',
+          pageBgImage: '/uploads/branding/bg.jpg',
+          cardRadius: 'rounded-3xl',
+        },
+      });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.theme.primaryColor, '#064e3b');
+    assert.equal(updated.body.data.theme.headerStyle, 'brand');
+
+    const pub = await request(app).get('/api/v1/public/settings');
+    assert.equal(pub.status, 200);
+    assert.equal(pub.body.data.theme.preset, 'emerald-gold');
+    assert.equal(pub.body.data.theme.template, 'classic');
+    assert.equal(pub.body.data.theme.pageBgImage, '/uploads/branding/bg.jpg');
+  });
 });

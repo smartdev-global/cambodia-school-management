@@ -20,7 +20,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { MobilePhoneFrame, MobilePreviewModal } from '@/components/admin/MobilePreviewFrame';
 import {
   VisualBlockEditor,
@@ -48,6 +48,10 @@ export default function ContentManagementPage() {
   const { hasPermission } = useAuth();
   const { toast } = useToast();
   const [items, setItems] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -64,21 +68,30 @@ export default function ContentManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
-    const qs = new URLSearchParams({ limit: '50' });
-    if (search) qs.set('search', search);
-    if (statusFilter) qs.set('status', statusFilter);
-    if (approvalFilter) qs.set('approvalStatus', approvalFilter);
-    const [cRes, catRes] = await Promise.all([
-      adminFetch(`/admin/website/contents?${qs.toString()}`),
-      adminFetch('/admin/website/categories?limit=100'),
-    ]);
-    setItems(cRes.data || []);
-    setCategories(catRes.data || []);
+    setLoadingList(true);
+    setErrorMsg('');
+    try {
+      const qs = new URLSearchParams({ limit: '20', page: String(page) });
+      if (search) qs.set('search', search);
+      if (statusFilter) qs.set('status', statusFilter);
+      if (approvalFilter) qs.set('approvalStatus', approvalFilter);
+      const [cRes, catRes] = await Promise.all([
+        adminFetch(`/admin/website/contents?${qs.toString()}`),
+        adminFetch('/admin/website/categories?limit=100'),
+      ]);
+      setItems(cRes.data || []);
+      setMeta(cRes.meta || null);
+      setCategories(catRes.data || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load contents');
+    } finally {
+      setLoadingList(false);
+    }
   };
 
   useEffect(() => {
-    load().catch(() => {});
-  }, [search, statusFilter, approvalFilter]);
+    load();
+  }, [page, search, statusFilter, approvalFilter]);
 
   const openCreate = () => {
     setEditing('new');
@@ -554,7 +567,7 @@ export default function ContentManagementPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
               placeholder="Search articles by title..."
               className="w-full sm:max-w-xs rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
@@ -581,6 +594,10 @@ export default function ContentManagementPage() {
             </div>
           </div>
 
+          <ErrorBanner message={errorMsg} onRetry={load} />
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -631,12 +648,16 @@ export default function ContentManagementPage() {
                             <Send className="w-3.5 h-3.5" /> {item.status === 'published' ? 'Unpublish' : 'Publish'}
                           </button>
                         )}
-                        <button onClick={() => openEdit(item)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Edit">
-                          <SquarePen className="w-4 h-4 text-slate-500" />
-                        </button>
-                        <button onClick={() => setDeleteTarget(item)} className="p-1.5 rounded-lg hover:bg-rose-50" title="Delete">
-                          <Trash2 className="w-4 h-4 text-rose-600" />
-                        </button>
+                        {hasPermission('website.content.edit') && (
+                          <>
+                            <button onClick={() => openEdit(item)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Edit">
+                              <SquarePen className="w-4 h-4 text-slate-500" />
+                            </button>
+                            <button onClick={() => setDeleteTarget(item)} className="p-1.5 rounded-lg hover:bg-rose-50" title="Delete">
+                              <Trash2 className="w-4 h-4 text-rose-600" />
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -644,6 +665,8 @@ export default function ContentManagementPage() {
               </tbody>
             </table>
           </div>
+          )}
+          <PaginationBar meta={meta} onPageChange={setPage} />
         </div>
       )}
 

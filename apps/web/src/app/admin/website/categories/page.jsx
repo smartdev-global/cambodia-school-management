@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Plus, Trash2, SquarePen } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, Trash2, SquarePen, Search, Save, FolderTree } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
-import { adminFetch } from '@/lib/api';
+import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
 const INITIAL = {
@@ -20,8 +21,11 @@ const INITIAL = {
 };
 
 export default function CategoryManagementPage() {
+  const { hasPermission } = useAuth();
   const { toast } = useToast();
+  const canManage = hasPermission('website.category.manage');
   const [items, setItems] = useState([]);
+  const [search, setSearch] = useState('');
   const [form, setForm] = useState(INITIAL);
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
@@ -35,6 +39,16 @@ export default function CategoryManagementPage() {
   useEffect(() => {
     load().catch(() => {});
   }, []);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((c) =>
+      [c.name?.en, c.name?.km, c.slug, c.parentId?.name?.en]
+        .filter(Boolean)
+        .some((v) => v.toLowerCase().includes(q))
+    );
+  }, [items, search]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,9 +77,21 @@ export default function CategoryManagementPage() {
 
   return (
     <AdminShell title="Category Management" subtitle="Organize news & articles into parent and subcategories">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <form noValidate onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 h-fit">
-          <h2 className="text-sm font-bold text-slate-900">{editingId ? 'Edit Category' : 'Add Category'}</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {canManage && (
+        <form noValidate onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900">{editingId ? 'Edit Category' : 'Add Category'}</h2>
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => { setEditingId(null); setForm(INITIAL); setShowErrors(false); }}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
           <BilingualInput label="Category Name" required showError={showErrors} value={form.name} onChange={(name) => setForm({ ...form, name })} />
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Slug</label>
@@ -74,7 +100,7 @@ export default function CategoryManagementPage() {
               value={form.slug}
               onChange={(e) => setForm({ ...form, slug: e.target.value })}
               placeholder="auto-generated"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -82,7 +108,7 @@ export default function CategoryManagementPage() {
             <select
               value={form.parentId}
               onChange={(e) => setForm({ ...form, parentId: e.target.value })}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
             >
               <option value="">None (Top Level)</option>
               {items.filter((c) => c._id !== editingId).map((c) => (
@@ -97,50 +123,88 @@ export default function CategoryManagementPage() {
             onChange={(imageUrl) => setForm({ ...form, imageUrl })}
           />
           <BilingualInput label="Description" multiline value={form.description} onChange={(description) => setForm({ ...form, description })} />
-          <label className="inline-flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" className="accent-[#1d6ef5]" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
             Active
           </label>
-          <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#0f2942] text-white text-sm font-semibold">
-            <Plus className="w-4 h-4" /> {editingId ? 'Update' : 'Create Category'}
+          <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition cursor-pointer shadow-sm">
+            {editingId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            {editingId ? 'Save Changes' : 'Create Category'}
           </button>
         </form>
+        )}
 
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
-          <div className="divide-y divide-slate-100">
-            {items.map((c) => (
-              <div key={c._id} className="py-3 flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-semibold text-slate-900">
-                    {c.name?.en} <span className="font-khmer text-xs text-slate-500">({c.name?.km})</span>
-                  </div>
-                  <div className="text-xs text-slate-500">/{c.slug} {c.parentId?.name?.en ? `• Subcategory of ${c.parentId.name.en}` : ''}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={c.isActive ? 'active' : 'draft'} />
-                  <button
-                    onClick={() => {
-                      setEditingId(c._id);
-                      setForm({
-                        name: c.name || { km: '', en: '' },
-                        slug: c.slug,
-                        description: c.description || { km: '', en: '' },
-                        parentId: c.parentId?._id || '',
-                        order: c.order || 0,
-                        isActive: c.isActive !== false,
-                      });
-                    }}
-                    className="p-1.5 rounded hover:bg-slate-100"
-                  >
-                    <SquarePen className="w-4 h-4 text-slate-500" />
-                  </button>
-                  <button onClick={() => setDeleteTarget(c)} className="p-1.5 rounded hover:bg-rose-50">
-                    <Trash2 className="w-4 h-4 text-rose-600" />
-                  </button>
-                </div>
-              </div>
-            ))}
+        <div className={`${canManage ? 'lg:col-span-2' : 'lg:col-span-3'} bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="text-sm font-bold text-slate-900">Categories ({filteredItems.length})</div>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search category or slug..."
+                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
+              />
+            </div>
           </div>
+
+          {filteredItems.length === 0 ? (
+            <EmptyState title="No categories found" subtitle="Create a category on the left or adjust your search." />
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {filteredItems.map((c) => (
+                <div key={c._id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                      {c.imageUrl ? (
+                        <img src={resolveMediaUrl(c.imageUrl)} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <FolderTree className="w-4 h-4 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 truncate">
+                        {c.name?.en} <span className="font-khmer text-xs text-slate-500">({c.name?.km})</span>
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">
+                        /{c.slug} {c.parentId?.name?.en ? `• Subcategory of ${c.parentId.name.en}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <StatusBadge status={c.isActive ? 'active' : 'draft'} />
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(c._id);
+                            setShowErrors(false);
+                            setForm({
+                              name: c.name || { km: '', en: '' },
+                              slug: c.slug,
+                              description: c.description || { km: '', en: '' },
+                              parentId: c.parentId?._id || '',
+                              imageUrl: c.imageUrl || '',
+                              order: c.order || 0,
+                              isActive: c.isActive !== false,
+                            });
+                          }}
+                          className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-500 hover:text-[#1d6ef5] transition cursor-pointer"
+                        >
+                          <SquarePen className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => setDeleteTarget(c)} className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500 transition cursor-pointer">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

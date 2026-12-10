@@ -124,13 +124,13 @@ function TestimonialsCarousel({ items = [], lang }) {
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className="bg-white/10 backdrop-blur-md rounded-3xl p-8 sm:p-10 border border-[#17b5c8]/30 shadow-2xl"
         >
-          <Quote className="w-8 h-8 text-[#e6f26e] mb-4" />
+          <Quote className="w-8 h-8 text-[#facc15] mb-4" />
           <p className="text-base sm:text-xl text-slate-100 leading-relaxed font-medium">
             “{lang === 'km' ? current.quoteKm : current.quoteEn}”
           </p>
           <div className="mt-6 pt-5 border-t border-white/10 flex items-center justify-between gap-4">
             <div>
-              <div className="font-bold text-base text-[#e6f26e]">{current.name}</div>
+              <div className="font-bold text-base text-[#facc15]">{current.name}</div>
               <div className="text-xs text-slate-300">{lang === 'km' ? current.roleKm : current.roleEn}</div>
             </div>
             {items.length > 1 && (
@@ -166,7 +166,7 @@ function TestimonialsCarousel({ items = [], lang }) {
               aria-label={`Slide ${idx + 1}`}
               onClick={() => setActive(idx)}
               className={`h-2 rounded-full transition-all duration-300 ${
-                idx === active ? 'w-7 bg-[#e6f26e]' : 'w-2 bg-white/30 hover:bg-white/50'
+                idx === active ? 'w-7 bg-[#facc15]' : 'w-2 bg-white/30 hover:bg-white/50'
               }`}
             />
           ))}
@@ -226,7 +226,10 @@ function HeroBannerSlider({ banners = [], sec, settings, lang }) {
     <section
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white overflow-hidden min-h-[560px] lg:min-h-[620px] flex flex-col justify-between"
+      style={{
+        background: 'linear-gradient(135deg, var(--brand-primary, #0a2558) 0%, var(--brand-secondary, #1d6ef5) 100%)',
+      }}
+      className="relative text-white overflow-hidden min-h-[560px] lg:min-h-[620px] flex flex-col justify-between"
     >
       <AnimatePresence mode="wait">
         <motion.div
@@ -295,7 +298,8 @@ function HeroBannerSlider({ banners = [], sec, settings, lang }) {
             <div className="mt-7 flex flex-wrap items-center gap-3.5">
               <Link
                 href={primaryUrl}
-                className="group inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#facc15] text-[#0a2558] font-extrabold text-sm hover:bg-yellow-300 hover:-translate-y-0.5 shadow-lg shadow-black/25 transition-all duration-200"
+                style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
+                className="group inline-flex items-center gap-2 px-6 py-3 rounded-full font-extrabold text-sm hover:brightness-105 hover:-translate-y-0.5 shadow-lg shadow-black/25 transition-all duration-200"
               >
                 <GraduationCap className="w-4 h-4" />
                 {primaryLabel}

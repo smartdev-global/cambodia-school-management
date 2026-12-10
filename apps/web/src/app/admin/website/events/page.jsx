@@ -18,7 +18,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { MobilePhoneFrame, MobilePreviewModal } from '@/components/admin/MobilePreviewFrame';
 import {
   VisualBlockEditor,
@@ -28,6 +28,7 @@ import {
 } from '@/components/admin/VisualBlockEditor';
 import { adminFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
 const INITIAL = {
@@ -41,8 +42,13 @@ const INITIAL = {
 };
 
 export default function EventsManagementPage() {
+  const { hasPermission } = useAuth();
   const { toast } = useToast();
   const [events, setEvents] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(INITIAL);
   const [blocks, setBlocks] = useState([createBlock('content')]);
@@ -54,13 +60,22 @@ export default function EventsManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
-    const res = await adminFetch(`/admin/website/events?limit=50&search=${encodeURIComponent(search)}`);
-    setEvents(res.data || []);
+    setLoadingList(true);
+    setErrorMsg('');
+    try {
+      const res = await adminFetch(`/admin/website/events?limit=20&page=${page}&search=${encodeURIComponent(search)}`);
+      setEvents(res.data || []);
+      setMeta(res.meta || null);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load events');
+    } finally {
+      setLoadingList(false);
+    }
   };
 
   useEffect(() => {
-    load().catch(() => {});
-  }, [search]);
+    load();
+  }, [page, search]);
 
   const openCreate = () => {
     setEditing('new');
@@ -410,11 +425,15 @@ export default function EventsManagementPage() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setPage(1); setSearch(e.target.value); }}
             placeholder="Search events by title..."
             className="w-full max-w-sm rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
 
+          <ErrorBanner message={errorMsg} onRetry={load} />
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -462,12 +481,16 @@ export default function EventsManagementPage() {
                         <button onClick={() => setPreviewEvent(ev)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Mobile Preview">
                           <Eye className="w-4 h-4 text-slate-600" />
                         </button>
-                        <button onClick={() => openEdit(ev)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Edit">
-                          <SquarePen className="w-4 h-4 text-slate-500" />
-                        </button>
-                        <button onClick={() => setDeleteTarget(ev)} className="p-1.5 rounded-lg hover:bg-rose-50" title="Delete">
-                          <Trash2 className="w-4 h-4 text-rose-600" />
-                        </button>
+                        {hasPermission('website.content.edit') && (
+                          <>
+                            <button onClick={() => openEdit(ev)} className="p-1.5 rounded-lg hover:bg-slate-100" title="Edit">
+                              <SquarePen className="w-4 h-4 text-slate-500" />
+                            </button>
+                            <button onClick={() => setDeleteTarget(ev)} className="p-1.5 rounded-lg hover:bg-rose-50" title="Delete">
+                              <Trash2 className="w-4 h-4 text-rose-600" />
+                            </button>
+                          </>
+                        )}
                       </td>
                     </motion.tr>
                   ))
@@ -475,6 +498,8 @@ export default function EventsManagementPage() {
               </tbody>
             </table>
           </div>
+          )}
+          <PaginationBar meta={meta} onPageChange={setPage} />
         </div>
       )}
 
