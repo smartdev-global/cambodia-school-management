@@ -246,7 +246,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
             />
           </div>
           <div className="text-[11px] font-medium text-slate-300 tracking-wide">
-            Loading Admin Console...
+            Loading Admin RoboTech Academy...
           </div>
         </motion.div>
       </div>
