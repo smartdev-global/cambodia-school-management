@@ -70,14 +70,20 @@ function calcAge(dobStr) {
   return age >= 0 && age <= 99 ? age : null;
 }
 
-export function EnrollmentWizard({ initialTab = 'apply' }) {
+export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', initialShift = '' }) {
   const { lang } = useLanguage();
   const { toast } = useToast();
   const isKm = lang === 'km';
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState(() => ({
+    ...INITIAL_FORM,
+    ...(initialProgram ? { programSlug: initialProgram, programTitle: initialProgram } : {}),
+    ...(initialShift && ['morning', 'afternoon', 'full_day', 'weekend'].includes(initialShift)
+      ? { studyShift: initialShift }
+      : {}),
+  }));
   const [programs, setPrograms] = useState(FALLBACK_PROGRAMS);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);

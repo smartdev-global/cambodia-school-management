@@ -45,10 +45,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Megaphone,
+  Palette,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
+import { useAdminTheme } from '@/context/AdminThemeContext';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { isValidEmail } from '@/lib/validators';
@@ -127,6 +129,14 @@ const SIDEBAR_MENUS = [
     icon: KeyRound,
     perm: 'rbac.manage',
   },
+  {
+    id: 'themes',
+    label: 'Themes',
+    labelKm: 'ផ្ទាំងពណ៌ Admin',
+    href: '/admin/themes',
+    icon: Palette,
+    perm: 'website.settings.manage',
+  },
 ];
 
 function findActiveParentId(pathname) {
@@ -140,6 +150,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const { user, loading, logout, refreshUser, hasPermission } = useAuth();
   const { lang, toggleLang } = useLanguage();
   const { toast } = useToast();
+  const { activeTheme } = useAdminTheme();
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -242,8 +253,26 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
     );
   }
 
+  const adminThemeStyle = {
+    '--admin-primary': activeTheme?.primaryColor || '#2563EB',
+    '--admin-accent': activeTheme?.accentColor || '#3B82F6',
+    '--admin-radius': activeTheme?.cornerRadius || '8px',
+    '--admin-border-opacity': String((activeTheme?.borderOpacity ?? 100) / 100),
+    '--admin-font':
+      activeTheme?.fontFamily === 'Inter'
+        ? '"Inter", sans-serif'
+        : activeTheme?.fontFamily === 'System UI'
+          ? 'system-ui, sans-serif'
+          : activeTheme?.fontFamily === 'Noto Sans Khmer'
+            ? '"Noto Sans Khmer", sans-serif'
+            : '"Plus Jakarta Sans", sans-serif',
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div
+      style={adminThemeStyle}
+      className={`admin-theme-root ${activeTheme?.mode === 'dark' ? 'admin-theme-dark' : ''} min-h-screen bg-slate-50 flex`}
+    >
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
@@ -252,9 +281,15 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
       )}
 
       <aside
+        style={{
+          background:
+            activeTheme?.mode === 'dark'
+              ? 'linear-gradient(180deg, #090e1a 0%, #050811 100%)'
+              : 'linear-gradient(180deg, color-mix(in srgb, var(--admin-primary, #2563eb) 36%, #06183b) 0%, #06183b 100%)',
+        }}
         className={`fixed lg:sticky lg:top-0 lg:h-screen lg:shrink-0 inset-y-0 left-0 z-50 ${
           sidebarCollapsed ? 'lg:w-20 w-68' : 'w-68'
-        } bg-gradient-to-b from-[#0a2558] to-[#06183b] text-slate-200 flex flex-col transition-all duration-200 border-r border-white/10 shadow-xl ${
+        } text-slate-200 flex flex-col transition-all duration-200 border-r border-white/10 shadow-xl ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -305,9 +340,10 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   <Link
                     href={menu.href}
                     onClick={() => setSidebarOpen(false)}
+                    style={active ? { backgroundColor: 'var(--admin-primary, #2563eb)' } : undefined}
                     className={`flex items-center ${sidebarCollapsed ? 'lg:justify-center' : ''} gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
                       active
-                        ? 'bg-[#1d6ef5] text-white shadow-md shadow-blue-950/40'
+                        ? 'text-white shadow-md'
                         : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
                     }`}
                   >
@@ -415,9 +451,10 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                             key={sub.href}
                             href={sub.href}
                             onClick={() => setSidebarOpen(false)}
+                            style={active ? { backgroundColor: 'var(--admin-primary, #2563eb)' } : undefined}
                             className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium transition-all ${
                               active
-                                ? 'bg-[#1d6ef5] text-white font-semibold shadow-md shadow-blue-950/40'
+                                ? 'text-white font-semibold shadow-md'
                                 : 'text-slate-300/80 hover:bg-white/10 hover:text-white'
                             }`}
                           >
@@ -442,7 +479,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
         </nav>
 
         {/* Bottom Tagline + Sign Out */}
-        <div className="p-4 border-t border-white/10 bg-black/15 shrink-0 space-y-3">
+        {/* <div className="p-4 border-t border-white/10 bg-black/15 shrink-0 space-y-3">
           {!sidebarCollapsed && (
             <div className="text-center">
               <div className="text-xs font-bold text-[#facc15]">Better Education</div>
@@ -460,10 +497,10 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             {!sidebarCollapsed && <span>{lang === 'km' ? 'ចាកចេញ' : 'Sign Out'}</span>}
           </button>
-        </div>
+        </div> */}
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 bg-[#f4f7fc]">
+      <div className="admin-main-surface flex-1 flex flex-col min-w-0 bg-[#f4f7fc]">
         <header className="h-16 bg-white border-b border-slate-200/90 shadow-[0_1px_4px_rgba(10,37,88,0.05)] px-4 lg:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -475,7 +512,14 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
             <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
               <span className="hidden sm:inline font-semibold text-slate-400">Admin</span>
               <span className="hidden sm:inline text-slate-300">/</span>
-              <span className="px-2.5 py-1 rounded-lg bg-[#0a2558]/5 border border-[#0a2558]/10 text-[#0a2558] font-extrabold text-xs truncate">
+              <span
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--admin-primary, #2563eb) 10%, transparent)',
+                  borderColor: 'color-mix(in srgb, var(--admin-primary, #2563eb) 22%, transparent)',
+                  color: 'var(--admin-primary, #2563eb)',
+                }}
+                className="px-2.5 py-1 rounded-lg border font-extrabold text-xs truncate"
+              >
                 {title}
               </span>
               {/* {subtitle && (

@@ -28,12 +28,16 @@ import {
   Zap,
   TrendingUp,
   Activity,
+  Palette,
+  ShieldCheck,
+  Calculator,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AdminCard, AdminCounter } from '@/components/admin/AdminMotion';
 import { adminFetch } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
+import { useAdminTheme } from '@/context/AdminThemeContext';
 
 function formatAuditAction(action = '', resource = '') {
   const clean = String(action)
@@ -62,6 +66,7 @@ function MiniSparkline({ color = '#1d6ef5', points = '0,22 18,16 34,20 52,10 70,
 
 export default function WebsiteOverviewPage() {
   const { hasPermission } = useAuth();
+  const { activeTheme } = useAdminTheme();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const heroRef = useRef(null);
@@ -508,6 +513,48 @@ export default function WebsiteOverviewPage() {
               </div>
             </AdminCard>
           </div>
+
+          {/* System & Quick Portals Strip */}
+          <AdminCard delay={400} hoverLift={false} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                API &amp; MongoDB Online
+              </span>
+              <Link
+                href="/admin/themes"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
+              >
+                <span className="w-3 h-3 rounded-full border border-white shadow-xs" style={{ backgroundColor: activeTheme?.primaryColor || '#2563EB' }} />
+                <Palette className="w-3.5 h-3.5 text-slate-500" />
+                Theme: {activeTheme?.name || 'Default Blue'} ({activeTheme?.mode === 'dark' ? 'Dark' : 'Light'})
+              </Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasPermission('rbac.manage') && (
+                <Link
+                  href="/admin/audit-logs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#1d6ef5]" /> Security Audit Logs
+                </Link>
+              )}
+              <Link
+                href="/tuition-calculator"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition"
+              >
+                <Calculator className="w-3.5 h-3.5 text-[#1d6ef5]" /> Tuition Calculator ↗
+              </Link>
+              <Link
+                href="/apply"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition"
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-[#1d6ef5]" /> Enrollment Portal ↗
+              </Link>
+            </div>
+          </AdminCard>
         </div>
       )}
     </AdminShell>

@@ -62,6 +62,10 @@ export function PublicHeader({ settings, menus = [] }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+
+  const announcement = settings?.announcementBar;
+  const announcementText = t(announcement?.text, lang);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -88,6 +92,27 @@ export function PublicHeader({ settings, menus = [] }) {
               : 'bg-white/90 backdrop-blur-md border-slate-200/80 shadow-[0_1px_12px_rgba(15,41,66,0.05)]'
       }`}
     >
+      {announcement?.enabled && announcementText && !noticeDismissed && (
+        <div
+          style={{ backgroundColor: announcement.bgColor || 'var(--brand-secondary, #1d6ef5)' }}
+          className="text-white text-xs font-semibold px-4 py-2 relative"
+        >
+          <div className="max-w-7xl mx-auto flex items-center justify-center gap-3 pr-6 text-center">
+            <Link href={announcement.linkUrl || '/apply'} className="hover:underline inline-flex items-center gap-1.5">
+              <span>{announcementText}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNoticeDismissed(true)}
+            aria-label="Dismiss announcement"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-white/20 transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {/* Top Utility Bar */}
       <div style={{ backgroundColor: 'var(--brand-primary, #0a2558)' }} className="text-slate-200 text-xs border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">

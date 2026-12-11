@@ -469,6 +469,90 @@ export default function WebsiteSettingsPage() {
           </div>
         </div>
 
+        {/* Announcement Notice Bar */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#0a2558]">Top Announcement Notice Bar</h3>
+              <p className="text-xs text-slate-500">Show a slim dismissible bilingual notice bar above the public website header.</p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.announcementBar?.enabled)}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    announcementBar: {
+                      text: { km: '', en: '' },
+                      linkUrl: '/apply',
+                      bgColor: '#1d6ef5',
+                      ...(form.announcementBar || {}),
+                      enabled: e.target.checked,
+                    },
+                  })
+                }
+                className="rounded border-slate-300"
+              />
+              Enable Notice Bar
+            </label>
+          </div>
+          <BilingualInput
+            label="Announcement Text (EN / KM)"
+            value={form.announcementBar?.text || { km: '', en: '' }}
+            onChange={(text) =>
+              setForm({
+                ...form,
+                announcementBar: { ...(form.announcementBar || {}), text },
+              })
+            }
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Link URL</label>
+              <input
+                type="text"
+                value={form.announcementBar?.linkUrl ?? '/apply'}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    announcementBar: { ...(form.announcementBar || {}), linkUrl: e.target.value },
+                  })
+                }
+                placeholder="/apply"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Background Color</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={form.announcementBar?.bgColor || '#1d6ef5'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      announcementBar: { ...(form.announcementBar || {}), bgColor: e.target.value },
+                    })
+                  }
+                  className="w-9 h-9 rounded-lg border border-slate-200 p-0.5 cursor-pointer"
+                />
+                <input
+                  type="text"
+                  value={form.announcementBar?.bgColor || '#1d6ef5'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      announcementBar: { ...(form.announcementBar || {}), bgColor: e.target.value },
+                    })
+                  }
+                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono bg-white"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
         <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition cursor-pointer">
           <Save className="w-4 h-4" /> Save Settings
         </button>
