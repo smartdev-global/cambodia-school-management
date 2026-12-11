@@ -9,6 +9,7 @@ export default async function sitemap() {
   const staticRoutes = [
     '',
     '/apply',
+    '/tuition-calculator',
     '/search',
     '/teachers',
     '/news',

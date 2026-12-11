@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: cambodia-school-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm run build:api
+    startCommand: pnpm run start:api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: REVALIDATE_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
+      - key: NEXT_REVALIDATE_URL
+        sync: false
+
+  - type: web
+    name: cambodia-school-web
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build:web
+    startCommand: pnpm run start:web
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: REVALIDATE_SECRET
+        sync: false

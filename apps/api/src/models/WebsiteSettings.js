@@ -45,6 +45,12 @@ const websiteSettingsSchema = new mongoose.Schema(
     headerCtaUrl: { type: String, trim: true, default: '/admissions' },
     defaultLanguage: { type: String, enum: ['km', 'en'], default: 'km' },
     maintenanceMode: { type: Boolean, default: false },
+    announcementBar: {
+      enabled: { type: Boolean, default: false },
+      text: bilingualString(false),
+      linkUrl: { type: String, trim: true, default: '/apply' },
+      bgColor: { type: String, default: '#1d6ef5' },
+    },
     theme: {
       preset: { type: String, default: 'navy-gold' },
       template: { type: String, enum: ['modern', 'classic', 'minimal'], default: 'modern' },

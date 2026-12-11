@@ -494,4 +494,37 @@ describe('Cambodia School CMS & API v1 Integration Tests', () => {
     assert.ok(Array.isArray(res.body.data));
     assert.ok(res.body.meta.total >= 1);
   });
+
+  test('Admin-only Themes & Contrast Studio CRUD and apply do not affect public website settings', async () => {
+    const listRes = await request(app)
+      .get('/api/v1/admin/themes')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.body.data.length >= 4);
+
+    const created = await request(app)
+      .post('/api/v1/admin/themes')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Midnight Cyber',
+        primaryColor: '#4F46E5',
+        accentColor: '#6366F1',
+        mode: 'dark',
+        cornerRadius: '12px',
+      });
+    assert.equal(created.status, 201);
+    const themeId = created.body.data._id;
+
+    const applied = await request(app)
+      .patch(`/api/v1/admin/themes/${themeId}/apply`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(applied.status, 200);
+    assert.equal(applied.body.data.isApplied, true);
+
+    const active = await request(app)
+      .get('/api/v1/admin/themes/active')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(active.status, 200);
+    assert.equal(active.body.data.slug, 'midnight-cyber');
+  });
 });

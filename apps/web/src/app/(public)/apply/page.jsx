@@ -5,7 +5,11 @@ export const metadata = {
   description: 'Apply online for STEM, Robotics, AI, and School Programs or track your admission application status.',
 };
 
-export default function ApplyOnlinePage() {
+export default async function ApplyOnlinePage({ searchParams }) {
+  const sp = await searchParams;
+  const initialProgram = typeof sp?.program === 'string' ? sp.program : '';
+  const initialShift = typeof sp?.shift === 'string' ? sp.shift : '';
+
   return (
     <div>
       <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12 lg:py-16">
@@ -23,7 +27,7 @@ export default function ApplyOnlinePage() {
       </section>
 
       <div className="max-w-5xl mx-auto px-4 -mt-6 relative z-10 pb-14">
-        <EnrollmentWizard />
+        <EnrollmentWizard initialProgram={initialProgram} initialShift={initialShift} />
       </div>
     </div>
   );

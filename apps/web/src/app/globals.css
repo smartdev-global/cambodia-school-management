@@ -139,3 +139,101 @@ body {
   content-visibility: auto;
   contain-intrinsic-size: auto 60px;
 }
+
+/* Admin-Only Dynamic Theme Scoping (never affects Public Website) */
+.admin-theme-root {
+  font-family: var(--admin-font, var(--font-sans)), var(--font-khmer), system-ui, sans-serif;
+}
+
+.admin-theme-root .admin-primary-btn {
+  background-color: var(--admin-primary, #2563eb);
+  border-radius: var(--admin-radius, 8px);
+}
+
+.admin-theme-root .admin-accent-badge {
+  background-color: var(--admin-accent, #3b82f6);
+}
+
+/* Apply primary/accent colors, corner radius & border opacity across all Admin pages */
+.admin-theme-root .admin-main-surface .bg-\[\#0a2558\],
+.admin-theme-root .admin-main-surface .bg-\[\#1d6ef5\],
+.admin-theme-root .admin-main-surface .bg-\[\#2563eb\] {
+  background-color: var(--admin-primary, #2563eb) !important;
+}
+
+.admin-theme-root .admin-main-surface .bg-gradient-to-r.from-\[\#2563eb\],
+.admin-theme-root .admin-main-surface .bg-gradient-to-r.from-\[\#0a2558\] {
+  background-image: linear-gradient(135deg, var(--admin-primary, #2563eb), var(--admin-accent, #3b82f6)) !important;
+}
+
+.admin-theme-root .admin-main-surface .text-\[\#1d6ef5\],
+.admin-theme-root .admin-main-surface .text-\[\#2563eb\] {
+  color: var(--admin-primary, #2563eb);
+}
+
+.admin-theme-root .admin-main-surface .border-\[\#1d6ef5\],
+.admin-theme-root .admin-main-surface .border-\[\#2563eb\] {
+  border-color: var(--admin-primary, #2563eb);
+}
+
+.admin-theme-root .admin-main-surface .rounded-2xl {
+  border-radius: calc(var(--admin-radius, 8px) * 1.5);
+}
+
+.admin-theme-root .admin-main-surface .rounded-xl {
+  border-radius: var(--admin-radius, 8px);
+}
+
+.admin-theme-root .admin-main-surface .border-slate-200 {
+  border-color: rgba(203, 213, 225, var(--admin-border-opacity, 1));
+}
+
+/* Admin Dark Mode */
+.admin-theme-root.admin-theme-dark .admin-main-surface {
+  background-color: #0b1120;
+  color: #e2e8f0;
+}
+
+.admin-theme-root.admin-theme-dark header {
+  background-color: #0f172a;
+  border-color: rgba(148, 163, 184, calc(0.22 * var(--admin-border-opacity, 1)));
+  color: #f1f5f9;
+}
+
+.admin-theme-root.admin-theme-dark .admin-main-surface .bg-white {
+  background-color: #111827;
+  color: #e2e8f0;
+}
+
+.admin-theme-root.admin-theme-dark .admin-main-surface .bg-slate-50,
+.admin-theme-root.admin-theme-dark .admin-main-surface .bg-slate-50\/70,
+.admin-theme-root.admin-theme-dark .admin-main-surface .bg-slate-50\/80,
+.admin-theme-root.admin-theme-dark .admin-main-surface .bg-slate-100 {
+  background-color: #1e293b;
+}
+
+.admin-theme-root.admin-theme-dark .admin-main-surface .text-slate-900,
+.admin-theme-root.admin-theme-dark .admin-main-surface .text-slate-800,
+.admin-theme-root.admin-theme-dark .admin-main-surface .text-\[\#0a2558\] {
+  color: #f1f5f9;
+}
+
+.admin-theme-root.admin-theme-dark .admin-main-surface .text-slate-700,
+.admin-theme-root.admin-theme-dark .admin-main-surface .text-slate-600,
+.admin-theme-root.admin-theme-dark .admin-main-surface .text-slate-500 {
+  color: #cbd5e1;
+}
+
+.admin-theme-root.admin-theme-dark .admin-main-surface .border-slate-200,
+.admin-theme-root.admin-theme-dark .admin-main-surface .border-slate-100,
+.admin-theme-root.admin-theme-dark .admin-main-surface .border-slate-300 {
+  border-color: rgba(148, 163, 184, calc(0.24 * var(--admin-border-opacity, 1)));
+}
+
+.admin-theme-root.admin-theme-dark .admin-main-surface input,
+.admin-theme-root.admin-theme-dark .admin-main-surface select,
+.admin-theme-root.admin-theme-dark .admin-main-surface textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.3);
+}

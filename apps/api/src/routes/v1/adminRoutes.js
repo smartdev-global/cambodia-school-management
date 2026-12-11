@@ -58,6 +58,17 @@ import {
   studentCrud,
   listAuditLogs,
 } from '../../controllers/adminRbacSchoolController.js';
+import {
+  adminThemeSchema,
+  getActiveAdminTheme,
+  listAdminThemes,
+  createAdminTheme,
+  updateAdminTheme,
+  applyAdminTheme,
+  setDefaultAdminTheme,
+  toggleAdminThemeStatus,
+  deleteAdminTheme,
+} from '../../controllers/adminThemeController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -198,5 +209,15 @@ router.put('/rbac/users/:id', requirePermission('rbac.manage'), userCrud.update)
 router.delete('/rbac/users/:id', requirePermission('rbac.manage'), userCrud.remove);
 
 router.get('/audit-logs', requirePermission('rbac.manage'), listAuditLogs);
+
+// Admin-Only Themes & Contrast Studio
+router.get('/themes/active', getActiveAdminTheme);
+router.get('/themes', requireAnyPermission(['website.settings.manage', 'rbac.manage']), listAdminThemes);
+router.post('/themes', requireAnyPermission(['website.settings.manage', 'rbac.manage']), validateBody(adminThemeSchema), createAdminTheme);
+router.put('/themes/:id', requireAnyPermission(['website.settings.manage', 'rbac.manage']), validateBody(adminThemeSchema), updateAdminTheme);
+router.patch('/themes/:id/apply', requireAnyPermission(['website.settings.manage', 'rbac.manage']), applyAdminTheme);
+router.patch('/themes/:id/default', requireAnyPermission(['website.settings.manage', 'rbac.manage']), setDefaultAdminTheme);
+router.patch('/themes/:id/toggle', requireAnyPermission(['website.settings.manage', 'rbac.manage']), toggleAdminThemeStatus);
+router.delete('/themes/:id', requireAnyPermission(['website.settings.manage', 'rbac.manage']), deleteAdminTheme);
 
 export default router;
