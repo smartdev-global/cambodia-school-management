@@ -33,6 +33,18 @@ const nextConfig = {
         destination: `${apiOrigin}/api/v1/:path*`,
       },
       {
+        source: '/api/docs',
+        destination: `${apiOrigin}/api/docs`,
+      },
+      {
+        source: '/api/docs/:path*',
+        destination: `${apiOrigin}/api/docs/:path*`,
+      },
+      {
+        source: '/api/docs.json',
+        destination: `${apiOrigin}/api/docs.json`,
+      },
+      {
         source: '/uploads/:path*',
         destination: `${apiOrigin}/uploads/:path*`,
       },

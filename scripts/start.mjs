@@ -38,7 +38,11 @@ const apiProc = startProcess(
   'node',
   ['src/server.js'],
   path.join(rootDir, 'apps', 'api'),
-  { PORT: apiPort }
+  {
+    PORT: apiPort,
+    CORS_ORIGIN: process.env.CORS_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${webPort}`,
+    NEXT_REVALIDATE_URL: process.env.NEXT_REVALIDATE_URL || `http://127.0.0.1:${webPort}/api/revalidate`,
+  }
 );
 
 const webProc = startProcess(
@@ -46,7 +50,11 @@ const webProc = startProcess(
   'pnpm',
   ['--filter', 'web', 'start'],
   rootDir,
-  { PORT: webPort, API_PORT: apiPort }
+  {
+    PORT: webPort,
+    API_PORT: apiPort,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${webPort}`,
+  }
 );
 
 function shutdown(signal) {
