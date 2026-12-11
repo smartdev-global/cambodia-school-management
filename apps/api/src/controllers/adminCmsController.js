@@ -19,6 +19,7 @@ import {
   WebsiteSeo,
   WebsiteRevision,
   WebsitePopup,
+  StoredFile,
   AuditLog,
   TeacherStaff,
   Student,
@@ -33,6 +34,7 @@ import { logAudit } from '../middlewares/audit.js';
 import { uploadRoot } from '../middlewares/upload.js';
 import { DEFAULT_FORM_TEMPLATES, FORM_FIELD_TYPES } from '../models/WebsiteForm.js';
 import { syncCambodiaAddressesToDb } from '../utils/cambodiaAddress.js';
+import { isCloudinaryConfigured, uploadToCloudinary, deleteFromCloudinary } from '../utils/cloudinary.js';
 
 async function saveRevision(entityType, doc, userId) {
   const latest = await WebsiteRevision.findOne({ entityType, entityId: doc._id })
@@ -541,18 +543,42 @@ export const mediaCrud = createCrudHandlers({
 export async function uploadMedia(req, res, next) {
   try {
     if (!req.file) return sendError(res, 'File is required', 400);
-    const url = `/uploads/${req.file.filename}`;
+    const folder = req.body.folder || 'general';
+    let url = `/uploads/${req.file.filename}`;
+    let cloudinaryPublicId = '';
+    let resourceType = '';
+
+    if (isCloudinaryConfigured()) {
+      const uploaded = await uploadToCloudinary(req.file.buffer, {
+        mimeType: req.file.mimetype,
+        folder,
+        originalName: req.file.originalname,
+      });
+      url = uploaded.url;
+      cloudinaryPublicId = uploaded.publicId;
+      resourceType = uploaded.resourceType;
+    } else {
+      await StoredFile.create({
+        filename: req.file.filename,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        data: req.file.buffer,
+      });
+    }
+
     const media = await WebsiteMedia.create({
       filename: req.file.filename,
       originalName: req.file.originalname,
       mimeType: req.file.mimetype,
       size: req.file.size,
       url,
-      folder: req.body.folder || 'general',
+      cloudinaryPublicId,
+      resourceType,
+      folder,
       alt: { km: req.body.altKm || '', en: req.body.altEn || '' },
       createdBy: req.user?.id || null,
     });
-    await logAudit(req, 'UPLOAD', 'media', media._id, { filename: req.file.filename });
+    await logAudit(req, 'UPLOAD', 'media', media._id, { filename: req.file.filename, url });
     return sendSuccess(res, media, 'File uploaded', 201);
   } catch (err) {
     return next(err);
@@ -569,10 +595,35 @@ export async function updateMediaItem(req, res, next) {
       if (fs.existsSync(oldPath)) {
         fs.unlinkSync(oldPath);
       }
+      await StoredFile.deleteOne({ filename: media.filename });
+      if (media.cloudinaryPublicId) {
+        await deleteFromCloudinary(media.cloudinaryPublicId, media.resourceType || 'image');
+      }
+
+      if (isCloudinaryConfigured()) {
+        const uploaded = await uploadToCloudinary(req.file.buffer, {
+          mimeType: req.file.mimetype,
+          folder: req.body.folder || media.folder || 'general',
+          originalName: req.file.originalname,
+        });
+        media.url = uploaded.url;
+        media.cloudinaryPublicId = uploaded.publicId;
+        media.resourceType = uploaded.resourceType;
+      } else {
+        await StoredFile.create({
+          filename: req.file.filename,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
+          data: req.file.buffer,
+        });
+        media.url = `/uploads/${req.file.filename}`;
+        media.cloudinaryPublicId = '';
+        media.resourceType = '';
+      }
+
       media.filename = req.file.filename;
       media.mimeType = req.file.mimetype;
       media.size = req.file.size;
-      media.url = `/uploads/${req.file.filename}`;
       if (!req.body.originalName) {
         media.originalName = req.file.originalname;
       }
@@ -602,6 +653,10 @@ export async function deleteMediaFile(req, res, next) {
     const filePath = path.join(uploadRoot, media.filename);
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
+    }
+    await StoredFile.deleteOne({ filename: media.filename });
+    if (media.cloudinaryPublicId) {
+      await deleteFromCloudinary(media.cloudinaryPublicId, media.resourceType || 'image');
     }
     media.deletedAt = new Date();
     await media.save();

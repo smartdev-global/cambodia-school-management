@@ -26,6 +26,9 @@ export const env = {
   maxFileSizeMb: Number(process.env.MAX_FILE_SIZE_MB || 10),
   nextRevalidateUrl: process.env.NEXT_REVALIDATE_URL || 'http://localhost:3000/api/revalidate',
   revalidateSecret: process.env.REVALIDATE_SECRET || 'school-cms-revalidate-secret',
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
 };
 
 if (env.nodeEnv === 'production') {

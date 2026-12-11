@@ -23,6 +23,12 @@ services:
         sync: false
       - key: NEXT_REVALIDATE_URL
         sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
 
   - type: web
     name: cambodia-school-web

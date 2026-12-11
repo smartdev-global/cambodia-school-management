@@ -8,6 +8,8 @@ const websiteMediaSchema = new mongoose.Schema(
     mimeType: { type: String, required: true },
     size: { type: Number, required: true },
     url: { type: String, required: true },
+    cloudinaryPublicId: { type: String, default: '' },
+    resourceType: { type: String, default: '' },
     alt: bilingualString(false),
     folder: { type: String, default: 'general', index: true },
     ...auditFields,
