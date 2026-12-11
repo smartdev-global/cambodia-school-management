@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
+    "build": "echo API build ready",
     "start": "node src/server.js",
     "seed": "node src/seeds/seed.js",
     "test": "node --test tests/cms.integration.test.js && node --test tests/security.test.js"

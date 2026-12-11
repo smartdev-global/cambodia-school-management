@@ -12,6 +12,8 @@
     "start": "node scripts/start.mjs",
     "start:api": "pnpm --filter api start",
     "start:web": "pnpm --filter web start",
+    "deploy:api": "pnpm install --frozen-lockfile --filter api... && pnpm --filter api start",
+    "deploy:web": "pnpm install --frozen-lockfile --filter web... && pnpm --filter web build && pnpm --filter web start",
     "seed": "pnpm --filter api seed",
     "test": "pnpm --filter api test"
   }
