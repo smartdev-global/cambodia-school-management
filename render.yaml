@@ -3,6 +3,8 @@ services:
     name: cambodia-school-api
     runtime: node
     plan: free
+    branch: main
+    autoDeploy: true
     buildCommand: pnpm run build:api
     startCommand: pnpm run start:api
     healthCheckPath: /api/v1/health
@@ -26,6 +28,8 @@ services:
     name: cambodia-school-web
     runtime: node
     plan: free
+    branch: main
+    autoDeploy: true
     buildCommand: pnpm install --frozen-lockfile && pnpm run build:web
     startCommand: pnpm run start:web
     envVars:
