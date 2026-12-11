@@ -9,7 +9,7 @@
     "build": "pnpm --filter web build",
     "build:api": "pnpm install --frozen-lockfile --filter api...",
     "build:web": "pnpm --filter web build",
-    "start": "pnpm --parallel --stream start",
+    "start": "node scripts/start.mjs",
     "start:api": "pnpm --filter api start",
     "start:web": "pnpm --filter web start",
     "seed": "pnpm --filter api seed",

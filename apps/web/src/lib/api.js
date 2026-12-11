@@ -1,10 +1,21 @@
 import { cache } from 'react';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-const SERVER_API_BASE = API_BASE.replace('://localhost:', '://127.0.0.1:');
+const RAW_API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
+const SERVER_API_BASE = (RAW_API_BASE || `http://127.0.0.1:${process.env.API_PORT || '5000'}/api/v1`).replace(
+  '://localhost:',
+  '://127.0.0.1:'
+);
+
+function getApiBase() {
+  if (RAW_API_BASE) return RAW_API_BASE;
+  if (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return '/api/v1';
+  }
+  return 'http://localhost:5000/api/v1';
+}
 
 export function getApiOrigin() {
-  return API_BASE.replace(/\/api\/v1\/?$/, '');
+  return getApiBase().replace(/\/api\/v1\/?$/, '');
 }
 
 export function resolveMediaUrl(url) {
@@ -55,7 +66,7 @@ export function stripDangerousHtml(rawHtml = '') {
 }
 
 async function rawFetchPublicApi(path, tagsKey, revalidate) {
-  const base = typeof window === 'undefined' ? SERVER_API_BASE : API_BASE;
+  const base = typeof window === 'undefined' ? SERVER_API_BASE : getApiBase();
   const tags = tagsKey ? tagsKey.split(',') : ['cms'];
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -126,7 +137,7 @@ async function tryRefreshToken() {
   if (!refreshToken) return null;
 
   if (!refreshPromise) {
-    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+    refreshPromise = fetch(`${getApiBase()}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -161,7 +172,7 @@ async function executeAdminFetch(path, options = {}, _retried = false) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     credentials: 'include',
     ...options,
     headers,
