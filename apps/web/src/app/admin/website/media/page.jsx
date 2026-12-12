@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, Copy, Trash2, FileText, ExternalLink, SquarePen, X, Search } from 'lucide-react';
+import { Upload, Copy, Trash2, FileText, ExternalLink, SquarePen, X, Search, Video, Play } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
@@ -22,6 +22,7 @@ export default function MediaLibraryPage() {
   const [folderFilter, setFolderFilter] = useState('all');
   const [uploading, setUploading] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [playingVideo, setPlayingVideo] = useState(null);
   const [editName, setEditName] = useState('');
   const [editFile, setEditFile] = useState(null);
   const [editError, setEditError] = useState(false);
@@ -179,10 +180,25 @@ export default function MediaLibraryPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
           {filteredFiles.map((m) => {
             const isPdf = m.mimeType === 'application/pdf' || m.url?.toLowerCase().endsWith('.pdf');
+            const isVideo =
+              m.mimeType?.startsWith('video/') || /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(m.url || '');
             return (
               <div key={m._id} className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col shadow-xs hover:shadow-md transition">
                 {m.mimeType?.startsWith('image/') ? (
                   <img src={resolveMediaUrl(m.url)} alt={m.originalName} loading="lazy" decoding="async" className="w-full h-36 object-cover bg-slate-100" />
+                ) : isVideo ? (
+                  <button
+                    type="button"
+                    onClick={() => setPlayingVideo(m)}
+                    className="w-full h-36 bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#1d6ef5] flex flex-col items-center justify-center gap-2 text-white hover:brightness-110 transition group cursor-pointer relative"
+                  >
+                    <div className="w-12 h-12 rounded-full bg-white/15 backdrop-blur-sm border border-white/30 flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
+                      <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                      <Video className="w-3 h-3" /> Play Video
+                    </span>
+                  </button>
                 ) : isPdf ? (
                   <a
                     href={resolveMediaUrl(m.url)}
@@ -252,6 +268,51 @@ export default function MediaLibraryPage() {
       {loadingList && <LoadingSkeleton rows={4} />}
       <PaginationBar meta={meta} onPageChange={setPage} />
 
+      {/* VIDEO PLAYER MODAL */}
+      <AnimatePresence>
+        {playingVideo && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4"
+            onClick={() => setPlayingVideo(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-white/15"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 text-white">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Video className="w-4 h-4 text-[#facc15] shrink-0" />
+                  <span className="text-xs sm:text-sm font-bold truncate">{playingVideo.originalName}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPlayingVideo(null)}
+                  className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="bg-black">
+                <video
+                  src={resolveMediaUrl(playingVideo.url)}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full max-h-[75vh] mx-auto"
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* EDIT MEDIA MODAL */}
       <AnimatePresence>
         {editingItem && (
@@ -284,6 +345,13 @@ export default function MediaLibraryPage() {
                   src={resolveMediaUrl(editingItem.url)}
                   alt={editingItem.originalName}
                   className="w-full h-36 object-cover rounded-xl border border-slate-200"
+                />
+              ) : !editFile && editingItem.mimeType?.startsWith('video/') ? (
+                <video
+                  src={resolveMediaUrl(editingItem.url)}
+                  controls
+                  playsInline
+                  className="w-full h-40 rounded-xl border border-slate-200 bg-black"
                 />
               ) : !editFile && editingItem.mimeType === 'application/pdf' ? (
                 <div className="flex items-center gap-3 p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80">

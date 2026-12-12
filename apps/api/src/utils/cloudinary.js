@@ -63,3 +63,37 @@ export async function deleteFromCloudinary(publicId, resourceType = 'image') {
     body,
   }).catch(() => {});
 }
+
+export async function fetchSignedCloudinaryPdf(secureUrl = '') {
+  if (!isCloudinaryConfigured()) return null;
+  const prefix = `https://res.cloudinary.com/${env.cloudinaryCloudName}/`;
+  if (!String(secureUrl).startsWith(prefix)) return null;
+
+  const match = String(secureUrl).match(
+    new RegExp(`^https://res\\.cloudinary\\.com/${env.cloudinaryCloudName}/(raw|image)/upload/(?:v\\d+/)?(.+)$`)
+  );
+  if (!match) return null;
+
+  const resourceType = match[1];
+  const publicId = decodeURIComponent(match[2].split('?')[0]);
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = signParams({ public_id: publicId, timestamp, type: 'upload' }, env.cloudinaryApiSecret);
+
+  const params = new URLSearchParams({
+    public_id: publicId,
+    type: 'upload',
+    timestamp: String(timestamp),
+    api_key: env.cloudinaryApiKey,
+    signature,
+  });
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/${resourceType}/download?${params.toString()}`;
+  const res = await fetch(endpoint);
+  if (!res.ok) return null;
+
+  const buffer = Buffer.from(await res.arrayBuffer());
+  return {
+    buffer,
+    contentType: res.headers.get('content-type') || 'application/pdf',
+  };
+}

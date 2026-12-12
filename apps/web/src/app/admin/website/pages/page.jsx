@@ -553,14 +553,14 @@ export default function PageManagementPage() {
               placeholder="Search pages by title or slug..."
               className="w-full max-w-sm rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
-            {hasPermission('website.page.create') && (
+            {/* {hasPermission('website.page.create') && (
               <button
                 onClick={openCreate}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0a2558] text-white text-xs font-bold hover:bg-[#13387d] cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> New Page
               </button>
-            )}
+            )} */}
           </div>
 
           <ErrorBanner message={errorMsg} onRetry={loadPages} />

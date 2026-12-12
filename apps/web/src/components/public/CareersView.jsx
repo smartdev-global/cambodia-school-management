@@ -357,29 +357,107 @@ export function CareersView({ jobs = [], seo = null }) {
 
             {trackError && <p className="text-xs text-rose-600 font-semibold mt-3">{trackError}</p>}
 
-            {trackResult && (
-              <div className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs text-slate-500 font-semibold">{trackResult.applicationCode}</div>
-                  <div className="text-sm font-bold text-[#0a2558]">
-                    {trackResult.fullName} — {trackResult.jobTitle}
+            {trackResult && (() => {
+              const pipelineSteps = [
+                { key: 'submitted', en: 'Submitted', km: 'ដាក់ពាក្យ' },
+                { key: 'screening', en: 'Screening', km: 'ពិនិត្យ' },
+                { key: 'interview_scheduled', en: 'Interview', km: 'សម្ភាសន៍' },
+                { key: 'demo_teaching', en: 'Demo Class', km: 'បង្រៀនសាក' },
+                { key: 'offered', en: 'Offer', km: 'ផ្តល់ការងារ' },
+                { key: 'hired', en: 'Hired', km: 'ជ្រើសរើស' },
+              ];
+              const isRejected = trackResult.status === 'rejected';
+              const activeIdx = pipelineSteps.findIndex((s) => s.key === trackResult.status);
+              const badge = STATUS_LABELS[trackResult.status] || STATUS_LABELS.submitted;
+
+              return (
+                <div className="mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5 sm:p-6 shadow-sm space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200/80">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#0a2558]/5 border border-[#0a2558]/15 font-mono text-xs font-extrabold text-[#1d6ef5]">
+                          {trackResult.applicationCode}
+                        </span>
+                        {trackResult.createdAt && (
+                          <span className="text-[11px] text-slate-400">
+                            {lang === 'km' ? 'បានដាក់ពាក្យ៖ ' : 'Applied: '}
+                            {formatDate(trackResult.createdAt, lang)}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base sm:text-lg font-extrabold text-[#0a2558]">
+                        {trackResult.fullName}
+                      </h3>
+                      <p className="text-xs sm:text-sm font-medium text-slate-600 flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5 text-[#1d6ef5] shrink-0" />
+                        <span>{trackResult.jobTitle}</span>
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border shadow-xs ${badge.cls}`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {t(badge, lang)}
+                    </span>
                   </div>
+
+                  {/* Pipeline Progress Bar */}
+                  {!isRejected ? (
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {pipelineSteps.map((s, idx) => {
+                        const completed = activeIdx > idx;
+                        const current = activeIdx === idx;
+                        return (
+                          <div key={s.key} className="flex flex-col items-center text-center gap-1.5">
+                            <div
+                              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 transition ${
+                                current
+                                  ? 'bg-[#1d6ef5] border-[#1d6ef5] text-white shadow-md ring-4 ring-[#1d6ef5]/15'
+                                  : completed
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'bg-white border-slate-200 text-slate-400'
+                              }`}
+                            >
+                              {completed ? '✓' : idx + 1}
+                            </div>
+                            <span
+                              className={`text-[11px] font-bold leading-tight ${
+                                current ? 'text-[#0a2558]' : completed ? 'text-emerald-700' : 'text-slate-400'
+                              }`}
+                            >
+                              {lang === 'km' ? s.km : s.en}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700 font-medium">
+                      {lang === 'km'
+                        ? 'សូមអរគុណសម្រាប់ការដាក់ពាក្យ។ សូមតាមដានឱកាសការងារថ្មីៗនាពេលខាងមុខ។'
+                        : 'Thank you for applying. While you were not selected for this role, please watch for future openings.'}
+                    </div>
+                  )}
+
+                  {/* Scheduled Interview Callout */}
                   {trackResult.interviewDate && (
-                    <div className="text-xs text-amber-700 mt-1">
-                      Interview: {formatDate(trackResult.interviewDate, lang)}
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                        <Calendar className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                          {lang === 'km' ? 'កាលបរិច្ឆេទសម្ភាសន៍ / បង្រៀនសាកល្បង' : 'Scheduled Interview / Demo Date'}
+                        </div>
+                        <div className="text-sm font-extrabold text-amber-900">
+                          {formatDate(trackResult.interviewDate, lang)}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
-                    (STATUS_LABELS[trackResult.status] || STATUS_LABELS.submitted).cls
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {t(STATUS_LABELS[trackResult.status] || STATUS_LABELS.submitted, lang)}
-                </span>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       </div>

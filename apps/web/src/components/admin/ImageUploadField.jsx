@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Upload, FolderOpen, X, FileText, Image as ImageIcon } from 'lucide-react';
+import { Upload, FolderOpen, X, FileText, Image as ImageIcon, Video } from 'lucide-react';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -219,6 +219,11 @@ export function ImageUploadField({
                   >
                     {m.mimeType?.startsWith('image/') ? (
                       <img src={resolveMediaUrl(m.url)} alt={m.originalName} className="w-full h-24 object-cover rounded-lg mb-1.5" />
+                    ) : m.mimeType?.startsWith('video/') || /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(m.url || '') ? (
+                      <div className="w-full h-24 bg-gradient-to-br from-[#0a2558] to-[#1d6ef5] rounded-lg flex flex-col items-center justify-center gap-1 mb-1.5">
+                        <Video className="w-6 h-6 text-white" />
+                        <span className="px-1.5 py-0.5 rounded bg-white/20 text-white text-[9px] font-extrabold uppercase">VIDEO</span>
+                      </div>
                     ) : m.mimeType === 'application/pdf' || m.url?.toLowerCase().endsWith('.pdf') ? (
                       <div className="w-full h-24 bg-rose-50 border border-rose-100 rounded-lg flex flex-col items-center justify-center gap-1 mb-1.5">
                         <FileText className="w-6 h-6 text-rose-600" />

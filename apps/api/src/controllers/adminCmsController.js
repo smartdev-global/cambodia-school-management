@@ -548,7 +548,7 @@ export async function uploadMedia(req, res, next) {
     let cloudinaryPublicId = '';
     let resourceType = '';
 
-    if (isCloudinaryConfigured()) {
+    if (isCloudinaryConfigured() && req.file.mimetype !== 'application/pdf') {
       try {
         const uploaded = await uploadToCloudinary(req.file.buffer, {
           mimeType: req.file.mimetype,
@@ -610,7 +610,7 @@ export async function updateMediaItem(req, res, next) {
         await deleteFromCloudinary(media.cloudinaryPublicId, media.resourceType || 'image');
       }
 
-      if (isCloudinaryConfigured()) {
+      if (isCloudinaryConfigured() && req.file.mimetype !== 'application/pdf') {
         try {
           const uploaded = await uploadToCloudinary(req.file.buffer, {
             mimeType: req.file.mimetype,

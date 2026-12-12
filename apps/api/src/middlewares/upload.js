@@ -81,24 +81,7 @@ function matchesMagicBytes(buf, mime) {
   }
 }
 
-function readHeaderBytes(filePath, length = 16) {
-  const fd = fs.openSync(filePath, 'r');
-  try {
-    const buffer = Buffer.alloc(length);
-    const bytesRead = fs.readSync(fd, buffer, 0, length, 0);
-    return buffer.subarray(0, bytesRead);
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadRoot),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, '');
-    cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
-  },
-});
+const storage = multer.memoryStorage();
 
 const rawMulter = multer({
   storage,
@@ -120,16 +103,16 @@ export const uploadMiddleware = {
       if (err) return next(err);
       if (!req.file) return next();
       try {
-        const header = readHeaderBytes(req.file.path, 16);
+        const header = req.file.buffer.subarray(0, 16);
         if (!matchesMagicBytes(header, req.file.mimetype)) {
-          fs.unlink(req.file.path, () => {});
           const sigErr = new Error('File content does not match its declared file type');
           sigErr.statusCode = 400;
           return next(sigErr);
         }
+        const ext = path.extname(req.file.originalname || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
+        req.file.filename = `${Date.now()}-${crypto.randomUUID()}${ext}`;
         return next();
       } catch (readErr) {
-        fs.unlink(req.file.path, () => {});
         return next(readErr);
       }
     });

@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import { swaggerSpec } from './config/swagger.js';
 import { apiLimiter } from './middlewares/rateLimit.js';
 import { uploadRoot } from './middlewares/upload.js';
+import { StoredFile } from './models/index.js';
 import { notFoundHandler, errorHandler } from './middlewares/errorHandler.js';
 import v1Routes from './routes/v1/index.js';
 
@@ -40,11 +41,54 @@ export function createApp() {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         const ext = path.extname(filePath).toLowerCase();
         if (ext === '.pdf') {
-          res.setHeader('Content-Disposition', 'attachment');
+          res.setHeader('Content-Disposition', 'inline');
         }
       },
     })
   );
+  app.get('/uploads/:filename', async (req, res, next) => {
+    try {
+      const file = await StoredFile.findOne({ filename: req.params.filename }).lean();
+      if (!file || !file.data) return next();
+
+      const buf = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data.buffer || file.data);
+      const total = buf.length;
+
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
+      if (path.extname(file.filename).toLowerCase() === '.pdf') {
+        res.removeHeader('X-Frame-Options');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors *");
+        const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+        res.setHeader('Content-Disposition', `${disposition}; filename="${file.filename}"`);
+      }
+
+      const range = req.headers.range;
+      if (range) {
+        const match = range.match(/bytes=(\d*)-(\d*)/);
+        if (match) {
+          const start = match[1] ? parseInt(match[1], 10) : 0;
+          const end = match[2] ? Math.min(parseInt(match[2], 10), total - 1) : total - 1;
+          if (start >= total || start > end) {
+            return res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+          }
+          const chunk = buf.subarray(start, end + 1);
+          res.status(206);
+          res.setHeader('Accept-Ranges', 'bytes');
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+          res.setHeader('Content-Length', chunk.length);
+          return res.send(chunk);
+        }
+      }
+
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Content-Length', total);
+      return res.send(buf);
+    } catch (err) {
+      return next(err);
+    }
+  });
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   app.get('/api/docs.json', (_req, res) => res.json(swaggerSpec));
 

@@ -7,7 +7,7 @@ const cspDirectives = [
   "media-src 'self' data: blob: https: http:",
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 https:",
-  "frame-src 'self' https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://maps.google.com https://www.google.com https://*.openstreetmap.org",
+  "frame-src 'self' blob: http://localhost:5000 http://127.0.0.1:5000 https://res.cloudinary.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://maps.google.com https://www.google.com https://*.openstreetmap.org",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
