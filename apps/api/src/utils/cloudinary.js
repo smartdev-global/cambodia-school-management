@@ -75,12 +75,21 @@ export async function fetchSignedCloudinaryPdf(secureUrl = '') {
   if (!match) return null;
 
   const resourceType = match[1];
-  const publicId = decodeURIComponent(match[2].split('?')[0]);
+  let publicId = decodeURIComponent(match[2].split('?')[0]);
   const timestamp = Math.floor(Date.now() / 1000);
-  const signature = signParams({ public_id: publicId, timestamp, type: 'upload' }, env.cloudinaryApiSecret);
+
+  const signPayload = { public_id: publicId, timestamp, type: 'upload' };
+  if (resourceType === 'image' && /\.pdf$/i.test(publicId)) {
+    publicId = publicId.replace(/\.pdf$/i, '');
+    signPayload.public_id = publicId;
+    signPayload.format = 'pdf';
+  }
+
+  const signature = signParams(signPayload, env.cloudinaryApiSecret);
 
   const params = new URLSearchParams({
     public_id: publicId,
+    ...(signPayload.format ? { format: signPayload.format } : {}),
     type: 'upload',
     timestamp: String(timestamp),
     api_key: env.cloudinaryApiKey,
