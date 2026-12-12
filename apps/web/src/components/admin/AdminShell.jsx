@@ -59,85 +59,64 @@ import { isValidEmail } from '@/lib/validators';
 const SIDEBAR_MENUS = [
   {
     id: 'overview',
-    label: 'Website Overview',
+    label: 'Dashboard',
     labelKm: 'ទិដ្ឋភាពទូទៅ',
     href: '/admin/website',
     icon: LayoutDashboard,
     perm: 'website.view',
   },
   {
-    id: 'structure',
-    label: 'Website Structure',
-    labelKm: 'រចនាសម្ព័ន្ធគេហទំព័រ',
+    id: 'school',
+    label: 'School & Admissions',
+    labelKm: 'គ្រប់គ្រងសាលា និងការចុះឈ្មោះ',
+    icon: School,
+    children: [
+      { label: 'Students', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
+      { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសគ្រូបច្ចេកវិទ្យា', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage', badgeKey: 'newCareerApplications' },
+      { label: 'Admissions & Inquiries', labelKm: 'ពាក្យស្នើសុំ និងសំណើ', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage', badgeKey: 'newInquiries' },
+    ],
+  },
+  {
+    id: 'website',
+    label: 'Website Builder',
+    labelKm: 'រចនាគេហទំព័រ',
     icon: Layers,
     children: [
-      { label: 'Menu Management', labelKm: 'គ្រប់គ្រងម៉ឺនុយ', href: '/admin/website/menus', icon: MenuIcon, perm: 'website.menu.view' },
-      { label: 'Page Management', labelKm: 'គ្រប់គ្រងទំព័រ', href: '/admin/website/pages', icon: FileText, perm: 'website.page.view' },
       { label: 'Homepage Builder', labelKm: 'រចនាទំព័រដើម', href: '/admin/website/homepage', icon: LayoutTemplate, perm: 'website.view' },
-      { label: 'Banner Management', labelKm: 'គ្រប់គ្រងបដា', href: '/admin/website/banners', icon: ImageIcon, perm: 'website.view' },
-      { label: 'Ads Pop-ups', labelKm: 'ផ្ទាំងផ្សាយពាណិជ្ជកម្ម Pop-up', href: '/admin/website/popups', icon: Megaphone, perm: 'website.view' },
+      { label: 'Pages', labelKm: 'ទំព័រ', href: '/admin/website/pages', icon: FileText, perm: 'website.page.view' },
+      { label: 'Navigation Menus', labelKm: 'ម៉ឺនុយគេហទំព័រ', href: '/admin/website/menus', icon: MenuIcon, perm: 'website.menu.view' },
+      { label: 'Banners', labelKm: 'បដាផ្សាយ', href: '/admin/website/banners', icon: ImageIcon, perm: 'website.view' },
+      { label: 'Ads Pop-ups', labelKm: 'ផ្ទាំងផ្សាយ Pop-up', href: '/admin/website/popups', icon: Megaphone, perm: 'website.view' },
     ],
   },
   {
     id: 'content',
     label: 'Content & Media',
-    labelKm: 'មាតិកា និងរូបភាព',
+    labelKm: 'មាតិកា និងឯកសារ',
     icon: PenTool,
     children: [
-      { label: 'Category Management', labelKm: 'គ្រប់គ្រងប្រភេទ', href: '/admin/website/categories', icon: FolderTree, perm: 'website.view' },
-      { label: 'Content Management', labelKm: 'គ្រប់គ្រងអត្ថបទ', href: '/admin/website/contents', icon: Newspaper, perm: 'website.view' },
-      { label: 'News & Events', labelKm: 'ព័ត៌មាន និងព្រឹត្តិការណ៍', href: '/admin/website/events', icon: CalendarDays, perm: 'website.view' },
-      { label: 'Gallery Management', labelKm: 'កម្រងរូបភាព និងវីដេអូ', href: '/admin/website/galleries', icon: Images, perm: 'website.view' },
+      { label: 'Articles & News', labelKm: 'អត្ថបទ និងព័ត៌មាន', href: '/admin/website/contents', icon: Newspaper, perm: 'website.view' },
+      { label: 'Categories', labelKm: 'ប្រភេទមាតិកា', href: '/admin/website/categories', icon: FolderTree, perm: 'website.view' },
+      { label: 'Events', labelKm: 'ព្រឹត្តិការណ៍', href: '/admin/website/events', icon: CalendarDays, perm: 'website.view' },
+      { label: 'Galleries', labelKm: 'កម្រងរូបភាព និងវីដេអូ', href: '/admin/website/galleries', icon: Images, perm: 'website.view' },
       { label: 'Media Library', labelKm: 'បណ្ណាល័យឯកសារ', href: '/admin/website/media', icon: FolderOpen, perm: 'website.view' },
-      { label: 'Document Management', labelKm: 'គ្រប់គ្រងឯកសារទាញយក', href: '/admin/website/documents', icon: FileSpreadsheet, perm: 'website.view' },
+      { label: 'Documents', labelKm: 'ឯកសារទាញយក', href: '/admin/website/documents', icon: FileSpreadsheet, perm: 'website.view' },
     ],
   },
   {
-    id: 'inquiries-seo',
-    label: 'Inquiries & Settings',
-    labelKm: 'សំណើ និងការកំណត់',
+    id: 'system',
+    label: 'System & Settings',
+    labelKm: 'ប្រព័ន្ធ និងការកំណត់',
     icon: Sliders,
     children: [
-      { label: 'Contact Inquiries', labelKm: 'សំណើទំនាក់ទំនង', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage', badgeKey: 'newInquiries' },
-      { label: 'Dynamic Forms', labelKm: 'ទម្រង់បែបបទ', href: '/admin/website/forms', icon: ClipboardList, perm: 'website.inquiries.manage' },
-      { label: 'SEO Management', labelKm: 'ការកំណត់ SEO', href: '/admin/website/seo', icon: SearchCheck, perm: 'website.seo.manage' },
       { label: 'Website Settings', labelKm: 'ការកំណត់គេហទំព័រ', href: '/admin/website/settings', icon: Settings, perm: 'website.settings.manage' },
+      { label: 'SEO Management', labelKm: 'ការកំណត់ SEO', href: '/admin/website/seo', icon: SearchCheck, perm: 'website.seo.manage' },
+      { label: 'Dynamic Forms', labelKm: 'ទម្រង់បែបបទ', href: '/admin/website/forms', icon: ClipboardList, perm: 'website.inquiries.manage' },
+      { label: 'Admin Themes', labelKm: 'ផ្ទាំងពណ៌ Admin', href: '/admin/themes', icon: Palette, perm: 'website.settings.manage' },
+      { label: 'Roles & Permissions', labelKm: 'តួនាទី និងសិទ្ធិ', href: '/admin/rbac', icon: ShieldCheck, perm: 'rbac.manage' },
+      { label: 'Audit Logs', labelKm: 'កំណត់ត្រាសុវត្ថិភាព', href: '/admin/audit-logs', icon: KeyRound, perm: 'rbac.manage' },
     ],
-  },
-  {
-    id: 'school',
-    label: 'School Management',
-    labelKm: 'គ្រប់គ្រងសាលា',
-    icon: School,
-    children: [
-      { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
-      { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសបុគ្គលិកបច្ចេកវិទ្យា', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage' },
-      { label: 'Students (Private)', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
-    ],
-  },
-  {
-    id: 'rbac',
-    label: 'Roles & Permissions',
-    labelKm: 'តួនាទី និងសិទ្ធិ',
-    href: '/admin/rbac',
-    icon: ShieldCheck,
-    perm: 'rbac.manage',
-  },
-  {
-    id: 'audit-logs',
-    label: 'Security Audit Logs',
-    labelKm: 'កំណត់ត្រាសុវត្ថិភាព',
-    href: '/admin/audit-logs',
-    icon: KeyRound,
-    perm: 'rbac.manage',
-  },
-  {
-    id: 'themes',
-    label: 'Themes',
-    labelKm: 'ផ្ទាំងពណ៌ Admin',
-    href: '/admin/themes',
-    icon: Palette,
-    perm: 'website.settings.manage',
   },
 ];
 
@@ -159,6 +138,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(() => findActiveParentId(pathname));
   const [newInquiriesCount, setNewInquiriesCount] = useState(0);
+  const [newCareersCount, setNewCareersCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -174,13 +154,22 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [quickOpen, setQuickOpen] = useState(false);
 
   useEffect(() => {
-    if (!user || !hasPermission('website.inquiries.manage')) return;
-    adminFetch('/admin/website/inquiries?status=new&limit=1')
-      .then((res) => {
-        const total = res.meta?.total ?? (res.data?.length || 0);
-        setNewInquiriesCount(total);
-      })
-      .catch(() => {});
+    if (!user) return;
+    if (hasPermission('website.inquiries.manage')) {
+      adminFetch('/admin/website/inquiries?status=new&limit=1')
+        .then((res) => {
+          const total = res.meta?.total ?? (res.data?.length || 0);
+          setNewInquiriesCount(total);
+        })
+        .catch(() => {});
+    }
+    if (hasPermission('school.careers.manage')) {
+      adminFetch('/admin/school/careers/overview')
+        .then((res) => {
+          setNewCareersCount(res.data?.newApplications || 0);
+        })
+        .catch(() => {});
+    }
   }, [user]);
 
   useEffect(() => {
@@ -428,6 +417,11 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                                 {newInquiriesCount}
                               </span>
                             )}
+                            {sub.badgeKey === 'newCareerApplications' && newCareersCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
+                                {newCareersCount}
+                              </span>
+                            )}
                           </Link>
                         );
                       })}
@@ -467,6 +461,11 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                             {sub.badgeKey === 'newInquiries' && newInquiriesCount > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
                                 {newInquiriesCount}
+                              </span>
+                            )}
+                            {sub.badgeKey === 'newCareerApplications' && newCareersCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
+                                {newCareersCount}
                               </span>
                             )}
                           </Link>

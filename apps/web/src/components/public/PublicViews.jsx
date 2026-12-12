@@ -4,16 +4,15 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, MapPin, FileDown, ArrowLeft, Award, Search, X, Images, Video, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, MapPin, FileDown, Eye, ArrowLeft, Award, Search, X, Images, Video, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
-import { t, resolveMediaUrl, resolveVideoEmbed, stripDangerousHtml } from '@/lib/api';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { t, getApiBase, resolveMediaUrl, resolveVideoEmbed, stripDangerousHtml, getAttachmentUrl } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { Reveal } from './Motion';
 import { ContentBlocksView } from './ContentBlocksView';
 import { useMenuBanner } from './PublicShell';
+import { FilePreviewModal } from '@/components/shared/FilePreviewModal';
 
 function PageBanner({ title, subtitle, backgroundImage = '' }) {
   const resolvedBanner = useMenuBanner(backgroundImage);
@@ -313,7 +312,7 @@ export function EventDetailView({ event }) {
     e.preventDefault();
     setRsvpSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/public/inquiries`, {
+      const res = await fetch(`${getApiBase()}/public/inquiries`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -710,6 +709,7 @@ export function DocumentsView({ docs = [], seo = null }) {
   const { lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const categories = Array.from(new Set(docs.map((d) => d.category).filter(Boolean)));
   const filteredDocs = docs.filter((d) => {
@@ -782,20 +782,35 @@ export function DocumentsView({ docs = [], seo = null }) {
                     <h2 className="font-bold text-slate-900 mt-1.5">{t(d.title, lang)}</h2>
                     <p className="text-xs text-slate-500 mt-1">{t(d.description, lang)}</p>
                   </div>
-                  <a
-                    href={resolveMediaUrl(d.fileUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-semibold transition"
-                  >
-                  <FileDown className="w-4 h-4" /> {lang === 'km' ? 'ទាញយក' : 'Download'}
-                  </a>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewDoc({
+                          url: d.fileUrl,
+                          name: t(d.title, lang) || d.fileName || 'document.pdf',
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4 text-[#1d6ef5]" /> {lang === 'km' ? 'មើល' : 'View'}
+                    </button>
+                    <a
+                      href={getAttachmentUrl(d.fileUrl, t(d.title, lang) || 'document.pdf', true)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-semibold transition"
+                    >
+                      <FileDown className="w-4 h-4" /> {lang === 'km' ? 'ទាញយក' : 'Download'}
+                    </a>
+                  </div>
                 </div>
               ))
             )}
           </div>
         </Reveal>
       </div>
+      <FilePreviewModal file={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 }

@@ -31,6 +31,7 @@ import {
   Palette,
   ShieldCheck,
   Calculator,
+  Briefcase,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AdminCard, AdminCounter } from '@/components/admin/AdminMotion';
@@ -142,6 +143,17 @@ export default function WebsiteOverviewPage() {
       points: '0,18 18,21 34,13 52,17 70,10 88,7',
       perm: 'website.inquiries.manage',
     },
+    {
+      label: 'Open Tech Jobs',
+      value: stats.openJobs ?? 0,
+      badge: `${stats.newCareerApplications ?? 0} new apps`,
+      icon: Briefcase,
+      href: '/admin/school/careers',
+      iconBg: 'bg-purple-600 text-white',
+      sparkColor: '#9333ea',
+      points: '0,22 18,18 34,16 52,12 70,10 88,5',
+      perm: 'school.careers.manage',
+    },
   ].filter((c) => !c.perm || hasPermission(c.perm));
 
   const quickActions = [
@@ -165,6 +177,13 @@ export default function WebsiteOverviewPage() {
       icon: CalendarDays,
       tileBg: 'bg-indigo-50 text-indigo-600 border-indigo-100',
       perm: 'website.content.create',
+    },
+    {
+      label: 'Post Tech Job',
+      href: '/admin/school/careers',
+      icon: Briefcase,
+      tileBg: 'bg-purple-50 text-purple-600 border-purple-100',
+      perm: 'school.careers.manage',
     },
     {
       label: 'Enroll Student',

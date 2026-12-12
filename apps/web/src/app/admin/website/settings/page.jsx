@@ -9,6 +9,7 @@ import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail, isValidPhone } from '@/lib/validators';
 import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
+import { LoadingSkeleton } from '@/components/admin/AdminUi';
 
 const DEFAULT_THEME = {
   preset: 'navy-gold',
@@ -68,6 +69,7 @@ const THEME_PRESETS = [
 export default function WebsiteSettingsPage() {
   const { toast } = useToast();
   const [showErrors, setShowErrors] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
     schoolName: { km: '', en: '' },
     tagline: { km: '', en: '' },
@@ -101,7 +103,8 @@ export default function WebsiteSettingsPage() {
           }));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const save = async (e) => {
@@ -130,6 +133,11 @@ export default function WebsiteSettingsPage() {
 
   return (
     <AdminShell title="Website Settings & Footer" subtitle="Configure school branding, contact info, social links, and footer">
+      {loading ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-6">
+          <LoadingSkeleton rows={6} />
+        </div>
+      ) : (
       <form noValidate onSubmit={save} className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
         <BilingualInput label="School Name" required showError={showErrors} value={form.schoolName} onChange={(schoolName) => setForm({ ...form, schoolName })} />
         <BilingualInput label="Tagline" value={form.tagline} onChange={(tagline) => setForm({ ...form, tagline })} />
@@ -577,6 +585,7 @@ export default function WebsiteSettingsPage() {
           <Save className="w-4 h-4" /> Save Settings
         </button>
       </form>
+      )}
     </AdminShell>
   );
 }

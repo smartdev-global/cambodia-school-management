@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { Plus, ArrowUp, ArrowDown, Trash2, SquarePen, Eye, EyeOff, GripVertical } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
-import { StatusBadge, ConfirmModal } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -42,8 +42,10 @@ export default function MenuManagementPage() {
   const [locationFilter, setLocationFilter] = useState('header');
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
+  const [loadingList, setLoadingList] = useState(true);
 
   const loadData = async () => {
+    setLoadingList(true);
     try {
       const [mRes, pRes, cRes, fRes] = await Promise.all([
         adminFetch('/admin/website/menus?limit=100'),
@@ -57,6 +59,8 @@ export default function MenuManagementPage() {
       setFormsList(fRes.data || []);
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -97,6 +101,8 @@ export default function MenuManagementPage() {
       loadData();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -115,6 +121,8 @@ export default function MenuManagementPage() {
       loadData();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -154,6 +162,8 @@ export default function MenuManagementPage() {
       loadData();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -166,6 +176,8 @@ export default function MenuManagementPage() {
       loadData();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -391,6 +403,9 @@ export default function MenuManagementPage() {
             <span className="text-xs text-slate-500">{filtered.length} items</span>
           </div>
 
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : (
           <div className="divide-y divide-slate-100">
             {filtered.map((item, idx) => (
               <div
@@ -473,6 +488,7 @@ export default function MenuManagementPage() {
               </div>
             ))}
           </div>
+          )}
         </div>
       </div>
 

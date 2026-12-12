@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, SquarePen, Search, Save, FileText, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, SquarePen, Search, Save, FileText, ExternalLink, Eye } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
-import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { FilePreviewModal } from '@/components/shared/FilePreviewModal';
+import { adminFetch, getAttachmentUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -28,11 +29,18 @@ export default function DocumentManagementPage() {
   const [form, setForm] = useState(INITIAL);
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [loadingList, setLoadingList] = useState(true);
 
   const load = async () => {
-    const res = await adminFetch('/admin/website/documents?limit=50');
-    setDocs(res.data || []);
+    setLoadingList(true);
+    try {
+      const res = await adminFetch('/admin/website/documents?limit=50');
+      setDocs(res.data || []);
+    } finally {
+      setLoadingList(false);
+    }
   };
   useEffect(() => { load().catch(() => {}); }, []);
 
@@ -153,7 +161,9 @@ export default function DocumentManagementPage() {
             </div>
           </div>
 
-          {filteredDocs.length === 0 ? (
+          {loadingList ? (
+            <LoadingSkeleton rows={4} />
+          ) : filteredDocs.length === 0 ? (
             <EmptyState title="No documents found" subtitle="Upload a PDF or image document on the left." />
           ) : (
             <div className="divide-y divide-slate-100">
@@ -173,15 +183,30 @@ export default function DocumentManagementPage() {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <StatusBadge status={d.status} />
                     {d.fileUrl && (
-                      <a
-                        href={resolveMediaUrl(d.fileUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Open document"
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewDoc({
+                              url: d.fileUrl,
+                              name: d.title?.en || d.fileUrl.split('/').pop() || 'document.pdf',
+                            })
+                          }
+                          title="View document"
+                          className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-600 transition cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <a
+                          href={getAttachmentUrl(d.fileUrl, d.title?.en || 'document.pdf', false)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Open document"
+                          className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </>
                     )}
                     {canManage && (
                       <>
@@ -227,6 +252,8 @@ export default function DocumentManagementPage() {
           load();
         }}
       />
+
+      <FilePreviewModal file={previewDoc} onClose={() => setPreviewDoc(null)} />
     </AdminShell>
   );
 }

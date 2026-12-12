@@ -4,10 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Send } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
-import { t } from '@/lib/api';
+import { t, getApiBase } from '@/lib/api';
 import { isValidEmail, isValidPhone } from '@/lib/validators';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 
 const FALLBACK_SCHEMAS = {
   contact: {
@@ -66,7 +64,7 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
       return;
     }
     let cancelled = false;
-    fetch(`${API_BASE}/public/forms/${encodeURIComponent(targetSlug)}`)
+    fetch(`${getApiBase()}/public/forms/${encodeURIComponent(targetSlug)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (!cancelled && json?.data) setSchema(json.data);
@@ -137,7 +135,7 @@ export function InquiryForm({ type = 'contact', formSlug = '', initialSchema = n
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/public/inquiries`, {
+      const res = await fetch(`${getApiBase()}/public/inquiries`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

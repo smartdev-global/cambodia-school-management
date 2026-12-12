@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
+import { LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -51,6 +52,7 @@ export default function AdsPopupsPage() {
   const [events, setEvents] = useState([]);
   const [formsList, setFormsList] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
 
@@ -72,6 +74,7 @@ export default function AdsPopupsPage() {
   };
 
   const loadAll = async (preserveSelection = false) => {
+    setLoadingList(true);
     try {
       const [popRes, pageRes, contRes, evRes, formRes] = await Promise.all([
         adminFetch('/admin/website/popups?limit=100'),
@@ -92,6 +95,8 @@ export default function AdsPopupsPage() {
       }
     } catch (err) {
       toast.error(err.message || 'Failed to load pop-up ads');
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -214,6 +219,11 @@ export default function AdsPopupsPage() {
       title="Ads Pop-ups Management"
       subtitle="Configure promotional pop-up overlays displayed on targeted website sections"
     >
+      {loadingList ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <LoadingSkeleton rows={6} />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* LEFT: LIVE MOBILE POP-UP PREVIEW */}
         <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center">
@@ -486,6 +496,7 @@ export default function AdsPopupsPage() {
           </div>
         </form>
       </div>
+      )}
     </AdminShell>
   );
 }

@@ -5,7 +5,7 @@ import { Plus, Trash2, Image as ImageIcon, Video, SquarePen, Save, X } from 'luc
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -24,10 +24,16 @@ export default function GalleryManagementPage() {
   const [itemForm, setItemForm] = useState(INITIAL_ITEM);
   const [editingItemId, setEditingItemId] = useState(null);
   const [itemShowErrors, setItemShowErrors] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
 
   const load = async () => {
-    const res = await adminFetch('/admin/website/galleries?limit=50');
-    setGalleries(res.data || []);
+    setLoadingList(true);
+    try {
+      const res = await adminFetch('/admin/website/galleries?limit=50');
+      setGalleries(res.data || []);
+    } finally {
+      setLoadingList(false);
+    }
   };
   useEffect(() => { load().catch(() => {}); }, []);
 
@@ -171,7 +177,9 @@ export default function GalleryManagementPage() {
               <h2 className="text-sm font-bold text-slate-900">Albums ({galleries.length})</h2>
               <span className="text-[11px] text-slate-400">Select an album to add or edit items</span>
             </div>
-            {galleries.length === 0 ? (
+            {loadingList ? (
+              <LoadingSkeleton rows={4} />
+            ) : galleries.length === 0 ? (
               <EmptyState title="No gallery albums yet" subtitle="Create a photo or video album on the left." />
             ) : (
               <div className="divide-y divide-slate-100">
@@ -266,13 +274,22 @@ export default function GalleryManagementPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => { setSelected(null); cancelEditItem(); }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" /> Close
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleItemSubmit}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" /> {editingItemId ? 'Save Changes' : 'Save Item'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSelected(null); cancelEditItem(); }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" /> Close
+                  </button>
+                </div>
               </div>
 
               <form

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, SquarePen, Search, Save, Globe } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
-import { ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -23,10 +23,16 @@ export default function SeoManagementPage() {
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [loadingList, setLoadingList] = useState(true);
 
   const load = async () => {
-    const res = await adminFetch('/admin/website/seo?limit=50');
-    setItems(res.data || []);
+    setLoadingList(true);
+    try {
+      const res = await adminFetch('/admin/website/seo?limit=50');
+      setItems(res.data || []);
+    } finally {
+      setLoadingList(false);
+    }
   };
   useEffect(() => { load().catch(() => {}); }, []);
 
@@ -143,7 +149,9 @@ export default function SeoManagementPage() {
             </div>
           </div>
 
-          {filteredItems.length === 0 ? (
+          {loadingList ? (
+            <LoadingSkeleton rows={4} />
+          ) : filteredItems.length === 0 ? (
             <EmptyState title="No SEO rules found" subtitle="Add an SEO rule on the left to customize search metadata." />
           ) : (
             <div className="divide-y divide-slate-100">

@@ -6,6 +6,7 @@ import { Upload, Copy, Trash2, FileText, ExternalLink, SquarePen, X, Search, Vid
 import { AdminShell } from '@/components/admin/AdminShell';
 import { EmptyState, LoadingSkeleton, ErrorBanner, PaginationBar } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { FilePreviewModal } from '@/components/shared/FilePreviewModal';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -22,6 +23,7 @@ export default function MediaLibraryPage() {
   const [folderFilter, setFolderFilter] = useState('all');
   const [uploading, setUploading] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
   const [playingVideo, setPlayingVideo] = useState(null);
   const [editName, setEditName] = useState('');
   const [editFile, setEditFile] = useState(null);
@@ -172,7 +174,9 @@ export default function MediaLibraryPage() {
         </div>
       </div>
 
-      {filteredFiles.length === 0 ? (
+      {loadingList ? (
+        <LoadingSkeleton rows={4} />
+      ) : filteredFiles.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
           <EmptyState title="No media files found" subtitle="Upload a file above or adjust your search and filters." />
         </div>
@@ -200,11 +204,10 @@ export default function MediaLibraryPage() {
                     </span>
                   </button>
                 ) : isPdf ? (
-                  <a
-                    href={resolveMediaUrl(m.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full h-36 bg-gradient-to-br from-rose-50 to-red-100/60 flex flex-col items-center justify-center gap-1.5 text-rose-600 hover:from-rose-100 hover:to-red-100 transition group"
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFile({ url: m.url, name: m.originalName || 'document.pdf', mimeType: m.mimeType })}
+                    className="w-full h-36 bg-gradient-to-br from-rose-50 to-red-100/60 flex flex-col items-center justify-center gap-1.5 text-rose-600 hover:from-rose-100 hover:to-red-100 transition group cursor-pointer"
                   >
                     <div className="w-12 h-12 rounded-2xl bg-white shadow-sm border border-rose-200 flex items-center justify-center group-hover:scale-105 transition-transform">
                       <FileText className="w-6 h-6 text-rose-600" />
@@ -212,7 +215,7 @@ export default function MediaLibraryPage() {
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
                       PDF <ExternalLink className="w-2.5 h-2.5" />
                     </span>
-                  </a>
+                  </button>
                 ) : (
                   <div className="w-full h-36 bg-slate-100 flex flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500">
                     <FileText className="w-6 h-6 text-slate-400" />
@@ -265,8 +268,8 @@ export default function MediaLibraryPage() {
         </div>
       )}
       <ErrorBanner message={errorMsg} onRetry={load} />
-      {loadingList && <LoadingSkeleton rows={4} />}
       <PaginationBar meta={meta} onPageChange={setPage} />
+      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
 
       {/* VIDEO PLAYER MODAL */}
       <AnimatePresence>
