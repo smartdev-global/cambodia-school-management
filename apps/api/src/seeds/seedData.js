@@ -24,6 +24,14 @@ import {
   WebsiteSeo,
   CareerJob,
   CareerApplication,
+  AcademicYear,
+  StudyShift,
+  GradeLevel,
+  Subject,
+  Classroom,
+  SchoolBranch,
+  Promotion,
+  FinanceTransaction,
 } from '../models/index.js';
 
 export async function seedDatabase({ clearExisting = false } = {}) {
@@ -50,12 +58,18 @@ export async function seedDatabase({ clearExisting = false } = {}) {
     ]);
   }
 
-  // 1. Seed Roles
+  // 1. Seed Roles (and sync new default permissions to existing system roles)
   const roleMap = {};
   for (const r of DEFAULT_ROLES) {
     let role = await Role.findOne({ slug: r.slug });
     if (!role) {
       role = await Role.create(r);
+    } else if (role.isSystem) {
+      const missing = r.permissions.filter((p) => !role.permissions.includes(p));
+      if (missing.length > 0) {
+        role.permissions = [...role.permissions, ...missing];
+        await role.save();
+      }
     }
     roleMap[r.slug] = role;
   }
@@ -508,5 +522,188 @@ export async function seedDatabase({ clearExisting = false } = {}) {
         publishedAt: new Date(),
       },
     ]);
+  }
+
+  // Academic Structure Master Data (idempotent upsert by code)
+  await seedAcademicMasterData();
+  await seedSchoolOperationsData();
+}
+
+export async function seedSchoolOperationsData() {
+  const firstTeacher = await TeacherStaff.findOne({ deletedAt: null, isActive: true }).lean();
+  const branchDefs = [
+    {
+      code: 'PP-MAIN',
+      name: { en: 'Phnom Penh Main Campus', km: 'សាខាភ្នំពេញ (កណ្តាល)' },
+      phone: '012 345 678',
+      email: 'phnompenh@smartedu.edu.kh',
+      address: { en: 'Street 271, Khan Toul Kork, Phnom Penh', km: 'ផ្លូវ ២៧១ ខណ្ឌទួលគោក រាជធានីភ្នំពេញ' },
+      managerId: firstTeacher?._id || null,
+      isMain: true,
+      isActive: true,
+    },
+    {
+      code: 'SR-TECH',
+      name: { en: 'Siem Reap Tech Campus', km: 'សាខាសៀមរាប (បច្ចេកវិទ្យា)' },
+      phone: '092 555 888',
+      email: 'siemreap@smartedu.edu.kh',
+      address: { en: 'National Road 6, Siem Reap City', km: 'ផ្លូវជាតិលេខ ៦ ក្រុងសៀមរាប' },
+      managerId: firstTeacher?._id || null,
+      isMain: false,
+      isActive: true,
+    },
+  ];
+  for (const b of branchDefs) {
+    await SchoolBranch.updateOne({ code: b.code }, { $setOnInsert: b }, { upsert: true });
+  }
+
+  const promoDefs = [
+    {
+      code: 'EARLY2027',
+      name: { en: 'Early Bird Enrollment 2027', km: 'បញ្ចុះតម្លៃចុះឈ្មោះមុនឆ្នាំ ២០២៧' },
+      description: { en: '10% tuition discount for early enrollment.', km: 'បញ្ចុះតម្លៃសិក្សា ១០% សម្រាប់ការចុះឈ្មោះមុនកាលកំណត់។' },
+      discountType: 'percentage',
+      discountValue: 10,
+      maxDiscountUsd: 200,
+      startDate: new Date('2026-01-01'),
+      endDate: new Date('2027-06-30'),
+      usageLimit: 100,
+      isActive: true,
+    },
+    {
+      code: 'SIBLING50',
+      name: { en: 'Sibling Discount', km: 'បញ្ចុះតម្លៃបងប្អូន' },
+      description: { en: '$50 off tuition for each additional sibling.', km: 'បញ្ចុះតម្លៃ ៥០ ដុល្លារ សម្រាប់សិស្សជាបងប្អូន។' },
+      discountType: 'fixed_usd',
+      discountValue: 50,
+      maxDiscountUsd: 0,
+      usageLimit: 0,
+      isActive: true,
+    },
+  ];
+  for (const p of promoDefs) {
+    await Promotion.updateOne({ code: p.code }, { $setOnInsert: p }, { upsert: true });
+  }
+
+  // Sample Income & Expense entries (idempotent by transactionCode)
+  const mainBranch = await SchoolBranch.findOne({ isMain: true, deletedAt: null }).lean();
+  const ym = new Date().toISOString().slice(0, 7);
+  const txDefs = [
+    { transactionCode: 'TX-SEED-001', type: 'income', category: 'tuition', title: 'Term 1 Tuition Payment', amountUsd: 1200, paymentMethod: 'aba_bank', transactionDate: `${ym}-05`, branchId: mainBranch?._id || null, status: 'completed' },
+    { transactionCode: 'TX-SEED-002', type: 'income', category: 'materials_kits', title: 'Robotics Starter Kits (4 sets)', amountUsd: 320, paymentMethod: 'bakong_khqr', transactionDate: `${ym}-08`, branchId: mainBranch?._id || null, status: 'completed' },
+    { transactionCode: 'TX-SEED-003', type: 'expense', category: 'salary', title: 'Monthly Staff Payroll', amountUsd: 850, paymentMethod: 'aba_bank', transactionDate: `${ym}-10`, branchId: mainBranch?._id || null, status: 'completed' },
+    { transactionCode: 'TX-SEED-004', type: 'expense', category: 'utilities', title: 'Electricity & Fiber Internet', amountUsd: 145, paymentMethod: 'wing', transactionDate: `${ym}-11`, branchId: mainBranch?._id || null, status: 'completed' },
+  ];
+  for (const tx of txDefs) {
+    await FinanceTransaction.updateOne({ transactionCode: tx.transactionCode }, { $setOnInsert: tx }, { upsert: true });
+  }
+}
+
+export async function seedAcademicMasterData() {
+  const yearDefs = [
+    {
+      code: '2025-2026',
+      name: { en: 'Academic Year 2025–2026', km: 'ឆ្នាំសិក្សា ២០២៥–២០២៦' },
+      startDate: new Date('2025-11-01'),
+      endDate: new Date('2026-08-31'),
+      status: 'completed',
+      isCurrent: false,
+      isActive: true,
+    },
+    {
+      code: '2026-2027',
+      name: { en: 'Academic Year 2026–2027', km: 'ឆ្នាំសិក្សា ២០២៦–២០២៧' },
+      startDate: new Date('2026-11-01'),
+      endDate: new Date('2027-08-31'),
+      status: 'active',
+      isCurrent: true,
+      isActive: true,
+    },
+  ];
+  for (const y of yearDefs) {
+    await AcademicYear.updateOne({ code: y.code }, { $setOnInsert: y }, { upsert: true });
+  }
+  const currentYear = await AcademicYear.findOne({ code: '2026-2027', deletedAt: null }).lean();
+
+  const shiftDefs = [
+    { code: 'morning', name: { en: 'Morning Shift', km: 'វេនព្រឹក' }, startTime: '07:30', endTime: '11:30', order: 1, isActive: true },
+    { code: 'afternoon', name: { en: 'Afternoon Shift', km: 'វេនរសៀល' }, startTime: '13:00', endTime: '17:00', order: 2, isActive: true },
+    { code: 'full_day', name: { en: 'Full Day', km: 'ពេញមួយថ្ងៃ' }, startTime: '07:30', endTime: '16:30', order: 3, isActive: true },
+    { code: 'weekend', name: { en: 'Weekend Tech', km: 'ចុងសប្តាហ៍' }, startTime: '08:00', endTime: '11:30', order: 4, isActive: true },
+  ];
+  for (const s of shiftDefs) {
+    await StudyShift.updateOne({ code: s.code }, { $setOnInsert: s }, { upsert: true });
+  }
+  const shifts = await StudyShift.find({ deletedAt: null }).lean();
+  const shiftMap = new Map(shifts.map((s) => [s.code, s._id]));
+
+  const gradeDefs = [
+    { code: 'K1', name: { en: 'Kindergarten 1', km: 'មត្តេយ្យ កម្រិត ១' }, stage: 'kindergarten', order: 1, defaultTuitionFeeUsd: 800 },
+    { code: 'K2', name: { en: 'Kindergarten 2', km: 'មត្តេយ្យ កម្រិត ២' }, stage: 'kindergarten', order: 2, defaultTuitionFeeUsd: 850 },
+    { code: 'K3', name: { en: 'Kindergarten 3', km: 'មត្តេយ្យ កម្រិត ៣' }, stage: 'kindergarten', order: 3, defaultTuitionFeeUsd: 900 },
+    { code: 'G1', name: { en: 'Grade 1', km: 'ថ្នាក់ទី ១' }, stage: 'primary', order: 4, defaultTuitionFeeUsd: 1000 },
+    { code: 'G2', name: { en: 'Grade 2', km: 'ថ្នាក់ទី ២' }, stage: 'primary', order: 5, defaultTuitionFeeUsd: 1050 },
+    { code: 'G3', name: { en: 'Grade 3', km: 'ថ្នាក់ទី ៣' }, stage: 'primary', order: 6, defaultTuitionFeeUsd: 1100 },
+    { code: 'G4', name: { en: 'Grade 4', km: 'ថ្នាក់ទី ៤' }, stage: 'primary', order: 7, defaultTuitionFeeUsd: 1150 },
+    { code: 'G5', name: { en: 'Grade 5', km: 'ថ្នាក់ទី ៥' }, stage: 'primary', order: 8, defaultTuitionFeeUsd: 1200 },
+    { code: 'G6', name: { en: 'Grade 6', km: 'ថ្នាក់ទី ៦' }, stage: 'primary', order: 9, defaultTuitionFeeUsd: 1250 },
+    { code: 'G7', name: { en: 'Grade 7', km: 'ថ្នាក់ទី ៧' }, stage: 'secondary', order: 10, defaultTuitionFeeUsd: 1350 },
+    { code: 'G8', name: { en: 'Grade 8', km: 'ថ្នាក់ទី ៨' }, stage: 'secondary', order: 11, defaultTuitionFeeUsd: 1400 },
+    { code: 'G9', name: { en: 'Grade 9', km: 'ថ្នាក់ទី ៩' }, stage: 'secondary', order: 12, defaultTuitionFeeUsd: 1450 },
+    { code: 'G10', name: { en: 'Grade 10', km: 'ថ្នាក់ទី ១០' }, stage: 'high_school', order: 13, defaultTuitionFeeUsd: 1550 },
+    { code: 'G11', name: { en: 'Grade 11', km: 'ថ្នាក់ទី ១១' }, stage: 'high_school', order: 14, defaultTuitionFeeUsd: 1600 },
+    { code: 'G12', name: { en: 'Grade 12', km: 'ថ្នាក់ទី ១២' }, stage: 'high_school', order: 15, defaultTuitionFeeUsd: 1700 },
+  ];
+  for (const g of gradeDefs) {
+    await GradeLevel.updateOne({ code: g.code }, { $setOnInsert: { ...g, isActive: true } }, { upsert: true });
+  }
+  const grades = await GradeLevel.find({ deletedAt: null }).lean();
+  const gradeMap = new Map(grades.map((g) => [g.code, g._id]));
+  const primaryIds = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6'].map((c) => gradeMap.get(c)).filter(Boolean);
+  const secondaryIds = ['G7', 'G8', 'G9', 'G10', 'G11', 'G12'].map((c) => gradeMap.get(c)).filter(Boolean);
+
+  const firstTeacher = await TeacherStaff.findOne({ deletedAt: null, isActive: true }).lean();
+
+  const subjectDefs = [
+    { code: 'KHM-01', name: { en: 'Khmer Language', km: 'ភាសាខ្មែរ' }, type: 'language', hoursPerWeek: 6, gradeIds: [...primaryIds, ...secondaryIds] },
+    { code: 'ENG-01', name: { en: 'English Communication', km: 'ភាសាអង់គ្លេស' }, type: 'language', hoursPerWeek: 5, gradeIds: [...primaryIds, ...secondaryIds] },
+    { code: 'MATH-01', name: { en: 'Mathematics', km: 'គណិតវិទ្យា' }, type: 'core', hoursPerWeek: 6, gradeIds: [...primaryIds, ...secondaryIds] },
+    { code: 'SCI-01', name: { en: 'General Science', km: 'វិទ្យាសាស្ត្រ' }, type: 'core', hoursPerWeek: 4, gradeIds: [...primaryIds, ...secondaryIds] },
+    { code: 'ROB-101', name: { en: 'Robotics Foundation', km: 'មូលដ្ឋានគ្រឹះរ៉ូបូត' }, type: 'tech_course', hoursPerWeek: 3, gradeIds: primaryIds },
+    { code: 'AI-101', name: { en: 'AI & Python Programming', km: 'បញ្ញាសិប្បនិម្មិត និង Python' }, type: 'tech_course', hoursPerWeek: 4, gradeIds: secondaryIds },
+    { code: 'WEB-101', name: { en: 'Web Design & Digital Literacy', km: 'រចនាគេហទំព័រ និងឌីជីថល' }, type: 'tech_course', hoursPerWeek: 3, gradeIds: secondaryIds },
+    { code: 'STEM-01', name: { en: 'STEM Innovation Lab', km: 'មន្ទីរពិសោធន៍ STEM' }, type: 'elective', hoursPerWeek: 2, gradeIds: [...primaryIds, ...secondaryIds] },
+  ];
+  for (const subj of subjectDefs) {
+    await Subject.updateOne(
+      { code: subj.code },
+      { $setOnInsert: { ...subj, defaultTeacherId: firstTeacher?._id || null, isActive: true } },
+      { upsert: true }
+    );
+  }
+
+  const roomDefs = [
+    { code: 'RM-101', name: { en: 'Room 101', km: 'បន្ទប់ ១០១' }, roomNumber: '101', building: 'Main Building', floor: '1', capacity: 30, roomType: 'standard', gradeCode: 'G1', shiftCode: 'full_day' },
+    { code: 'RM-102', name: { en: 'Room 102', km: 'បន្ទប់ ១០២' }, roomNumber: '102', building: 'Main Building', floor: '1', capacity: 30, roomType: 'standard', gradeCode: 'G2', shiftCode: 'morning' },
+    { code: 'RM-201', name: { en: 'Room 201', km: 'បន្ទប់ ២០១' }, roomNumber: '201', building: 'Main Building', floor: '2', capacity: 28, roomType: 'standard', gradeCode: 'G7', shiftCode: 'full_day' },
+    { code: 'LAB-ROB-1', name: { en: 'Robotics Lab 1', km: 'មន្ទីរពិសោធន៍រ៉ូបូត ១' }, roomNumber: 'L1', building: 'STEM Wing', floor: '1', capacity: 24, roomType: 'robotics_lab', gradeCode: 'G5', shiftCode: 'afternoon' },
+    { code: 'LAB-AI-1', name: { en: 'AI & Computer Lab 1', km: 'មន្ទីរពិសោធន៍ AI និងកុំព្យូទ័រ ១' }, roomNumber: 'L2', building: 'STEM Wing', floor: '2', capacity: 25, roomType: 'computer_lab', gradeCode: 'G10', shiftCode: 'weekend' },
+  ];
+  for (const r of roomDefs) {
+    const { gradeCode, shiftCode, ...rest } = r;
+    await Classroom.updateOne(
+      { code: rest.code },
+      {
+        $setOnInsert: {
+          ...rest,
+          academicYearId: currentYear?._id || null,
+          gradeId: gradeMap.get(gradeCode) || null,
+          shiftId: shiftMap.get(shiftCode) || null,
+          homeroomTeacherId: firstTeacher?._id || null,
+          isActive: true,
+        },
+      },
+      { upsert: true }
+    );
   }
 }

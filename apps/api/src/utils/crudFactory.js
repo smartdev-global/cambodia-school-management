@@ -58,6 +58,14 @@ export function createCrudHandlers({
         const studyShift = safeQueryString(req.query.studyShift);
         const programTrack = safeQueryString(req.query.programTrack);
         const gradeLevel = safeQueryString(req.query.gradeLevel);
+        const academicYearId = safeQueryString(req.query.academicYearId);
+        const branchId = safeQueryString(req.query.branchId);
+        const gradeId = safeQueryString(req.query.gradeId);
+        const shiftId = safeQueryString(req.query.shiftId);
+        const classroomId = safeQueryString(req.query.classroomId);
+        const subjectId = safeQueryString(req.query.subjectId);
+        const stage = safeQueryString(req.query.stage);
+        const roomType = safeQueryString(req.query.roomType);
 
         if (status) filter.status = status;
         if (location) filter.location = location;
@@ -70,6 +78,32 @@ export function createCrudHandlers({
         if (studyShift) filter.studyShift = studyShift;
         if (programTrack) filter.programTrack = programTrack;
         if (gradeLevel) filter.gradeLevel = gradeLevel;
+        if (academicYearId) filter.academicYearId = academicYearId;
+        if (branchId) filter.branchId = branchId;
+        if (gradeId) filter.gradeId = gradeId;
+        if (shiftId) filter.shiftId = shiftId;
+        if (classroomId) filter.classroomId = classroomId;
+        if (subjectId) filter.subjectIds = subjectId;
+        if (stage) filter.stage = stage;
+        if (roomType) filter.roomType = roomType;
+        if (req.query.isActive === 'true' || req.query.isActive === 'false') {
+          filter.isActive = req.query.isActive === 'true';
+        }
+        const month = safeQueryString(req.query.month);
+        if (month) {
+          if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+            const [y, m] = month.split('-').map(Number);
+            filter.createdAt = {
+              $gte: new Date(Date.UTC(y, m - 1, 1)),
+              $lt: new Date(Date.UTC(y, m, 1)),
+            };
+          } else {
+            const mNum = Number(month);
+            if (Number.isInteger(mNum) && mNum >= 1 && mNum <= 12) {
+              filter.$expr = { $eq: [{ $month: '$createdAt' }, mNum] };
+            }
+          }
+        }
         if (req.query.isPublicApproved === 'true' || req.query.isPublicApproved === 'false') {
           filter.isPublicApproved = req.query.isPublicApproved === 'true';
         }

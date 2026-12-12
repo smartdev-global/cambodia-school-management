@@ -39,7 +39,7 @@ export function FlagKm({ className = 'w-4 h-4' }) {
   );
 }
 
-export function LanguageSwitcher({ variant = 'light', compact = false }) {
+export function LanguageSwitcher({ variant = 'light', compact = false, className = '' }) {
   const { lang, setLang } = useLanguage();
   const isDark = variant === 'dark';
 
@@ -47,7 +47,7 @@ export function LanguageSwitcher({ variant = 'light', compact = false }) {
     <div
       role="group"
       aria-label="Language Switcher"
-      className={`inline-flex items-center gap-0.5 rounded-full p-0.5 border transition ${
+      className={`inline-flex items-center gap-0.5 rounded-full p-0.5 border transition ${className} ${
         isDark
           ? 'bg-white/10 border-white/20 backdrop-blur-sm'
           : 'bg-slate-100/90 border-slate-200 shadow-inner'
@@ -57,7 +57,7 @@ export function LanguageSwitcher({ variant = 'light', compact = false }) {
         type="button"
         onClick={() => setLang('en')}
         aria-pressed={lang === 'en'}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${className ? 'h-full' : ''} ${
           lang === 'en'
             ? isDark
               ? 'bg-[#facc15] text-[#0a2558] shadow-sm'
@@ -75,7 +75,7 @@ export function LanguageSwitcher({ variant = 'light', compact = false }) {
         type="button"
         onClick={() => setLang('km')}
         aria-pressed={lang === 'km'}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold font-khmer transition-all cursor-pointer ${
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold font-khmer transition-all cursor-pointer ${className ? 'h-full' : ''} ${
           lang === 'km'
             ? isDark
               ? 'bg-[#facc15] text-[#0a2558] shadow-sm'

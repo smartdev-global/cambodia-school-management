@@ -530,12 +530,17 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
       <div className="relative border-t border-white/10 bg-black/20">
         <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
           <div>{t(settings?.copyrightText, lang, `© ${new Date().getFullYear()} ${t(settings?.schoolName, lang, 'School Portal')}`)}</div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {footerMenus.slice(0, 3).map((m) => (
               <Link key={m._id} href={m.resolvedUrl || '/'} className="hover:text-white transition">
                 {t(m.label, lang)}
               </Link>
             ))}
+            {!footerMenus.some((m) => (m.resolvedUrl || '').includes('/branches')) && (
+              <Link href="/branches" className="hover:text-white transition">
+                {lang === 'km' ? 'សាខាសាលា' : 'Our Campuses'}
+              </Link>
+            )}
           </div>
         </div>
       </div>

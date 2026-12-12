@@ -808,6 +808,7 @@ export async function convertInquiryToStudent(req, res, next) {
       dateOfBirth: parsedDob && !Number.isNaN(parsedDob.getTime()) ? parsedDob : null,
       gradeLevel: inquiry.gradeApplying || details.programTitle || 'Grade 1',
       studyShift: validShift,
+      ...(details.branchId ? { branchId: details.branchId } : {}),
       ...(details.cambodiaAddress ? { cambodiaAddress: details.cambodiaAddress } : {}),
       guardianName: inquiry.fullName,
       guardianPhone: inquiry.phone,

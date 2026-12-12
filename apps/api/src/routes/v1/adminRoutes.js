@@ -84,6 +84,42 @@ import {
   deleteCareerApplication,
   convertApplicationToTeacher,
 } from '../../controllers/adminCareersController.js';
+import {
+  getAcademicsOverview,
+  getAcademicsOptions,
+  academicYearCrud,
+  setCurrentAcademicYear,
+  shiftCrud,
+  gradeCrud,
+  subjectCrud,
+  classroomCrud,
+  getClassroomStudents,
+  assignStudentAcademics,
+  bulkAssignStudentsAcademics,
+} from '../../controllers/adminAcademicsController.js';
+import {
+  branchCrud,
+  setMainBranch,
+  getAttendanceSheet,
+  saveBulkAttendance,
+  getAttendanceReport,
+  certificateCrud,
+  toggleCertificateStatus,
+  certificateTemplateCrud,
+  duplicateCertificateTemplate,
+  toggleCertificateTemplateStatus,
+  setDefaultCertificateTemplate,
+  promotionCrud,
+  togglePromotionStatus,
+  calculatePromotionDiscount,
+} from '../../controllers/adminOperationsController.js';
+import {
+  workConfirmationCrud,
+  toggleWorkConfirmationStatus,
+  financeCrud,
+  getFinanceSummary,
+  timetableCrud,
+} from '../../controllers/adminErpController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -208,8 +244,92 @@ router.delete('/school/teachers/:id', requirePermission('school.teachers.manage'
 // School Management: Private Students
 router.get('/school/students', requirePermission('school.students.manage'), studentCrud.list);
 router.post('/school/students', requirePermission('school.students.manage'), studentCrud.create);
+router.post('/school/students/bulk-assign', requirePermission('school.students.manage'), bulkAssignStudentsAcademics);
+router.put('/school/students/:id/assignment', requirePermission('school.students.manage'), assignStudentAcademics);
 router.put('/school/students/:id', requirePermission('school.students.manage'), studentCrud.update);
 router.delete('/school/students/:id', requirePermission('school.students.manage'), studentCrud.remove);
+
+// School Management: Academics (Years, Shifts, Grades, Subjects, Classrooms)
+router.get('/school/academics/overview', requireAnyPermission(['school.academics.manage', 'school.students.manage']), getAcademicsOverview);
+router.get('/school/academics/options', requireAnyPermission(['school.academics.manage', 'school.students.manage']), getAcademicsOptions);
+
+router.get('/school/academic-years', requireAnyPermission(['school.academics.manage', 'school.students.manage']), academicYearCrud.list);
+router.post('/school/academic-years', requirePermission('school.academics.manage'), academicYearCrud.create);
+router.patch('/school/academic-years/:id/set-current', requirePermission('school.academics.manage'), setCurrentAcademicYear);
+router.put('/school/academic-years/:id', requirePermission('school.academics.manage'), academicYearCrud.update);
+router.delete('/school/academic-years/:id', requirePermission('school.academics.manage'), academicYearCrud.remove);
+
+router.get('/school/shifts', requireAnyPermission(['school.academics.manage', 'school.students.manage']), shiftCrud.list);
+router.post('/school/shifts', requirePermission('school.academics.manage'), shiftCrud.create);
+router.put('/school/shifts/:id', requirePermission('school.academics.manage'), shiftCrud.update);
+router.delete('/school/shifts/:id', requirePermission('school.academics.manage'), shiftCrud.remove);
+
+router.get('/school/grades', requireAnyPermission(['school.academics.manage', 'school.students.manage']), gradeCrud.list);
+router.post('/school/grades', requirePermission('school.academics.manage'), gradeCrud.create);
+router.put('/school/grades/:id', requirePermission('school.academics.manage'), gradeCrud.update);
+router.delete('/school/grades/:id', requirePermission('school.academics.manage'), gradeCrud.remove);
+
+router.get('/school/subjects', requireAnyPermission(['school.academics.manage', 'school.students.manage']), subjectCrud.list);
+router.post('/school/subjects', requirePermission('school.academics.manage'), subjectCrud.create);
+router.put('/school/subjects/:id', requirePermission('school.academics.manage'), subjectCrud.update);
+router.delete('/school/subjects/:id', requirePermission('school.academics.manage'), subjectCrud.remove);
+
+router.get('/school/classrooms', requireAnyPermission(['school.academics.manage', 'school.students.manage']), classroomCrud.list);
+router.get('/school/classrooms/:id/students', requireAnyPermission(['school.academics.manage', 'school.students.manage']), getClassroomStudents);
+router.post('/school/classrooms', requirePermission('school.academics.manage'), classroomCrud.create);
+router.put('/school/classrooms/:id', requirePermission('school.academics.manage'), classroomCrud.update);
+router.delete('/school/classrooms/:id', requirePermission('school.academics.manage'), classroomCrud.remove);
+
+// School Operations: Branches, Attendance, Certificates, Promotions
+router.get('/school/branches', requireAnyPermission(['school.branches.manage', 'school.academics.manage', 'school.students.manage', 'school.attendance.manage']), branchCrud.list);
+router.post('/school/branches', requirePermission('school.branches.manage'), branchCrud.create);
+router.patch('/school/branches/:id/set-main', requirePermission('school.branches.manage'), setMainBranch);
+router.put('/school/branches/:id', requirePermission('school.branches.manage'), branchCrud.update);
+router.delete('/school/branches/:id', requirePermission('school.branches.manage'), branchCrud.remove);
+
+router.get('/school/attendance/sheet', requirePermission('school.attendance.manage'), getAttendanceSheet);
+router.post('/school/attendance/bulk', requirePermission('school.attendance.manage'), saveBulkAttendance);
+router.get('/school/attendance/report', requirePermission('school.attendance.manage'), getAttendanceReport);
+
+router.get('/school/certificates', requirePermission('school.certificates.manage'), certificateCrud.list);
+router.get('/school/certificates/:id', requirePermission('school.certificates.manage'), certificateCrud.getById);
+router.post('/school/certificates', requirePermission('school.certificates.manage'), certificateCrud.create);
+router.patch('/school/certificates/:id/status', requirePermission('school.certificates.manage'), toggleCertificateStatus);
+router.put('/school/certificates/:id', requirePermission('school.certificates.manage'), certificateCrud.update);
+router.delete('/school/certificates/:id', requirePermission('school.certificates.manage'), certificateCrud.remove);
+
+router.get('/school/certificate-templates', requirePermission('school.certificates.manage'), certificateTemplateCrud.list);
+router.post('/school/certificate-templates', requirePermission('school.certificates.manage'), certificateTemplateCrud.create);
+router.post('/school/certificate-templates/:id/duplicate', requirePermission('school.certificates.manage'), duplicateCertificateTemplate);
+router.patch('/school/certificate-templates/:id/toggle', requirePermission('school.certificates.manage'), toggleCertificateTemplateStatus);
+router.patch('/school/certificate-templates/:id/set-default', requirePermission('school.certificates.manage'), setDefaultCertificateTemplate);
+router.put('/school/certificate-templates/:id', requirePermission('school.certificates.manage'), certificateTemplateCrud.update);
+router.delete('/school/certificate-templates/:id', requirePermission('school.certificates.manage'), certificateTemplateCrud.remove);
+
+router.get('/school/promotions', requireAnyPermission(['school.promotions.manage', 'school.students.manage']), promotionCrud.list);
+router.post('/school/promotions/calculate', requireAnyPermission(['school.promotions.manage', 'school.students.manage']), calculatePromotionDiscount);
+router.post('/school/promotions', requirePermission('school.promotions.manage'), promotionCrud.create);
+router.patch('/school/promotions/:id/toggle', requirePermission('school.promotions.manage'), togglePromotionStatus);
+router.put('/school/promotions/:id', requirePermission('school.promotions.manage'), promotionCrud.update);
+router.delete('/school/promotions/:id', requirePermission('school.promotions.manage'), promotionCrud.remove);
+
+// School ERP: Teacher Work Confirmations, Income & Expense, Class Timetable
+router.get('/school/work-confirmations', requirePermission('school.work_confirmations.manage'), workConfirmationCrud.list);
+router.post('/school/work-confirmations', requirePermission('school.work_confirmations.manage'), workConfirmationCrud.create);
+router.patch('/school/work-confirmations/:id/status', requirePermission('school.work_confirmations.manage'), toggleWorkConfirmationStatus);
+router.put('/school/work-confirmations/:id', requirePermission('school.work_confirmations.manage'), workConfirmationCrud.update);
+router.delete('/school/work-confirmations/:id', requirePermission('school.work_confirmations.manage'), workConfirmationCrud.remove);
+
+router.get('/school/finance/summary', requirePermission('school.finance.manage'), getFinanceSummary);
+router.get('/school/finance', requirePermission('school.finance.manage'), financeCrud.list);
+router.post('/school/finance', requirePermission('school.finance.manage'), financeCrud.create);
+router.put('/school/finance/:id', requirePermission('school.finance.manage'), financeCrud.update);
+router.delete('/school/finance/:id', requirePermission('school.finance.manage'), financeCrud.remove);
+
+router.get('/school/timetable', requirePermission('school.timetable.manage'), timetableCrud.list);
+router.post('/school/timetable', requirePermission('school.timetable.manage'), timetableCrud.create);
+router.put('/school/timetable/:id', requirePermission('school.timetable.manage'), timetableCrud.update);
+router.delete('/school/timetable/:id', requirePermission('school.timetable.manage'), timetableCrud.remove);
 
 // School Management: Careers & Tech Teacher Recruitment
 router.get('/school/careers/overview', requirePermission('school.careers.manage'), getCareersOverview);

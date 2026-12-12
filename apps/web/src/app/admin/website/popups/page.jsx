@@ -7,10 +7,13 @@ import {
   X,
   ExternalLink,
   Link2,
+  Plus,
+  SquarePen,
+  Trash2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
-import { LoadingSkeleton } from '@/components/admin/AdminUi';
+import { LoadingSkeleton, ConfirmModal } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -54,6 +57,8 @@ export default function AdsPopupsPage() {
   const [saving, setSaving] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const [editingId, setEditingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
 
   const applyItemToForm = (item) => {
@@ -149,13 +154,7 @@ export default function AdsPopupsPage() {
   }, [form.contentType, pages, contents, events, formsList]);
 
   const handleTargetSectionChange = (nextSection) => {
-    const existing = popups.find((p) => (p.targetSection || '*') === nextSection);
-    if (existing) {
-      applyItemToForm(existing);
-    } else {
-      setEditingId(null);
-      setForm({ ...INITIAL_FORM, targetSection: nextSection });
-    }
+    setForm((prev) => ({ ...prev, targetSection: nextSection }));
   };
 
   const resolvedJumpPreview =
@@ -214,16 +213,53 @@ export default function AdsPopupsPage() {
     }
   };
 
+  const openNewPopup = () => {
+    setEditingId(null);
+    setForm({ ...INITIAL_FORM, order: popups.length + 1 });
+  };
+
+  const togglePopupActive = async (item) => {
+    const nextActive = item.isActive === false;
+    setTogglingId(item._id);
+    try {
+      await adminFetch(`/admin/website/popups/${item._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      setPopups((prev) =>
+        prev.map((p) => (p._id === item._id ? { ...p, isActive: nextActive } : p))
+      );
+      if (editingId === item._id) {
+        setForm((prev) => ({ ...prev, isActive: nextActive }));
+      }
+      toast.success(nextActive ? 'Ad enabled on website' : 'Ad hidden from website');
+    } catch (err) {
+      toast.error(err.message || 'Failed to toggle status');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   return (
     <AdminShell
       title="Ads Pop-ups Management"
-      subtitle="Configure promotional pop-up overlays displayed on targeted website sections"
+      subtitle="Configure promotional pop-up overlays displayed as a slide carousel on targeted website sections"
+      actions={
+        <button
+          type="button"
+          onClick={openNewPopup}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold cursor-pointer shadow-sm"
+        >
+          <Plus className="w-4 h-4" /> Add New Ad
+        </button>
+      }
     >
       {loadingList ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
           <LoadingSkeleton rows={6} />
         </div>
       ) : (
+      <div className="space-y-6">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* LEFT: LIVE MOBILE POP-UP PREVIEW */}
         <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center">
@@ -496,7 +532,137 @@ export default function AdsPopupsPage() {
           </div>
         </form>
       </div>
+
+      {/* ALL ADS LIST WITH INLINE ON/OFF SWITCH */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-bold text-[#0a2558]">
+              All Ads Pop-ups ({popups.length})
+            </h2>
+            <p className="text-xs text-slate-500">
+              Multiple active ads for the same page automatically appear as a slide carousel. Toggle OFF to hide an ad from the website.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openNewPopup}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> New Ad
+          </button>
+        </div>
+
+        {popups.length === 0 ? (
+          <p className="text-center text-xs text-slate-400 py-8">
+            No ad pop-ups yet. Create your first ad above.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {popups
+              .slice()
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+              .map((item) => {
+                const isSelected = editingId === item._id;
+                const isOn = item.isActive !== false;
+                return (
+                  <div
+                    key={item._id}
+                    className={`py-3.5 px-2 rounded-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 transition ${
+                      isSelected ? 'bg-blue-50/60' : 'hover:bg-slate-50/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {item.imageUrl ? (
+                        <img
+                          src={resolveMediaUrl(item.imageUrl)}
+                          alt={item.title?.en || 'Ad'}
+                          className="w-20 h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100"
+                        />
+                      ) : (
+                        <div className="w-20 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                          <Megaphone className="w-5 h-5 text-slate-400" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#0a2558] truncate">
+                          {item.title?.en || item.title?.km || 'Untitled Ad'}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500">
+                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] font-bold">
+                            {item.targetSection === '*' ? 'All Pages' : item.targetSection}
+                          </span>
+                          <span className="truncate max-w-[200px]">{item.jumpUrl || '/'}</span>
+                          <span className="text-slate-400">Order #{item.order ?? 1}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0 ml-auto">
+                      <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                        <button
+                          type="button"
+                          disabled={togglingId === item._id}
+                          onClick={() => togglePopupActive(item)}
+                          aria-label={isOn ? 'Disable ad' : 'Enable ad'}
+                          className={`w-11 h-6 rounded-full transition-colors p-0.5 cursor-pointer disabled:opacity-60 ${
+                            isOn ? 'bg-emerald-500' : 'bg-slate-300'
+                          }`}
+                        >
+                          <div
+                            className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                              isOn ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                        <span className={isOn ? 'text-emerald-600' : 'text-slate-400'}>
+                          {isOn ? 'Active' : 'Hidden'}
+                        </span>
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => applyItemToForm(item)}
+                        title="Edit ad"
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-blue-50 text-slate-700 hover:text-[#1d6ef5] cursor-pointer"
+                      >
+                        <SquarePen className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(item)}
+                        title="Delete ad"
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+      </div>
+      </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete Ad Pop-up"
+        message={`Delete "${deleteTarget?.title?.en || deleteTarget?.title?.km || 'this ad'}"?`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          try {
+            await adminFetch(`/admin/website/popups/${deleteTarget._id}`, { method: 'DELETE' });
+            toast.success('Ad pop-up deleted');
+            if (editingId === deleteTarget._id) openNewPopup();
+            setDeleteTarget(null);
+            await loadAll(true);
+          } catch (err) {
+            toast.error(err.message || 'Failed to delete ad');
+          }
+        }}
+      />
     </AdminShell>
   );
 }
