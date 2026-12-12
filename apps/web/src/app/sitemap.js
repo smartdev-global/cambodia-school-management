@@ -9,6 +9,7 @@ export default async function sitemap() {
   const staticRoutes = [
     '',
     '/apply',
+    '/careers',
     '/tuition-calculator',
     '/search',
     '/teachers',
@@ -27,11 +28,12 @@ export default async function sitemap() {
     priority: path === '' ? 1.0 : path === '/apply' ? 0.9 : 0.8,
   }));
 
-  const [pagesRes, contentsRes, eventsRes, formsRes] = await Promise.all([
+  const [pagesRes, contentsRes, eventsRes, formsRes, careersRes] = await Promise.all([
     fetchPublicApi('/pages?limit=100', { revalidate: 300 }),
     fetchPublicApi('/contents?limit=100', { revalidate: 300 }),
     fetchPublicApi('/events?limit=100', { revalidate: 300 }),
     fetchPublicApi('/forms', { revalidate: 300 }),
+    fetchPublicApi('/careers?limit=100', { revalidate: 300 }),
   ]);
 
   const pageEntries = (pagesRes?.data || []).map((p) => {
@@ -67,5 +69,12 @@ export default async function sitemap() {
     priority: 0.6,
   }));
 
-  return [...staticRoutes, ...pageEntries, ...contentEntries, ...eventEntries, ...formEntries];
+  const careerEntries = (careersRes?.data || []).map((job) => ({
+    url: `${siteUrl}/careers/${job.slug}`,
+    lastModified: job.updatedAt ? new Date(job.updatedAt) : now,
+    changeFrequency: 'weekly',
+    priority: 0.75,
+  }));
+
+  return [...staticRoutes, ...pageEntries, ...contentEntries, ...eventEntries, ...formEntries, ...careerEntries];
 }

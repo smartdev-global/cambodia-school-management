@@ -86,6 +86,7 @@ export default function WebsiteSettingsPage() {
     headerCtaUrl: '/admissions',
     socialLinks: { facebook: '', telegram: '', youtube: '' },
     defaultLanguage: 'en',
+    careersEnabled: true,
     theme: { ...DEFAULT_THEME },
   });
 
@@ -467,6 +468,25 @@ export default function WebsiteSettingsPage() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Careers Page & Menu Visibility */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#0a2558]">Careers Page &amp; Menu Visibility</h3>
+            <p className="text-xs text-slate-500">
+              When disabled, the Careers link is automatically hidden from the website navigation menu and /careers returns 404.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.careersEnabled !== false}
+              onChange={(e) => setForm({ ...form, careersEnabled: e.target.checked })}
+              className="rounded border-slate-300"
+            />
+            Enable Careers Page
+          </label>
         </div>
 
         {/* Announcement Notice Bar */}

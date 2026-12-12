@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   'website.inquiries.manage',
   'school.teachers.manage',
   'school.students.manage',
+  'school.careers.manage',
   'rbac.manage',
 ];
 

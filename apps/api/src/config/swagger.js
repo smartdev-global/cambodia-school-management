@@ -284,6 +284,67 @@ const options = {
           responses: { 200: { description: 'OK' }, 404: { description: 'Not found' } },
         },
       },
+      '/public/careers': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'List published tech teacher & staff job openings',
+          parameters: [
+            { name: 'department', in: 'query', schema: { type: 'string' } },
+            { name: 'employmentType', in: 'query', schema: { type: 'string' } },
+            { name: 'q', in: 'query', schema: { type: 'string' } },
+          ],
+          responses: { 200: { description: 'OK' } },
+        },
+      },
+      '/public/careers/{slug}': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'Get published job opening detail by slug',
+          parameters: [slugParam],
+          responses: { 200: { description: 'OK' }, 404: { description: 'Not found' } },
+        },
+      },
+      '/public/careers/upload-cv': {
+        post: {
+          tags: ['Public Website'],
+          summary: 'Upload candidate CV/Resume (PDF, JPG, PNG up to 5MB)',
+          requestBody: multipartBody,
+          responses: { 201: { description: 'Uploaded' }, 400: { description: 'Invalid file' } },
+        },
+      },
+      '/public/careers/{slug}/apply': {
+        post: {
+          tags: ['Public Website'],
+          summary: 'Submit candidate application for a job opening',
+          parameters: [slugParam],
+          requestBody: jsonBody(
+            {
+              fullName: { type: 'string' },
+              email: { type: 'string', format: 'email' },
+              phone: { type: 'string' },
+              specialization: { type: 'string' },
+              yearsOfExperience: { type: 'number' },
+              skills: { type: 'array', items: { type: 'string' } },
+              portfolioUrl: { type: 'string' },
+              resumeUrl: { type: 'string' },
+              coverLetter: { type: 'string' },
+            },
+            ['fullName', 'email', 'phone']
+          ),
+          responses: { 201: { description: 'Application submitted' }, 400: { description: 'Validation error' } },
+        },
+      },
+      '/public/careers/applications/status': {
+        get: {
+          tags: ['Public Website'],
+          summary: 'Track candidate application status by code and email/phone',
+          parameters: [
+            { name: 'code', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'contact', in: 'query', required: true, schema: { type: 'string' } },
+          ],
+          responses: { 200: { description: 'OK' }, 404: { description: 'Not found' } },
+        },
+      },
 
       // Admin Overview & Settings
       '/admin/website/overview': {
@@ -424,6 +485,26 @@ const options = {
       },
       '/admin/school/students': crudCollection('Admin - School Management', 'private students'),
       '/admin/school/students/{id}': crudItem('Admin - School Management', 'private student'),
+
+      // Admin Careers & Tech Teacher Recruitment
+      '/admin/school/careers/overview': {
+        get: { tags: ['Admin - Careers & Recruitment'], security: bearer, summary: 'Get careers & hiring pipeline metrics', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/careers/jobs': crudCollection('Admin - Careers & Recruitment', 'career job postings'),
+      '/admin/school/careers/jobs/{id}': crudItem('Admin - Careers & Recruitment', 'career job posting', true),
+      '/admin/school/careers/applications': {
+        get: { tags: ['Admin - Careers & Recruitment'], security: bearer, summary: 'List candidate applications', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/careers/applications/{id}': crudItem('Admin - Careers & Recruitment', 'candidate application', true),
+      '/admin/school/careers/applications/{id}/convert-teacher': {
+        post: {
+          tags: ['Admin - Careers & Recruitment'],
+          security: bearer,
+          summary: 'Convert hired candidate into a Teacher & Staff record',
+          parameters: [idParam],
+          responses: { 201: { description: 'Converted' }, 400: { description: 'Already converted' } },
+        },
+      },
 
       // Admin RBAC & Audit
       '/admin/rbac/permissions': {

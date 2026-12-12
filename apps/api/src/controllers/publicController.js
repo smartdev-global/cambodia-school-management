@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import {
   WebsiteSettings,
@@ -16,6 +17,9 @@ import {
   WebsiteSeo,
   WebsitePopup,
   TeacherStaff,
+  CareerJob,
+  CareerApplication,
+  StoredFile,
 } from '../models/index.js';
 import { DEFAULT_FORM_TEMPLATES } from '../models/WebsiteForm.js';
 import { getCache, setCache } from '../config/cache.js';
@@ -23,6 +27,7 @@ import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { parsePagination } from '../utils/pagination.js';
 import { isValidEmail, isValidPhone } from '../utils/validators.js';
 import { getCambodiaAddressIndex, reverseGeocodeCambodia } from '../utils/cambodiaAddress.js';
+import { isCloudinaryConfigured, uploadToCloudinary } from '../utils/cloudinary.js';
 
 function isPublishedNowFilter() {
   const now = new Date();
@@ -95,13 +100,30 @@ export async function getPublicMenus(req, res, next) {
       filter.location = location;
     }
 
-    const items = await WebsiteMenu.find(filter)
-      .populate('targetPageId', 'slug title')
-      .populate('targetCategoryId', 'slug name')
-      .sort({ order: 1 })
-      .lean();
+    const [items, settings] = await Promise.all([
+      WebsiteMenu.find(filter)
+        .populate('targetPageId', 'slug title')
+        .populate('targetCategoryId', 'slug name')
+        .sort({ order: 1 })
+        .lean(),
+      WebsiteSettings.findOne({ key: 'default', deletedAt: null }).select('careersEnabled').lean(),
+    ]);
 
-    const tree = buildMenuTree(items);
+    const careersEnabled = settings?.careersEnabled !== false;
+    const isCareersItem = (node) =>
+      String(node?.url || '').replace(/\/+$/, '') === '/careers' ||
+      String(node?.resolvedUrl || '').replace(/\/+$/, '') === '/careers';
+
+    let tree = buildMenuTree(items);
+    if (!careersEnabled) {
+      tree = tree
+        .filter((item) => !isCareersItem(item))
+        .map((item) => ({
+          ...item,
+          children: (item.children || []).filter((child) => !isCareersItem(child)),
+        }));
+    }
+
     setCache(cacheKey, tree);
     return sendSuccess(res, tree);
   } catch (err) {
@@ -869,6 +891,201 @@ export async function getPublicSearch(req, res, next) {
     const result = { query: q, pages, contents, events, documents };
     setCache(cacheKey, result, 60);
     return sendSuccess(res, result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export const careerApplicationCreateSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name is required'),
+  email: z.string().trim().email('Please enter a valid email address'),
+  phone: z.string().trim().refine(isValidPhone, 'Please enter a valid phone number'),
+  specialization: z.string().trim().optional().default(''),
+  yearsOfExperience: z.coerce.number().min(0).max(60).optional().default(0),
+  skills: z.array(z.string().trim()).optional().default([]),
+  portfolioUrl: z.string().trim().optional().default(''),
+  resumeUrl: z.string().trim().optional().default(''),
+  coverLetter: z.string().trim().max(4000).optional().default(''),
+});
+
+export async function getPublicCareers(req, res, next) {
+  try {
+    const { page, limit, skip } = parsePagination(req.query);
+    const department = req.query.department ? String(req.query.department) : '';
+    const employmentType = req.query.employmentType ? String(req.query.employmentType) : '';
+    const q = req.query.q ? String(req.query.q).trim() : '';
+
+    const cacheKey = `public:careers:${page}:${limit}:${department}:${employmentType}:${q}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendPaginated(res, cached.items, cached.meta);
+
+    const filter = { deletedAt: null, status: 'published' };
+    if (department) filter.department = department;
+    if (employmentType) filter.employmentType = employmentType;
+    if (q) {
+      const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(safe, 'i');
+      filter.$or = [
+        { 'title.en': regex },
+        { 'title.km': regex },
+        { 'summary.en': regex },
+        { 'summary.km': regex },
+        { techStack: regex },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      CareerJob.find(filter)
+        .select('-createdBy -updatedBy -deletedAt')
+        .sort({ isFeatured: -1, publishedAt: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      CareerJob.countDocuments(filter),
+    ]);
+
+    const meta = { page, limit, total };
+    setCache(cacheKey, { items, meta }, 60);
+    return sendPaginated(res, items, meta);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicCareerBySlug(req, res, next) {
+  try {
+    const slug = String(req.params.slug || '').toLowerCase();
+    const cacheKey = `public:career:${slug}`;
+    const cached = getCache(cacheKey);
+    if (cached) return sendSuccess(res, cached);
+
+    const job = await CareerJob.findOne({ slug, deletedAt: null, status: 'published' })
+      .select('-createdBy -updatedBy -deletedAt')
+      .lean();
+    if (!job) return sendError(res, 'Job posting not found', 404);
+
+    setCache(cacheKey, job, 60);
+    return sendSuccess(res, job);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function uploadPublicCareerCv(req, res, next) {
+  try {
+    if (!req.file) return sendError(res, 'CV/Resume file is required', 400);
+    const allowedCvMimes = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+    if (!allowedCvMimes.has(req.file.mimetype)) {
+      return sendError(res, 'CV must be a PDF, JPG, or PNG file', 400);
+    }
+    if (req.file.size > 5 * 1024 * 1024) {
+      return sendError(res, 'CV file size must be 5 MB or less', 400);
+    }
+
+    let url = `/uploads/${req.file.filename}`;
+    if (isCloudinaryConfigured()) {
+      try {
+        const uploaded = await uploadToCloudinary(req.file.buffer, {
+          mimeType: req.file.mimetype,
+          folder: 'careers_cv',
+          originalName: req.file.originalname,
+        });
+        url = uploaded.url;
+      } catch (cloudErr) {
+        console.warn('Cloudinary CV upload fallback to MongoDB StoredFile:', cloudErr.message);
+        await StoredFile.create({
+          filename: req.file.filename,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
+          data: req.file.buffer,
+        });
+      }
+    } else {
+      await StoredFile.create({
+        filename: req.file.filename,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        data: req.file.buffer,
+      });
+    }
+
+    return sendSuccess(res, { url, originalName: req.file.originalname }, 'CV uploaded', 201);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function submitPublicCareerApplication(req, res, next) {
+  try {
+    const slug = String(req.params.slug || '').toLowerCase();
+    const job = await CareerJob.findOne({ slug, deletedAt: null, status: 'published' }).lean();
+    if (!job) return sendError(res, 'Job posting is not available', 404);
+
+    if (job.deadline && new Date(job.deadline) < new Date()) {
+      return sendError(res, 'Application deadline for this position has passed', 400);
+    }
+
+    const applicationCode = `JOB-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const appDoc = await CareerApplication.create({
+      jobId: job._id,
+      jobTitle: job.title?.en || job.title?.km || slug,
+      applicationCode,
+      fullName: req.body.fullName,
+      email: req.body.email,
+      phone: req.body.phone,
+      specialization: req.body.specialization || '',
+      yearsOfExperience: Number(req.body.yearsOfExperience || 0),
+      skills: (req.body.skills || []).map((s) => s.trim()).filter(Boolean),
+      portfolioUrl: req.body.portfolioUrl || '',
+      resumeUrl: req.body.resumeUrl || '',
+      coverLetter: req.body.coverLetter || '',
+      status: 'submitted',
+    });
+
+    return sendSuccess(
+      res,
+      {
+        applicationCode: appDoc.applicationCode,
+        status: appDoc.status,
+        jobTitle: appDoc.jobTitle,
+        createdAt: appDoc.createdAt,
+      },
+      'Application submitted successfully',
+      201
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicCareerApplicationStatus(req, res, next) {
+  try {
+    const code = String(req.query.code || '').trim().toUpperCase();
+    const contact = String(req.query.contact || req.query.phone || req.query.email || '').trim().toLowerCase();
+    if (!code || !contact) {
+      return sendError(res, 'Application code and email or phone are required', 400);
+    }
+
+    const appDoc = await CareerApplication.findOne({ applicationCode: code, deletedAt: null })
+      .populate('jobId', 'title slug department')
+      .lean();
+    if (!appDoc) return sendError(res, 'Application not found', 404);
+
+    const normalizePhone = (v) => String(v || '').replace(/\D/g, '');
+    const emailMatches = appDoc.email?.toLowerCase() === contact;
+    const phoneMatches = normalizePhone(appDoc.phone) && normalizePhone(appDoc.phone) === normalizePhone(contact);
+    if (!emailMatches && !phoneMatches) {
+      return sendError(res, 'Application not found', 404);
+    }
+
+    return sendSuccess(res, {
+      applicationCode: appDoc.applicationCode,
+      fullName: appDoc.fullName,
+      jobTitle: appDoc.jobId?.title?.en || appDoc.jobTitle,
+      status: appDoc.status,
+      interviewDate: appDoc.interviewDate,
+      createdAt: appDoc.createdAt,
+    });
   } catch (err) {
     return next(err);
   }
