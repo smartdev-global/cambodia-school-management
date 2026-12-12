@@ -45,6 +45,7 @@ const websiteSettingsSchema = new mongoose.Schema(
     headerCtaUrl: { type: String, trim: true, default: '/admissions' },
     defaultLanguage: { type: String, enum: ['km', 'en'], default: 'km' },
     maintenanceMode: { type: Boolean, default: false },
+    careersEnabled: { type: Boolean, default: true },
     announcementBar: {
       enabled: { type: Boolean, default: false },
       text: bilingualString(false),

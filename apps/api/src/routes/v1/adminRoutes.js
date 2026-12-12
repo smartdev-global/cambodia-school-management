@@ -69,6 +69,21 @@ import {
   toggleAdminThemeStatus,
   deleteAdminTheme,
 } from '../../controllers/adminThemeController.js';
+import {
+  careerJobSchema,
+  careerApplicationUpdateSchema,
+  getCareersOverview,
+  listCareerJobs,
+  getCareerJobById,
+  createCareerJob,
+  updateCareerJob,
+  deleteCareerJob,
+  listCareerApplications,
+  getCareerApplicationById,
+  updateCareerApplication,
+  deleteCareerApplication,
+  convertApplicationToTeacher,
+} from '../../controllers/adminCareersController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -195,6 +210,28 @@ router.get('/school/students', requirePermission('school.students.manage'), stud
 router.post('/school/students', requirePermission('school.students.manage'), studentCrud.create);
 router.put('/school/students/:id', requirePermission('school.students.manage'), studentCrud.update);
 router.delete('/school/students/:id', requirePermission('school.students.manage'), studentCrud.remove);
+
+// School Management: Careers & Tech Teacher Recruitment
+router.get('/school/careers/overview', requirePermission('school.careers.manage'), getCareersOverview);
+router.get('/school/careers/jobs', requirePermission('school.careers.manage'), listCareerJobs);
+router.get('/school/careers/jobs/:id', requirePermission('school.careers.manage'), getCareerJobById);
+router.post('/school/careers/jobs', requirePermission('school.careers.manage'), validateBody(careerJobSchema), createCareerJob);
+router.put('/school/careers/jobs/:id', requirePermission('school.careers.manage'), validateBody(careerJobSchema), updateCareerJob);
+router.delete('/school/careers/jobs/:id', requirePermission('school.careers.manage'), deleteCareerJob);
+router.get('/school/careers/applications', requirePermission('school.careers.manage'), listCareerApplications);
+router.get('/school/careers/applications/:id', requirePermission('school.careers.manage'), getCareerApplicationById);
+router.put(
+  '/school/careers/applications/:id',
+  requirePermission('school.careers.manage'),
+  validateBody(careerApplicationUpdateSchema),
+  updateCareerApplication
+);
+router.delete('/school/careers/applications/:id', requirePermission('school.careers.manage'), deleteCareerApplication);
+router.post(
+  '/school/careers/applications/:id/convert-teacher',
+  requirePermission('school.careers.manage'),
+  convertApplicationToTeacher
+);
 
 // RBAC & Audit Logs
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);

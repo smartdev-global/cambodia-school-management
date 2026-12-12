@@ -22,6 +22,8 @@ import {
   WebsiteGalleryItem,
   WebsiteDocument,
   WebsiteSeo,
+  CareerJob,
+  CareerApplication,
 } from '../models/index.js';
 
 export async function seedDatabase({ clearExisting = false } = {}) {
@@ -43,6 +45,8 @@ export async function seedDatabase({ clearExisting = false } = {}) {
       WebsiteGalleryItem.deleteMany({}),
       WebsiteDocument.deleteMany({}),
       WebsiteSeo.deleteMany({}),
+      CareerJob.deleteMany({}),
+      CareerApplication.deleteMany({}),
     ]);
   }
 
@@ -404,4 +408,105 @@ export async function seedDatabase({ clearExisting = false } = {}) {
     TeacherStaff.updateMany({ staffCode: 'TCH-002', photoUrl: /^https:\/\/images\.unsplash\.com/ }, { photoUrl: '/images/teacher-primary.svg' }),
     TeacherStaff.updateMany({ staffCode: 'TCH-003', photoUrl: /^https:\/\/images\.unsplash\.com/ }, { photoUrl: '/images/teacher-stem.svg' }),
   ]);
+
+  // Ensure Careers menu item exists in header between Campus Life and Contact
+  const existingCareersMenu = await WebsiteMenu.findOne({ location: 'header', url: '/careers', deletedAt: null });
+  if (!existingCareersMenu) {
+    await WebsiteMenu.updateOne(
+      { location: 'header', url: '/contact', deletedAt: null, order: 6 },
+      { $set: { order: 7 } }
+    );
+    await WebsiteMenu.create({
+      label: { km: 'ឱកាសការងារ', en: 'Careers' },
+      location: 'header',
+      linkType: 'custom',
+      url: '/careers',
+      order: 6,
+      status: 'published',
+    });
+  }
+
+  // Seed sample Tech Teacher Career Jobs
+  if ((await CareerJob.countDocuments({ deletedAt: null })) === 0) {
+    await CareerJob.insertMany([
+      {
+        title: { en: 'Robotics & Arduino Instructor', km: 'គ្រូបង្រៀនរ៉ូបូត និង Arduino' },
+        slug: 'robotics-arduino-instructor',
+        department: 'stem_robotics',
+        employmentType: 'full_time',
+        experienceLevel: 'mid',
+        location: { en: 'Siem Reap Campus', km: 'សាខាសៀមរាប' },
+        salaryRange: '$700 - $1,200 / month',
+        summary: {
+          en: 'Lead hands-on robotics, electronics, and Arduino prototyping classes for primary and secondary students.',
+          km: 'ដឹកនាំការបង្រៀនរ៉ូបូត អេឡិចត្រូនិច និង Arduino ដោយអនុវត្តផ្ទាល់សម្រាប់សិស្សបឋម និងមធ្យមសិក្សា។',
+        },
+        description: {
+          en: '<p>We are seeking a passionate Robotics &amp; Arduino Instructor to mentor students in STEM labs and prepare teams for national and international robotics competitions.</p>',
+          km: '<p>យើងកំពុងស្វែងរកគ្រូបង្រៀនរ៉ូបូត និង Arduino ដែលមានចំណង់ចំណូលចិត្តក្នុងការបង្រៀនសិស្សក្នុងមន្ទីរពិសោធន៍ STEM និងដឹកនាំក្រុមប្រកួតថ្នាក់ជាតិ និងអន្តរជាតិ។</p>',
+        },
+        requirements: {
+          en: '<ul><li>Bachelor in Computer Science, Mechatronics, or Electrical Engineering</li><li>Experience with Arduino, C/C++, sensors, and robotics kits</li><li>Good English and Khmer communication skills</li></ul>',
+          km: '<ul><li>បរិញ្ញាបត្រផ្នែកវិទ្យាសាស្ត្រកុំព្យូទ័រ មេកាត្រូនិច ឬវិស្វកម្មអគ្គិសនី</li><li>មានបទពិសោធន៍ជាមួយ Arduino, C/C++ និងឧបករណ៍រ៉ូបូត</li><li>អាចប្រើប្រាស់ភាសាអង់គ្លេស និងខ្មែរបានល្អ</li></ul>',
+        },
+        techStack: ['Arduino', 'Robotics', 'C++', 'IoT', '3D Printing'],
+        openings: 2,
+        isFeatured: true,
+        status: 'published',
+        publishedAt: new Date(),
+      },
+      {
+        title: { en: 'Python & AI Coding Teacher', km: 'គ្រូបង្រៀន Python និង AI' },
+        slug: 'python-ai-coding-teacher',
+        department: 'coding_ai',
+        employmentType: 'full_time',
+        experienceLevel: 'mid',
+        location: { en: 'Siem Reap Campus / Hybrid', km: 'សាខាសៀមរាប / Hybrid' },
+        salaryRange: '$800 - $1,400 / month',
+        summary: {
+          en: 'Teach Python programming, logic, data fundamentals, and introductory AI projects to Grades 6–12.',
+          km: 'បង្រៀនការសរសេរកម្មវិធី Python មូលដ្ឋានទិន្នន័យ និងគម្រោង AI សម្រាប់សិស្សថ្នាក់ទី៦ ដល់ទី១២។',
+        },
+        description: {
+          en: '<p>Join our Coding &amp; AI faculty to inspire the next generation of Cambodian software builders and AI innovators.</p>',
+          km: '<p>ចូលរួមជាមួយក្រុមគ្រូបច្ចេកវិទ្យារបស់យើង ដើម្បីបណ្តុះបណ្តាលយុវជនកម្ពុជាជំនាន់ថ្មីក្នុងវិស័យសរសេរកម្មវិធី និង AI។</p>',
+        },
+        requirements: {
+          en: '<ul><li>Strong proficiency in Python and introductory Machine Learning / AI tools</li><li>Prior teaching or mentoring experience is a plus</li></ul>',
+          km: '<ul><li>មានជំនាញច្បាស់លាស់ក្នុង Python និង AI</li><li>មានបទពិសោធន៍បង្រៀនកាន់តែប្រសើរ</li></ul>',
+        },
+        techStack: ['Python', 'AI', 'Scratch', 'Git'],
+        openings: 1,
+        isFeatured: true,
+        status: 'published',
+        publishedAt: new Date(),
+      },
+      {
+        title: { en: 'ICT & Web Development Teacher', km: 'គ្រូបង្រៀន ICT និង Web Development' },
+        slug: 'ict-web-development-teacher',
+        department: 'ict',
+        employmentType: 'part_time',
+        experienceLevel: 'entry',
+        location: { en: 'Siem Reap Campus', km: 'សាខាសៀមរាប' },
+        salaryRange: '$500 - $850 / month',
+        summary: {
+          en: 'Guide students through HTML, CSS, JavaScript, digital literacy, and safe internet practices.',
+          km: 'បង្រៀនសិស្សអំពី HTML, CSS, JavaScript និងជំនាញឌីជីថលប្រចាំថ្ងៃ។',
+        },
+        description: {
+          en: '<p>Help students build real websites and master essential digital skills.</p>',
+          km: '<p>ជួយសិស្សបង្កើតគេហទំព័រពិតប្រាកដ និងពង្រឹងជំនាញឌីជីថល។</p>',
+        },
+        requirements: {
+          en: '<ul><li>Solid knowledge of HTML, CSS, JavaScript</li><li>Patient, student-centered teaching mindset</li></ul>',
+          km: '<ul><li>ចេះ HTML, CSS, JavaScript ច្បាស់លាស់</li><li>មានភាពអត់ធ្មត់ និងស្រឡាញ់ការបង្រៀន</li></ul>',
+        },
+        techStack: ['HTML/CSS', 'JavaScript', 'React', 'Digital Literacy'],
+        openings: 1,
+        isFeatured: false,
+        status: 'published',
+        publishedAt: new Date(),
+      },
+    ]);
+  }
 }

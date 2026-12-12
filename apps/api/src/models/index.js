@@ -23,3 +23,5 @@ export { WebsiteRevision } from './WebsiteRevision.js';
 export { WebsitePopup } from './WebsitePopup.js';
 export { AdminTheme } from './AdminTheme.js';
 export { StoredFile } from './StoredFile.js';
+export { CareerJob } from './CareerJob.js';
+export { CareerApplication } from './CareerApplication.js';

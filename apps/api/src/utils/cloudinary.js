@@ -26,7 +26,8 @@ export async function uploadToCloudinary(buffer, { mimeType, folder = 'general',
   form.append('folder', cloudFolder);
   form.append('signature', signature);
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/auto/upload`, {
+  const resourceEndpoint = mimeType === 'application/pdf' ? 'raw' : 'auto';
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/${resourceEndpoint}/upload`, {
     method: 'POST',
     body: form,
   });
@@ -34,7 +35,7 @@ export async function uploadToCloudinary(buffer, { mimeType, folder = 'general',
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.secure_url) {
     const err = new Error(data?.error?.message || `Cloudinary upload failed (${res.status})`);
-    err.statusCode = 502;
+    err.statusCode = res.status >= 400 && res.status < 500 ? 400 : 502;
     throw err;
   }
 

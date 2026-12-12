@@ -549,14 +549,24 @@ export async function uploadMedia(req, res, next) {
     let resourceType = '';
 
     if (isCloudinaryConfigured()) {
-      const uploaded = await uploadToCloudinary(req.file.buffer, {
-        mimeType: req.file.mimetype,
-        folder,
-        originalName: req.file.originalname,
-      });
-      url = uploaded.url;
-      cloudinaryPublicId = uploaded.publicId;
-      resourceType = uploaded.resourceType;
+      try {
+        const uploaded = await uploadToCloudinary(req.file.buffer, {
+          mimeType: req.file.mimetype,
+          folder,
+          originalName: req.file.originalname,
+        });
+        url = uploaded.url;
+        cloudinaryPublicId = uploaded.publicId;
+        resourceType = uploaded.resourceType;
+      } catch (cloudErr) {
+        console.warn('Cloudinary upload fallback to MongoDB StoredFile:', cloudErr.message);
+        await StoredFile.create({
+          filename: req.file.filename,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
+          data: req.file.buffer,
+        });
+      }
     } else {
       await StoredFile.create({
         filename: req.file.filename,
@@ -601,14 +611,27 @@ export async function updateMediaItem(req, res, next) {
       }
 
       if (isCloudinaryConfigured()) {
-        const uploaded = await uploadToCloudinary(req.file.buffer, {
-          mimeType: req.file.mimetype,
-          folder: req.body.folder || media.folder || 'general',
-          originalName: req.file.originalname,
-        });
-        media.url = uploaded.url;
-        media.cloudinaryPublicId = uploaded.publicId;
-        media.resourceType = uploaded.resourceType;
+        try {
+          const uploaded = await uploadToCloudinary(req.file.buffer, {
+            mimeType: req.file.mimetype,
+            folder: req.body.folder || media.folder || 'general',
+            originalName: req.file.originalname,
+          });
+          media.url = uploaded.url;
+          media.cloudinaryPublicId = uploaded.publicId;
+          media.resourceType = uploaded.resourceType;
+        } catch (cloudErr) {
+          console.warn('Cloudinary update fallback to MongoDB StoredFile:', cloudErr.message);
+          await StoredFile.create({
+            filename: req.file.filename,
+            mimeType: req.file.mimetype,
+            size: req.file.size,
+            data: req.file.buffer,
+          });
+          media.url = `/uploads/${req.file.filename}`;
+          media.cloudinaryPublicId = '';
+          media.resourceType = '';
+        }
       } else {
         await StoredFile.create({
           filename: req.file.filename,

@@ -46,6 +46,7 @@ import {
   PanelLeftOpen,
   Megaphone,
   Palette,
+  Briefcase,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -110,6 +111,7 @@ const SIDEBAR_MENUS = [
     icon: School,
     children: [
       { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសបុគ្គលិកបច្ចេកវិទ្យា', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage' },
       { label: 'Students (Private)', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
     ],
   },

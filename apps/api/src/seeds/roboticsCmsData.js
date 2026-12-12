@@ -505,11 +505,20 @@ export async function seedMenusForRobotics(WebsiteMenu) {
   ]);
 
   await WebsiteMenu.create({
+    label: { km: 'ឱកាសការងារ', en: 'Careers' },
+    location: 'header',
+    linkType: 'custom',
+    url: '/careers',
+    order: 6,
+    status: 'published',
+  });
+
+  await WebsiteMenu.create({
     label: { km: 'ទំនាក់ទំនង', en: 'Contact' },
     location: 'header',
     linkType: 'custom',
     url: '/contact',
-    order: 6,
+    order: 7,
     status: 'published',
   });
 

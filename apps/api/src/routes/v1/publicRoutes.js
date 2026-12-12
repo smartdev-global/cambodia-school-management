@@ -25,9 +25,16 @@ import {
   enrollmentCreateSchema,
   getPublicEnrollmentStatus,
   getPublicSearch,
+  getPublicCareers,
+  getPublicCareerBySlug,
+  uploadPublicCareerCv,
+  submitPublicCareerApplication,
+  careerApplicationCreateSchema,
+  getPublicCareerApplicationStatus,
 } from '../../controllers/publicController.js';
 import { validateBody } from '../../middlewares/validate.js';
 import { inquiryLimiter } from '../../middlewares/rateLimit.js';
+import { uploadMiddleware } from '../../middlewares/upload.js';
 
 const router = Router();
 
@@ -61,5 +68,10 @@ router.get('/cambodia-addresses/reverse-geocode', reverseGeocodePublic);
 router.post('/inquiries', inquiryLimiter, validateBody(inquiryCreateSchema), submitPublicInquiry);
 router.post('/enrollments', inquiryLimiter, validateBody(enrollmentCreateSchema), submitPublicEnrollment);
 router.get('/enrollments/status', inquiryLimiter, getPublicEnrollmentStatus);
+router.get('/careers', getPublicCareers);
+router.get('/careers/applications/status', inquiryLimiter, getPublicCareerApplicationStatus);
+router.post('/careers/upload-cv', inquiryLimiter, uploadMiddleware.single('file'), uploadPublicCareerCv);
+router.get('/careers/:slug', getPublicCareerBySlug);
+router.post('/careers/:slug/apply', inquiryLimiter, validateBody(careerApplicationCreateSchema), submitPublicCareerApplication);
 
 export default router;
