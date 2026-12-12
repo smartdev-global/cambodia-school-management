@@ -15,6 +15,55 @@ const OverviewDonutChart = dynamic(
   { ssr: false, loading: () => <div className="w-full h-full rounded-full bg-slate-100 animate-pulse" /> }
 );
 import {
+  ResponsiveContainer,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  Legend,
+  ReferenceLine,
+} from 'recharts';
+
+function formatUsd(value) {
+  const num = Number(value) || 0;
+  const abs = Math.abs(num);
+  const formatted = abs.toLocaleString(undefined, {
+    minimumFractionDigits: Number.isInteger(abs) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return num < 0 ? `-$${formatted}` : `$${formatted}`;
+}
+
+function formatAxisUsd(val) {
+  const n = Number(val) || 0;
+  if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  return `$${n}`;
+}
+
+function CashflowTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  const inc = payload.find((p) => p.dataKey === 'income')?.value ?? 0;
+  const exp = payload.find((p) => p.dataKey === 'expense')?.value ?? 0;
+  const net = payload.find((p) => p.dataKey === 'net')?.value ?? (inc - exp);
+  return (
+    <div className="bg-white/95 backdrop-blur-sm rounded-xl border border-slate-200 shadow-lg px-3.5 py-2.5 text-xs space-y-1">
+      <div className="font-mono font-bold text-[#0a2558] pb-1 border-b border-slate-100">{label}</div>
+      <div className="flex items-center justify-between gap-4 text-emerald-700 font-semibold">
+        <span>Income</span><span>{formatUsd(inc)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-4 text-rose-700 font-semibold">
+        <span>Expense</span><span>{formatUsd(exp)}</span>
+      </div>
+      <div className={`flex items-center justify-between gap-4 font-extrabold pt-1 border-t border-slate-100 ${net >= 0 ? 'text-[#0a2558]' : 'text-rose-700'}`}>
+        <span>Net</span><span>{formatUsd(net)}</span>
+      </div>
+    </div>
+  );
+}
+import {
   FileText,
   Newspaper,
   Inbox,
@@ -27,6 +76,8 @@ import {
   Sparkles,
   Zap,
   TrendingUp,
+  TrendingDown,
+  Wallet,
   Activity,
   Palette,
   ShieldCheck,
@@ -69,6 +120,11 @@ export default function WebsiteOverviewPage() {
   const { hasPermission } = useAuth();
   const { activeTheme } = useAdminTheme();
   const [data, setData] = useState(null);
+  const [finance, setFinance] = useState(null);
+  const [branchId, setBranchId] = useState(() => {
+    if (typeof window !== 'undefined') return localStorage.getItem('admin_branch_id') || '';
+    return '';
+  });
   const [loading, setLoading] = useState(true);
   const heroRef = useRef(null);
 
@@ -78,6 +134,22 @@ export default function WebsiteOverviewPage() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    const onBranch = (e) => setBranchId(e.detail || '');
+    window.addEventListener('admin-branch-change', onBranch);
+    return () => window.removeEventListener('admin-branch-change', onBranch);
+  }, []);
+
+  useEffect(() => {
+    if (!hasPermission('school.finance.manage')) return;
+    const month = new Date().toISOString().slice(0, 7);
+    const qs = new URLSearchParams({ month });
+    if (branchId) qs.set('branchId', branchId);
+    adminFetch(`/admin/school/finance/summary?${qs.toString()}`)
+      .then((res) => setFinance(res.data || null))
+      .catch(() => {});
+  }, [branchId, hasPermission]);
 
   useEffect(() => {
     if (loading || !heroRef.current) return;
@@ -318,8 +390,8 @@ export default function WebsiteOverviewPage() {
             </div>
           </div>
 
-          {/* 4 KPI CARDS WITH ANIMATED COUNTERS & HOVER LIFT */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* KPI CARDS WITH ANIMATED COUNTERS & HOVER LIFT (Balanced 4 or 5-col grid) */}
+          <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${kpiCards.length === 5 ? 'xl:grid-cols-5' : 'lg:grid-cols-4'}`}>
             {kpiCards.map((card, i) => {
               const Icon = card.icon;
               return (
@@ -350,6 +422,103 @@ export default function WebsiteOverviewPage() {
               );
             })}
           </div>
+
+          {/* FINANCIAL OVERVIEW ROW (INCOME & EXPENSE) */}
+          {hasPermission('school.finance.manage') && finance && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <AdminCard delay={100} hoverLift={false} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="w-4 h-4 text-[#1d6ef5]" />
+                    <h2 className="text-sm font-extrabold text-[#0a2558]">Financial Summary</h2>
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-400">{finance.month}</span>
+                </div>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between rounded-xl bg-emerald-50/80 border border-emerald-200/70 px-3.5 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+                        <TrendingUp className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs font-bold text-emerald-800">Total Income</span>
+                    </div>
+                    <span className="text-base font-extrabold text-emerald-700">{formatUsd(finance.totalIncome || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-rose-50/80 border border-rose-200/70 px-3.5 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center">
+                        <TrendingDown className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs font-bold text-rose-800">Total Expense</span>
+                    </div>
+                    <span className="text-base font-extrabold text-rose-700">{formatUsd(finance.totalExpense || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-blue-50/80 border border-blue-200/70 px-3.5 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-[#0a2558] text-white flex items-center justify-center">
+                        <Wallet className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs font-bold text-[#0a2558]">Net Balance</span>
+                    </div>
+                    <span className={`text-base font-extrabold ${(finance.netBalance || 0) >= 0 ? 'text-[#0a2558]' : 'text-rose-700'}`}>
+                      {formatUsd(finance.netBalance || 0)}
+                    </span>
+                  </div>
+                  {(finance.pendingCount || 0) > 0 && (
+                    <div className="flex items-center justify-between rounded-lg bg-amber-50 border border-amber-200/70 px-3 py-1.5 text-[11px] font-semibold text-amber-800">
+                      <span>{finance.pendingCount} Pending (excluded from totals)</span>
+                      <span>{formatUsd((finance.pendingIncome || 0) + (finance.pendingExpense || 0))}</span>
+                    </div>
+                  )}
+                </div>
+                <Link
+                  href="/admin/school/finance"
+                  className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold transition"
+                >
+                  View Full Report <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </AdminCard>
+
+              <AdminCard delay={150} hoverLift={false} className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-[#1d6ef5]" />
+                    <h2 className="text-sm font-extrabold text-[#0a2558]">Income vs Expense &amp; Net Trend</h2>
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-400">Completed • Last 6 Months</span>
+                </div>
+                <div className="h-52 w-full">
+                  {(finance.trend || []).length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={finance.trend} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#475569' }} />
+                        <YAxis tick={{ fontSize: 11, fill: '#475569' }} tickFormatter={formatAxisUsd} width={52} />
+                        <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="2 2" />
+                        <Tooltip content={<CashflowTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        <Bar dataKey="income" name="Income (USD)" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                        <Bar dataKey="expense" name="Expense (USD)" fill="#f43f5e" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                        <Line
+                          type="monotone"
+                          dataKey="net"
+                          name="Net Balance (USD)"
+                          stroke="#0a2558"
+                          strokeWidth={2.5}
+                          dot={{ r: 3, fill: '#0a2558' }}
+                          activeDot={{ r: 5 }}
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                      No transaction history yet.
+                    </div>
+                  )}
+                </div>
+              </AdminCard>
+            </div>
+          )}
 
           {/* MIDDLE ROW: RECHARTS AREA CHART + RECENT ACTIVITIES + UPCOMING EVENTS */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

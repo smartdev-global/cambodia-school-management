@@ -12,6 +12,8 @@ import {
   getPublicEventBySlug,
   getPublicGalleries,
   getPublicDocuments,
+  getPublicBranches,
+  getPublicGrades,
   getPublicTeachers,
   getPublicSeo,
   getPublicPopups,
@@ -58,6 +60,8 @@ router.get('/events', getPublicEvents);
 router.get('/events/:slug', getPublicEventBySlug);
 router.get('/galleries', getPublicGalleries);
 router.get('/documents', getPublicDocuments);
+router.get('/branches', getPublicBranches);
+router.get('/grades', getPublicGrades);
 router.get('/teachers', getPublicTeachers);
 router.get('/seo', getPublicSeo);
 router.get('/search', getPublicSearch);

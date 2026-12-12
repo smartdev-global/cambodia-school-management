@@ -20,6 +20,8 @@ import {
   CareerJob,
   CareerApplication,
   StoredFile,
+  SchoolBranch,
+  GradeLevel,
 } from '../models/index.js';
 import { DEFAULT_FORM_TEMPLATES } from '../models/WebsiteForm.js';
 import { getCache, setCache } from '../config/cache.js';
@@ -460,6 +462,30 @@ export async function getPublicDocuments(req, res, next) {
   }
 }
 
+export async function getPublicBranches(_req, res, next) {
+  try {
+    const branches = await SchoolBranch.find({ deletedAt: null, isActive: true })
+      .select('code name phone email address cambodiaAddress googleMapUrl logoUrl isMain')
+      .sort({ isMain: -1, code: 1 })
+      .lean();
+    return sendSuccess(res, branches);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicGrades(_req, res, next) {
+  try {
+    const grades = await GradeLevel.find({ deletedAt: null, isActive: true })
+      .select('code name stage order')
+      .sort({ order: 1, code: 1 })
+      .lean();
+    return sendSuccess(res, grades);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function getPublicTeachers(req, res, next) {
   try {
     const deptKey = req.query.department || 'all';
@@ -715,6 +741,8 @@ export const enrollmentCreateSchema = z.object({
   programTitle: z.string().trim().max(160).optional().default(''),
   gradeApplying: z.string().trim().min(1, 'Program or grade level is required').max(80),
   studyShift: z.enum(['morning', 'afternoon', 'full_day', 'weekend']).optional().default('full_day'),
+  branchId: z.string().trim().max(64).optional().default(''),
+  branchName: z.string().trim().max(160).optional().default(''),
   guardianName: z.string().trim().min(2, 'Parent / Guardian name is required').max(120),
   guardianRelationship: z.enum(['mother', 'father', 'guardian']).optional().default('guardian'),
   phone: z.string().trim().min(6).max(30),
@@ -765,6 +793,8 @@ export async function submitPublicEnrollment(req, res, next) {
         programSlug: data.programSlug || '',
         programTitle: data.programTitle || data.gradeApplying,
         studyShift: data.studyShift || 'full_day',
+        branchId: data.branchId || '',
+        branchName: data.branchName || '',
         guardianRelationship: data.guardianRelationship || 'guardian',
         cambodiaAddress: data.cambodiaAddress || null,
       },
@@ -775,6 +805,7 @@ export async function submitPublicEnrollment(req, res, next) {
         { name: 'gender', label: { en: 'Gender', km: 'ភេទ' }, type: 'select', value: data.gender },
         { name: 'programTitle', label: { en: 'Program / Grade', km: 'កម្មវិធី / កម្រិតថ្នាក់' }, type: 'text', value: data.programTitle || data.gradeApplying },
         { name: 'studyShift', label: { en: 'Study Shift', km: 'វេនសិក្សា' }, type: 'select', value: data.studyShift },
+        ...(data.branchName ? [{ name: 'branchName', label: { en: 'Campus / Branch', km: 'សាខាសាលា' }, type: 'text', value: data.branchName }] : []),
         { name: 'guardianName', label: { en: 'Parent / Guardian', km: 'អាណាព្យាបាល' }, type: 'text', value: data.guardianName },
         { name: 'phone', label: { en: 'Phone', km: 'លេខទូរស័ព្ទ' }, type: 'phone', value: data.phone },
       ],

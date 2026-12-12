@@ -9,6 +9,7 @@ export default async function ApplyOnlinePage({ searchParams }) {
   const sp = await searchParams;
   const initialProgram = typeof sp?.program === 'string' ? sp.program : '';
   const initialShift = typeof sp?.shift === 'string' ? sp.shift : '';
+  const initialBranch = typeof sp?.branch === 'string' ? sp.branch : '';
 
   return (
     <div>
@@ -27,7 +28,11 @@ export default async function ApplyOnlinePage({ searchParams }) {
       </section>
 
       <div className="max-w-5xl mx-auto px-4 -mt-6 relative z-10 pb-14">
-        <EnrollmentWizard initialProgram={initialProgram} initialShift={initialShift} />
+        <EnrollmentWizard
+          initialProgram={initialProgram}
+          initialShift={initialShift}
+          initialBranch={initialBranch}
+        />
       </div>
     </div>
   );

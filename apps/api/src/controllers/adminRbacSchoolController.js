@@ -7,6 +7,7 @@ import { makeSlug, parsePagination } from '../utils/pagination.js';
 import { invalidateCacheByPrefix } from '../config/cache.js';
 import { logAudit } from '../middlewares/audit.js';
 import { isValidEmail, isValidPhone, isStrongPassword, escapeRegex } from '../utils/validators.js';
+import { syncStudentAcademicStrings } from './adminAcademicsController.js';
 
 function badRequest(msg) {
   const err = new Error(msg);
@@ -148,15 +149,23 @@ export const studentCrud = createCrudHandlers({
   Model: Student,
   resourceName: 'student',
   searchFields: ['studentCode', 'fullNameEn', 'fullNameKm', 'gradeLevel', 'classroom', 'guardianPhone'],
+  populate: [
+    { path: 'branchId', match: { deletedAt: null }, select: 'code name isMain' },
+    { path: 'academicYearId', match: { deletedAt: null }, select: 'code name isCurrent status' },
+    { path: 'gradeId', match: { deletedAt: null }, select: 'code name stage defaultTuitionFeeUsd' },
+    { path: 'shiftId', match: { deletedAt: null }, select: 'code name startTime endTime' },
+    { path: 'classroomId', match: { deletedAt: null }, select: 'code name roomNumber building capacity' },
+    { path: 'subjectIds', match: { deletedAt: null }, select: 'code name type hoursPerWeek' },
+  ],
   beforeCreate: async (payload) => {
     if (!isValidPhone(payload.guardianPhone || '')) throw badRequest('Please enter a valid guardian phone number');
-    return payload;
+    return syncStudentAcademicStrings(payload);
   },
   beforeUpdate: async (payload) => {
     if (payload.guardianPhone !== undefined && !isValidPhone(payload.guardianPhone)) {
       throw badRequest('Please enter a valid guardian phone number');
     }
-    return payload;
+    return syncStudentAcademicStrings(payload);
   },
 });
 

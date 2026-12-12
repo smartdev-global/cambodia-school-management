@@ -53,6 +53,8 @@ const INITIAL_FORM = {
   programTitle: '',
   gradeApplying: 'Grade 1',
   studyShift: 'full_day',
+  branchId: '',
+  branchName: '',
   guardianName: '',
   guardianRelationship: 'mother',
   phone: '',
@@ -70,7 +72,12 @@ function calcAge(dobStr) {
   return age >= 0 && age <= 99 ? age : null;
 }
 
-export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', initialShift = '' }) {
+export function EnrollmentWizard({
+  initialTab = 'apply',
+  initialProgram = '',
+  initialShift = '',
+  initialBranch = '',
+}) {
   const { lang } = useLanguage();
   const { toast } = useToast();
   const isKm = lang === 'km';
@@ -85,6 +92,8 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
       : {}),
   }));
   const [programs, setPrograms] = useState(FALLBACK_PROGRAMS);
+  const [grades, setGrades] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [showStepErrors, setShowStepErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
@@ -111,6 +120,39 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
         );
         if (items.length > 0) {
           setPrograms(items);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${getApiBase()}/public/branches`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        const list = res?.data || [];
+        setBranches(list);
+        const preferred =
+          (initialBranch && list.find((b) => String(b._id) === String(initialBranch))) ||
+          list.find((b) => b.isMain) ||
+          list[0];
+        if (preferred) {
+          setForm((prev) => ({
+            ...prev,
+            branchId: preferred._id,
+            branchName: preferred.name?.en || preferred.code,
+          }));
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${getApiBase()}/public/grades`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        const list = res?.data || [];
+        if (list.length > 0) {
+          setGrades(list);
+          setForm((prev) => {
+            const exists = list.some((g) => (g.name?.en || g.code) === prev.gradeApplying);
+            return exists ? prev : { ...prev, gradeApplying: list[0].name?.en || list[0].code };
+          });
         }
       })
       .catch(() => {});
@@ -357,6 +399,12 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                       <span className="text-slate-500">{isKm ? 'វេនសិក្សា' : 'Shift'}</span>
                       <span className="font-semibold text-slate-800 capitalize">{String(form.studyShift || '').replace('_', ' ')}</span>
                     </div>
+                    {form.branchName && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">{isKm ? 'សាខាសាលា' : 'Campus'}</span>
+                        <span className="font-semibold text-slate-800">{form.branchName}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between gap-2">
                       <span className="text-slate-500">{isKm ? 'អាណាព្យាបាល' : 'Guardian'}</span>
                       <span className="font-bold text-slate-900 text-right">{form.guardianName || '-'}</span>
@@ -638,9 +686,19 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                           : 'border-slate-200 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
                       }`}
                     >
-                      {GRADE_LEVELS.map((g) => (
-                        <option key={g} value={g}>{g}</option>
-                      ))}
+                      {grades.length > 0
+                        ? grades.map((g) => {
+                            const val = g.name?.en || g.code;
+                            const label = isKm ? (g.name?.km || g.name?.en || g.code) : (g.name?.en || g.code);
+                            return (
+                              <option key={g._id || g.code} value={val}>
+                                {label} ({g.code})
+                              </option>
+                            );
+                          })
+                        : GRADE_LEVELS.map((g) => (
+                            <option key={g} value={g}>{g}</option>
+                          ))}
                     </select>
                     {gradeApplyingInvalid && (
                       <p className="text-[11px] text-rose-600 mt-1">
@@ -664,6 +722,34 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                     </select>
                   </div>
                 </div>
+
+                {branches.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {isKm ? 'ជ្រើសរើសសាខាសាលា' : 'Preferred Campus / Branch'}
+                    </label>
+                    <select
+                      value={form.branchId}
+                      onChange={(e) => {
+                        const selected = branches.find((b) => b._id === e.target.value);
+                        setForm((prev) => ({
+                          ...prev,
+                          branchId: e.target.value,
+                          branchName: selected ? (selected.name?.en || selected.code) : '',
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
+                    >
+                      <option value="">{isKm ? '-- ជ្រើសរើសសាខា --' : '-- Select Campus / Branch --'}</option>
+                      {branches.map((b) => (
+                        <option key={b._id} value={b._id}>
+                          {isKm ? (b.name?.km || b.name?.en || b.code) : (b.name?.en || b.code)}
+                          {b.isMain ? (isKm ? ' (សាខាកណ្តាល)' : ' (Main Campus)') : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
 
@@ -786,6 +872,9 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                     <div className="space-y-1 text-slate-700">
                       <div><strong>{isKm ? 'កម្មវិធី:' : 'Program:'}</strong> {form.programTitle || form.gradeApplying}</div>
                       <div><strong>{isKm ? 'កម្រិតថ្នាក់:' : 'Grade:'}</strong> {form.gradeApplying} ({form.studyShift})</div>
+                      {form.branchName && (
+                        <div><strong>{isKm ? 'សាខា:' : 'Branch:'}</strong> {form.branchName}</div>
+                      )}
                       <div><strong>{isKm ? 'អាណាព្យាបាល:' : 'Guardian:'}</strong> {form.guardianName} ({form.guardianRelationship})</div>
                       <div><strong>{isKm ? 'ទូរស័ព្ទ:' : 'Phone:'}</strong> {form.phone}</div>
                     </div>

@@ -47,6 +47,17 @@ import {
   Megaphone,
   Palette,
   Briefcase,
+  BookOpen,
+  ClipboardCheck,
+  Award,
+  Building2,
+  Tag,
+  Check,
+  FileBadge,
+  FileCheck2,
+  Wallet,
+  CalendarClock,
+  IdCard,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -66,15 +77,49 @@ const SIDEBAR_MENUS = [
     perm: 'website.view',
   },
   {
-    id: 'school',
-    label: 'School & Admissions',
-    labelKm: 'គ្រប់គ្រងសាលា និងការចុះឈ្មោះ',
-    icon: School,
+    id: 'academics',
+    label: 'Students & Academics',
+    labelKm: 'សិស្ស និងការសិក្សា',
+    icon: GraduationCap,
     children: [
-      { label: 'Students', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: GraduationCap, perm: 'school.students.manage' },
-      { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
-      { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសគ្រូបច្ចេកវិទ្យា', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage', badgeKey: 'newCareerApplications' },
       { label: 'Admissions & Inquiries', labelKm: 'ពាក្យស្នើសុំ និងសំណើ', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage', badgeKey: 'newInquiries' },
+      { label: 'Students', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: Users, perm: 'school.students.manage' },
+      { label: 'Student Cards', labelKm: 'កាតសិស្ស', href: '/admin/school/student-cards', icon: IdCard, perm: 'school.students.manage' },
+      { label: 'Student Attendance', labelKm: 'វត្តមានសិស្ស', href: '/admin/school/attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
+      { label: 'Class Timetable', labelKm: 'កាលវិភាគសិក្សា', href: '/admin/school/timetable', icon: CalendarClock, perm: 'school.timetable.manage' },
+      { label: 'Academics Setup', labelKm: 'ការកំណត់សិក្សា', href: '/admin/school/academics', icon: BookOpen, perm: 'school.academics.manage' },
+    ],
+  },
+  {
+    id: 'certificates',
+    label: 'Certificates',
+    labelKm: 'វិញ្ញាបនបត្រ',
+    icon: Award,
+    children: [
+      { label: 'Certificates', labelKm: 'ចេញវិញ្ញាបនបត្រ', href: '/admin/school/certificates', icon: Award, perm: 'school.certificates.manage' },
+      { label: 'Certificate Templates', labelKm: 'គំរូវិញ្ញាបនបត្រ', href: '/admin/school/certificate-templates', icon: FileBadge, perm: 'school.certificates.manage' },
+    ],
+  },
+  {
+    id: 'hr',
+    label: 'HR & Teachers',
+    labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក',
+    icon: Briefcase,
+    children: [
+      { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Work Confirmation', labelKm: 'លិខិតបញ្ជាក់ការងារ', href: '/admin/school/work-confirmations', icon: FileCheck2, perm: 'school.work_confirmations.manage' },
+      { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសបុគ្គលិក', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage', badgeKey: 'newCareerApplications' },
+    ],
+  },
+  {
+    id: 'operations',
+    label: 'Finance & Branches',
+    labelKm: 'ហិរញ្ញវត្ថុ និងសាខា',
+    icon: Wallet,
+    children: [
+      { label: 'Income & Expense', labelKm: 'ចំណូល និងចំណាយ', href: '/admin/school/finance', icon: Wallet, perm: 'school.finance.manage' },
+      { label: 'Promotions & Discounts', labelKm: 'ប្រូម៉ូសិន និងបញ្ចុះតម្លៃ', href: '/admin/school/promotions', icon: Tag, perm: 'school.promotions.manage' },
+      { label: 'School Branches', labelKm: 'សាខាសាលា', href: '/admin/school/branches', icon: Building2, perm: 'school.branches.manage' },
     ],
   },
   {
@@ -152,6 +197,35 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [savingPassword, setSavingPassword] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [quickOpen, setQuickOpen] = useState(false);
+  const [branches, setBranches] = useState([]);
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false);
+  const [selectedBranchId, setSelectedBranchId] = useState(() => {
+    if (typeof window !== 'undefined') return localStorage.getItem('admin_branch_id') || '';
+    return '';
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    if (
+      hasPermission('school.branches.manage') ||
+      hasPermission('school.academics.manage') ||
+      hasPermission('school.students.manage') ||
+      hasPermission('school.attendance.manage')
+    ) {
+      adminFetch('/admin/school/branches?isActive=true&limit=50')
+        .then((res) => setBranches(res.data || []))
+        .catch(() => {});
+    }
+  }, [user]);
+
+  const handleBranchSwitch = (branchId) => {
+    setSelectedBranchId(branchId);
+    if (typeof window !== 'undefined') {
+      if (branchId) localStorage.setItem('admin_branch_id', branchId);
+      else localStorage.removeItem('admin_branch_id');
+      window.dispatchEvent(new CustomEvent('admin-branch-change', { detail: branchId }));
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -523,7 +597,7 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   setQuickOpen(true);
                 }}
                 placeholder="Quick jump..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-14 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/30 focus:border-[#1d6ef5] transition"
+                className="w-full h-9 rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-14 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/30 focus:border-[#1d6ef5] transition"
               />
               <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-400">
                 Ctrl+K
@@ -565,14 +639,104 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            {branches.length > 0 && (() => {
+              const activeBranch = branches.find((b) => b._id === selectedBranchId) || null;
+              return (
+                <div className="relative hidden md:block">
+                  <button
+                    type="button"
+                    onClick={() => setBranchMenuOpen((v) => !v)}
+                    className={`h-9 inline-flex items-center gap-2 rounded-xl border px-2.5 text-xs font-semibold transition cursor-pointer ${
+                      branchMenuOpen
+                        ? 'border-[#1d6ef5] bg-blue-50/60 text-[#0a2558] ring-2 ring-blue-100'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-md bg-[#0a2558]/8 text-[#0a2558] flex items-center justify-center shrink-0">
+                      <Building2 className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="max-w-[140px] truncate">
+                      {activeBranch ? (activeBranch.name?.en || activeBranch.code) : (lang === 'km' ? 'សាខាទាំងអស់' : 'All Branches')}
+                    </span>
+                    {activeBranch?.isMain && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold uppercase">
+                        Main
+                      </span>
+                    )}
+                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${branchMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {branchMenuOpen && (
+                    <>
+                      <div className="fixed inset-0 z-30" onClick={() => setBranchMenuOpen(false)} />
+                      <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-40">
+                        <div className="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                          {lang === 'km' ? 'ជ្រើសរើសសាខា' : 'Switch Campus / Branch'}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { handleBranchSwitch(''); setBranchMenuOpen(false); }}
+                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-slate-50 transition cursor-pointer ${
+                            !selectedBranchId ? 'bg-blue-50/70 text-[#0a2558] font-bold' : 'text-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                              <Building2 className="w-3.5 h-3.5" />
+                            </span>
+                            <div>
+                              <div>{lang === 'km' ? 'សាខាទាំងអស់' : 'All Branches'}</div>
+                              <div className="text-[10px] font-normal text-slate-400">{branches.length} active campus(es)</div>
+                            </div>
+                          </div>
+                          {!selectedBranchId && <Check className="w-4 h-4 text-[#1d6ef5]" />}
+                        </button>
+                        <div className="my-1 border-t border-slate-100" />
+                        {branches.map((b) => {
+                          const isSelected = b._id === selectedBranchId;
+                          return (
+                            <button
+                              key={b._id}
+                              type="button"
+                              onClick={() => { handleBranchSwitch(b._id); setBranchMenuOpen(false); }}
+                              className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-slate-50 transition cursor-pointer ${
+                                isSelected ? 'bg-blue-50/70 text-[#0a2558] font-bold' : 'text-slate-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-[10px] font-extrabold ${
+                                  isSelected ? 'bg-[#0a2558] text-white' : 'bg-blue-50 text-[#0a2558]'
+                                }`}>
+                                  {(b.code || 'B').slice(0, 2)}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate">{b.name?.en || b.code}</span>
+                                    {b.isMain && (
+                                      <span className="px-1 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold uppercase shrink-0">Main</span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] font-normal text-slate-400 truncate font-khmer">{b.name?.km || b.code}</div>
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-4 h-4 text-[#1d6ef5] shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
             <Link
               href="/"
               target="_blank"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
+              className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
             >
               Public Website <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </Link>
-            <LanguageSwitcher variant="light" />
+            <LanguageSwitcher variant="light" className="h-9" />
             <div className="relative hidden md:block pl-2 border-l border-slate-200">
               <button
                 type="button"

@@ -484,7 +484,105 @@ const options = {
         patch: { tags: ['Admin - School Management'], security: bearer, summary: 'Toggle teacher public website visibility', parameters: [idParam], responses: { 200: { description: 'Updated' } } },
       },
       '/admin/school/students': crudCollection('Admin - School Management', 'private students'),
+      '/admin/school/students/bulk-assign': {
+        post: {
+          tags: ['Admin - School Management'],
+          security: bearer,
+          summary: 'Bulk assign academic year, grade, shift, classroom, and subjects to students',
+          requestBody: jsonBody(
+            {
+              studentIds: { type: 'array', items: { type: 'string' } },
+              academicYearId: { type: 'string' },
+              gradeId: { type: 'string' },
+              shiftId: { type: 'string' },
+              classroomId: { type: 'string' },
+              subjectIds: { type: 'array', items: { type: 'string' } },
+              subjectMode: { type: 'string', enum: ['replace', 'add'] },
+              forceCapacity: { type: 'boolean' },
+              note: { type: 'string' },
+            },
+            ['studentIds']
+          ),
+          responses: { 200: { description: 'Assigned' }, 400: { description: 'Validation error' }, 409: { description: 'Capacity exceeded' } },
+        },
+      },
+      '/admin/school/students/{id}/assignment': {
+        put: {
+          tags: ['Admin - School Management'],
+          security: bearer,
+          summary: 'Assign academic year, grade, shift, classroom, and subjects to a single student',
+          parameters: [idParam],
+          responses: { 200: { description: 'Assigned' }, 404: { description: 'Not found' }, 409: { description: 'Capacity exceeded' } },
+        },
+      },
       '/admin/school/students/{id}': crudItem('Admin - School Management', 'private student'),
+
+      // Admin School Academics
+      '/admin/school/academics/overview': {
+        get: { tags: ['Admin - School Academics'], security: bearer, summary: 'Get academic setup overview metrics', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/academics/options': {
+        get: { tags: ['Admin - School Academics'], security: bearer, summary: 'Get active academic dropdown options (years, shifts, grades, subjects, classrooms with counts, teachers)', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/academic-years': crudCollection('Admin - School Academics', 'academic years'),
+      '/admin/school/academic-years/{id}': crudItem('Admin - School Academics', 'academic year'),
+      '/admin/school/academic-years/{id}/set-current': {
+        patch: { tags: ['Admin - School Academics'], security: bearer, summary: 'Set academic year as current', parameters: [idParam], responses: { 200: { description: 'Updated' } } },
+      },
+      '/admin/school/shifts': crudCollection('Admin - School Academics', 'study shifts'),
+      '/admin/school/shifts/{id}': crudItem('Admin - School Academics', 'study shift'),
+      '/admin/school/grades': crudCollection('Admin - School Academics', 'grade levels'),
+      '/admin/school/grades/{id}': crudItem('Admin - School Academics', 'grade level'),
+      '/admin/school/subjects': crudCollection('Admin - School Academics', 'subjects & courses'),
+      '/admin/school/subjects/{id}': crudItem('Admin - School Academics', 'subject/course'),
+      '/admin/school/classrooms': crudCollection('Admin - School Academics', 'classrooms'),
+      '/admin/school/classrooms/{id}': crudItem('Admin - School Academics', 'classroom'),
+      '/admin/school/classrooms/{id}/students': {
+        get: { tags: ['Admin - School Academics'], security: bearer, summary: 'List students assigned to a classroom', parameters: [idParam], responses: { 200: { description: 'OK' } } },
+      },
+
+      // Admin School Operations
+      '/admin/school/branches': crudCollection('Admin - School Operations', 'school branches'),
+      '/admin/school/branches/{id}': crudItem('Admin - School Operations', 'school branch'),
+      '/admin/school/branches/{id}/set-main': {
+        patch: { tags: ['Admin - School Operations'], security: bearer, summary: 'Set branch as main campus', parameters: [idParam], responses: { 200: { description: 'Updated' } } },
+      },
+      '/admin/school/attendance/sheet': {
+        get: { tags: ['Admin - School Operations'], security: bearer, summary: 'Get daily attendance roll-call sheet', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/attendance/bulk': {
+        post: { tags: ['Admin - School Operations'], security: bearer, summary: 'Save bulk daily attendance records', responses: { 200: { description: 'Saved' } } },
+      },
+      '/admin/school/attendance/report': {
+        get: { tags: ['Admin - School Operations'], security: bearer, summary: 'Get monthly attendance summary report', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/certificates': crudCollection('Admin - School Operations', 'student certificates'),
+      '/admin/school/certificates/{id}': crudItem('Admin - School Operations', 'student certificate', true),
+      '/admin/school/certificates/{id}/status': {
+        patch: { tags: ['Admin - School Operations'], security: bearer, summary: 'Issue or revoke a certificate', parameters: [idParam], responses: { 200: { description: 'Updated' } } },
+      },
+      '/admin/school/promotions': crudCollection('Admin - School Operations', 'promotions & discounts'),
+      '/admin/school/promotions/{id}': crudItem('Admin - School Operations', 'promotion/discount'),
+      '/admin/school/promotions/{id}/toggle': {
+        patch: { tags: ['Admin - School Operations'], security: bearer, summary: 'Toggle promotion active status', parameters: [idParam], responses: { 200: { description: 'Updated' } } },
+      },
+      '/admin/school/promotions/calculate': {
+        post: { tags: ['Admin - School Operations'], security: bearer, summary: 'Calculate discounted tuition for a promotion code', responses: { 200: { description: 'Calculated' }, 400: { description: 'Invalid or expired' } } },
+      },
+
+      // Admin School ERP
+      '/admin/school/work-confirmations': crudCollection('Admin - School ERP', 'teacher work confirmations'),
+      '/admin/school/work-confirmations/{id}': crudItem('Admin - School ERP', 'teacher work confirmation'),
+      '/admin/school/work-confirmations/{id}/status': {
+        patch: { tags: ['Admin - School ERP'], security: bearer, summary: 'Update work confirmation status (draft/issued/revoked)', parameters: [idParam], responses: { 200: { description: 'Updated' } } },
+      },
+      '/admin/school/finance/summary': {
+        get: { tags: ['Admin - School ERP'], security: bearer, summary: 'Get monthly income & expense summary with 6-month trend', responses: { 200: { description: 'OK' } } },
+      },
+      '/admin/school/finance': crudCollection('Admin - School ERP', 'finance transactions'),
+      '/admin/school/finance/{id}': crudItem('Admin - School ERP', 'finance transaction'),
+      '/admin/school/timetable': crudCollection('Admin - School ERP', 'class timetable slots'),
+      '/admin/school/timetable/{id}': crudItem('Admin - School ERP', 'class timetable slot'),
 
       // Admin Careers & Tech Teacher Recruitment
       '/admin/school/careers/overview': {
