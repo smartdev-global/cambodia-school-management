@@ -35,7 +35,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -153,13 +153,19 @@ export default function HomepageBuilderPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
+  const [loadingList, setLoadingList] = useState(true);
 
   const load = async (autoSelectFirst = false) => {
-    const res = await adminFetch('/admin/website/sections?limit=50');
-    const sorted = (res.data || []).sort((a, b) => (a.order || 0) - (b.order || 0));
-    setSections(sorted);
-    if (autoSelectFirst && sorted.length > 0) {
-      setEditing({ ...sorted[0], layout: { ...DEFAULT_LAYOUT, ...(sorted[0].layout || {}) } });
+    setLoadingList(true);
+    try {
+      const res = await adminFetch('/admin/website/sections?limit=50');
+      const sorted = (res.data || []).sort((a, b) => (a.order || 0) - (b.order || 0));
+      setSections(sorted);
+      if (autoSelectFirst && sorted.length > 0) {
+        setEditing({ ...sorted[0], layout: { ...DEFAULT_LAYOUT, ...(sorted[0].layout || {}) } });
+      }
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -407,7 +413,9 @@ export default function HomepageBuilderPage() {
             />
           </div>
 
-          {filteredSections.length === 0 ? (
+          {loadingList ? (
+            <LoadingSkeleton rows={5} />
+          ) : filteredSections.length === 0 ? (
             <EmptyState title="No sections found" subtitle="Click Add Section to create a new homepage block." />
           ) : (
             <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">

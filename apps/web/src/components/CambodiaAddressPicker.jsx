@@ -3,15 +3,15 @@
 import { useEffect, useState } from 'react';
 import { MapPin, Navigation } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
+import { getApiBase } from '@/lib/api';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 const addressCache = new Map();
 const inFlightAddress = new Map();
 
 async function fetchAddressLevel(query) {
   if (addressCache.has(query)) return addressCache.get(query);
   if (inFlightAddress.has(query)) return inFlightAddress.get(query);
-  const p = fetch(`${API_BASE}/public/cambodia-addresses?${query}`)
+  const p = fetch(`${getApiBase()}/public/cambodia-addresses?${query}`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       const data = j?.data || [];
@@ -162,7 +162,7 @@ export function CambodiaAddressPicker({
     setGpsLoading(true);
     try {
       const res = await fetch(
-        `${API_BASE}/public/cambodia-addresses/reverse-geocode?lat=${encodeURIComponent(parts[0])}&lng=${encodeURIComponent(parts[1])}`
+        `${getApiBase()}/public/cambodia-addresses/reverse-geocode?lat=${encodeURIComponent(parts[0])}&lng=${encodeURIComponent(parts[1])}`
       );
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'GPS lookup failed');

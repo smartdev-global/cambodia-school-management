@@ -20,7 +20,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { CambodiaAddressPicker } from '@/components/CambodiaAddressPicker';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { getApiBase } from '@/lib/api';
 
 const FALLBACK_PROGRAMS = [
   { slug: 'creative-coding', title: { en: 'Creative Coding (Ages 6-10)', km: 'ការសរសេរកូដច្នៃប្រឌិត (អាយុ ៦-១០ ឆ្នាំ)' }, minAge: 6, maxAge: 10 },
@@ -103,7 +103,7 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
   const [trackError, setTrackError] = useState('');
 
   useEffect(() => {
-    fetch(`${API_BASE}/public/pages?limit=50`)
+    fetch(`${getApiBase()}/public/pages?limit=50`)
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
         const items = (res?.data || []).filter(
@@ -168,7 +168,7 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/public/enrollments`, {
+      const res = await fetch(`${getApiBase()}/public/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
@@ -197,7 +197,7 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
     setTracking(true);
     try {
       const qs = new URLSearchParams({ code: trackCode.trim().toUpperCase(), phone: trackPhone.trim() });
-      const res = await fetch(`${API_BASE}/public/enrollments/status?${qs.toString()}`);
+      const res = await fetch(`${getApiBase()}/public/enrollments/status?${qs.toString()}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'Application not found');
       setTrackResult(json.data);

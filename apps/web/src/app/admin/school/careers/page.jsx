@@ -22,18 +22,18 @@ import {
   UploadCloud,
   Eye,
   Download,
-  X,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
+import { FilePreviewModal } from '@/components/shared/FilePreviewModal';
 import {
   createBlock,
   htmlToInitialBlocks,
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
-import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
+import { adminFetch, downloadMediaFile } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
 import { formatDate } from '@/lib/format';
@@ -376,41 +376,6 @@ export default function AdminCareersPage() {
       await Promise.all([loadApplications(), loadOverview()]);
     } catch (err) {
       toast.error(err.message);
-    }
-  };
-
-  const isPdfUrl = (url = '', name = '') =>
-    /\.pdf(\?.*)?$/i.test(url) || /\.pdf$/i.test(name) || String(url).includes('/raw/upload/');
-
-  const getAttachmentUrl = (rawUrl, name = 'document.pdf', download = false) => {
-    const resolved = resolveMediaUrl(rawUrl);
-    if (String(resolved).includes('res.cloudinary.com') && isPdfUrl(resolved, name)) {
-      const qs = new URLSearchParams({ url: resolved, name });
-      if (download) qs.set('download', '1');
-      return `${getApiBase()}/public/pdf-proxy?${qs.toString()}`;
-    }
-    if (download && String(resolved).includes('/uploads/')) {
-      return `${resolved}${resolved.includes('?') ? '&' : '?'}download=1`;
-    }
-    return resolved;
-  };
-
-  const downloadAttachment = async (rawUrl, filename = 'attachment.pdf') => {
-    const url = getAttachmentUrl(rawUrl, filename, true);
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Download failed');
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(objUrl);
-    } catch {
-      window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -1066,7 +1031,7 @@ export default function AdminCareersPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => downloadAttachment(att.url, att.name || `File-${idx + 1}`)}
+                          onClick={() => downloadMediaFile(att.url, att.name || `File-${idx + 1}`)}
                           title="Download file"
                           className="p-0.5 rounded hover:bg-slate-100 text-slate-600 cursor-pointer"
                         >
@@ -1095,7 +1060,7 @@ export default function AdminCareersPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        downloadAttachment(selectedApp.resumeUrl, `${selectedApp.fullName || 'Candidate'}-CV.pdf`)
+                        downloadMediaFile(selectedApp.resumeUrl, `${selectedApp.fullName || 'Candidate'}-CV.pdf`)
                       }
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0a2558] text-white font-semibold hover:bg-[#154296] cursor-pointer"
                     >
@@ -1196,64 +1161,7 @@ export default function AdminCareersPage() {
         blocks={Array.isArray(previewJob?.contentBlocks) && previewJob.contentBlocks.length > 0 ? previewJob.contentBlocks : null}
       />
 
-      {/* Attachment PDF / Image Preview & Download Modal */}
-      {previewAttachment && (
-        <div
-          className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setPreviewAttachment(null)}
-        >
-          <div
-            className="bg-white rounded-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileText className="w-4 h-4 text-[#1d6ef5] shrink-0" />
-                <span className="text-sm font-bold text-[#0a2558] truncate">{previewAttachment.name}</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => downloadAttachment(previewAttachment.url, previewAttachment.name)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" /> Download
-                </button>
-                <a
-                  href={getAttachmentUrl(previewAttachment.url, previewAttachment.name, false)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" /> Open
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewAttachment(null)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 bg-slate-100 overflow-auto min-h-[60vh] flex items-center justify-center p-2">
-              {isPdfUrl(previewAttachment.url, previewAttachment.name) ? (
-                <iframe
-                  src={getAttachmentUrl(previewAttachment.url, previewAttachment.name, false)}
-                  title={previewAttachment.name}
-                  className="w-full h-[75vh] rounded-lg bg-white border border-slate-200"
-                />
-              ) : (
-                <img
-                  src={resolveMediaUrl(previewAttachment.url)}
-                  alt={previewAttachment.name}
-                  className="max-w-full max-h-[75vh] rounded-lg shadow-sm object-contain bg-white"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <FilePreviewModal file={previewAttachment} onClose={() => setPreviewAttachment(null)} />
     </AdminShell>
   );
 }

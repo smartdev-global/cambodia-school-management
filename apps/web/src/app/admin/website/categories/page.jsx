@@ -5,7 +5,7 @@ import { Plus, Trash2, SquarePen, Search, Save, FolderTree } from 'lucide-react'
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -30,10 +30,16 @@ export default function CategoryManagementPage() {
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [loadingList, setLoadingList] = useState(true);
 
   const load = async () => {
-    const res = await adminFetch('/admin/website/categories?limit=100');
-    setItems(res.data || []);
+    setLoadingList(true);
+    try {
+      const res = await adminFetch('/admin/website/categories?limit=100');
+      setItems(res.data || []);
+    } finally {
+      setLoadingList(false);
+    }
   };
 
   useEffect(() => {
@@ -149,7 +155,9 @@ export default function CategoryManagementPage() {
             </div>
           </div>
 
-          {filteredItems.length === 0 ? (
+          {loadingList ? (
+            <LoadingSkeleton rows={4} />
+          ) : filteredItems.length === 0 ? (
             <EmptyState title="No categories found" subtitle="Create a category on the left or adjust your search." />
           ) : (
             <div className="divide-y divide-slate-100">

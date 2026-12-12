@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Upload, FolderOpen, X, FileText, Image as ImageIcon, Video } from 'lucide-react';
+import { Upload, FolderOpen, X, FileText, Image as ImageIcon, Video, Loader2 } from 'lucide-react';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -20,6 +20,7 @@ export function ImageUploadField({
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [loadingPicker, setLoadingPicker] = useState(false);
   const [mediaList, setMediaList] = useState([]);
   const [imgError, setImgError] = useState(false);
 
@@ -59,11 +60,14 @@ export function ImageUploadField({
 
   const openPicker = async () => {
     setPickerOpen(true);
+    setLoadingPicker(true);
     try {
       const res = await adminFetch('/admin/website/media?limit=60');
       setMediaList(res.data || []);
     } catch {
       setMediaList([]);
+    } finally {
+      setLoadingPicker(false);
     }
   };
 
@@ -201,7 +205,20 @@ export function ImageUploadField({
               </button>
             </div>
             <div className="overflow-y-auto py-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {mediaList.length === 0 ? (
+              {loadingPicker ? (
+                <>
+                  <div className="col-span-full flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 py-3">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#1d6ef5]" />
+                    <span>Loading media library...</span>
+                  </div>
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <div key={i} className="border border-slate-200 rounded-xl p-2 space-y-2 animate-pulse">
+                      <div className="w-full h-24 bg-slate-200 rounded-lg" />
+                      <div className="h-3 w-3/4 bg-slate-200 rounded" />
+                    </div>
+                  ))}
+                </>
+              ) : mediaList.length === 0 ? (
                 <p className="col-span-full text-center text-xs text-slate-500 py-8">
                   No uploaded media yet. Upload a file directly using the Upload button.
                 </p>

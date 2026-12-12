@@ -5,9 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, FileText, Newspaper, Calendar, FileDown, ArrowRight } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { t, resolveMediaUrl } from '@/lib/api';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { t, getApiBase, resolveMediaUrl, getAttachmentUrl } from '@/lib/api';
 
 export function GlobalSearchClient({ initialQuery = '' }) {
   const { lang } = useLanguage();
@@ -26,7 +24,7 @@ export function GlobalSearchClient({ initialQuery = '' }) {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`${API_BASE}/public/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`${getApiBase()}/public/search?q=${encodeURIComponent(q)}`);
         const json = await res.json();
         if (res.ok && json?.data) {
           setResults(json.data);

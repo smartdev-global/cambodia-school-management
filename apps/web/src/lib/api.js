@@ -18,6 +18,44 @@ export function getApiOrigin() {
   return getApiBase().replace(/\/api\/v1\/?$/, '');
 }
 
+export function isPdfUrl(url = '', name = '') {
+  return /\.pdf(\?.*)?$/i.test(url) || /\.pdf$/i.test(name) || String(url).includes('/raw/upload/');
+}
+
+export function getAttachmentUrl(rawUrl, name = 'document.pdf', download = false) {
+  const resolved = resolveMediaUrl(rawUrl);
+  if (String(resolved).includes('res.cloudinary.com') && isPdfUrl(resolved, name)) {
+    const qs = new URLSearchParams({ url: resolved, name });
+    if (download) qs.set('download', '1');
+    return `${getApiBase()}/public/pdf-proxy?${qs.toString()}`;
+  }
+  if (download && String(resolved).includes('/uploads/')) {
+    return `${resolved}${resolved.includes('?') ? '&' : '?'}download=1`;
+  }
+  return resolved;
+}
+
+export async function downloadMediaFile(rawUrl, filename = 'document.pdf') {
+  const url = getAttachmentUrl(rawUrl, filename, true);
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Download failed');
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objUrl);
+  } catch {
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+}
+
 export function resolveMediaUrl(url) {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;

@@ -26,7 +26,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -79,11 +79,17 @@ export default function BannerManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [draggedId, setDraggedId] = useState(null);
+  const [loadingList, setLoadingList] = useState(true);
   const [dragOverId, setDragOverId] = useState(null);
 
   const load = async () => {
-    const res = await adminFetch('/admin/website/banners?limit=50');
-    setBanners(res.data || []);
+    setLoadingList(true);
+    try {
+      const res = await adminFetch('/admin/website/banners?limit=50');
+      setBanners(res.data || []);
+    } finally {
+      setLoadingList(false);
+    }
   };
   useEffect(() => {
     load().catch(() => {});
@@ -262,7 +268,11 @@ export default function BannerManagementPage() {
             </div>
           </div>
 
-          {filteredBanners.length === 0 ? (
+          {loadingList ? (
+            <div className="p-6">
+              <LoadingSkeleton rows={4} />
+            </div>
+          ) : filteredBanners.length === 0 ? (
             <div className="p-10">
               <EmptyState title="No banners found" subtitle="Click New Banner to create your first hero or promo banner." />
             </div>
