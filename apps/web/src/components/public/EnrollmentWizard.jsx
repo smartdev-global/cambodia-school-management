@@ -85,8 +85,15 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
       : {}),
   }));
   const [programs, setPrograms] = useState(FALLBACK_PROGRAMS);
+  const [showStepErrors, setShowStepErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+
+  const studentNameEnInvalid = showStepErrors && step === 1 && form.studentNameEn.trim().length < 2;
+  const dateOfBirthInvalid = showStepErrors && step === 1 && !form.dateOfBirth;
+  const gradeApplyingInvalid = showStepErrors && step === 2 && !form.gradeApplying;
+  const guardianNameInvalid = showStepErrors && step === 3 && form.guardianName.trim().length < 2;
+  const phoneInvalid = showStepErrors && step === 3 && form.phone.trim().length < 6;
 
   // Status tracker state
   const [trackCode, setTrackCode] = useState('');
@@ -152,7 +159,9 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
   };
 
   const handleNext = () => {
+    setShowStepErrors(true);
     if (!validateStep(step)) return;
+    setShowStepErrors(false);
     setStep((s) => Math.min(4, s + 1));
   };
 
@@ -245,47 +254,143 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
 
       {activeTab === 'apply' ? (
         receipt ? (
-          <div className="p-8 sm:p-10 text-center max-w-xl mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-200">
-              <CheckCircle2 className="w-9 h-9" />
-            </div>
-            <h2 className="text-2xl font-extrabold text-[#0a2558]">
-              {isKm ? 'ការចុះឈ្មោះត្រូវបានទទួល!' : 'Application Submitted!'}
-            </h2>
-            <p className="text-sm text-slate-600 mt-2">
-              {isKm
-                ? 'សូមរក្សាទុកលេខកូដខាងក្រោម ដើម្បីតាមដានស្ថានភាពនៃការចុះឈ្មោះរបស់បុត្រធីតាអ្នក។'
-                : 'Save your application reference code below to check your review & interview status anytime.'}
-            </p>
+          <div className="p-6 sm:p-10 max-w-2xl mx-auto">
+            {/* Printable Official Receipt Card */}
+            <div className="print-receipt bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-lg text-left">
+              {/* Branded Receipt Header */}
+              <div className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-6 flex flex-wrap items-center justify-between gap-4 border-b-4 border-[#facc15]">
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src="/images/school-logo.jpg"
+                    alt="School Logo"
+                    className="w-12 h-12 rounded-xl object-cover border-2 border-[#facc15] bg-white shrink-0"
+                  />
+                  <div>
+                    <div className="text-base sm:text-lg font-extrabold tracking-tight">
+                      {isKm ? 'បង្កាន់ដៃចុះឈ្មោះចូលរៀនផ្លូវការ' : 'Official Enrollment Receipt'}
+                    </div>
+                    <div className="text-xs text-blue-100">
+                      {isKm ? 'ប្រព័ន្ធចុះឈ្មោះសិស្សអនឡាញ' : 'Student Admissions & Application Portal'}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-left sm:text-right">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-[11px] font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {isKm ? 'បានទទួលពាក្យ' : 'Submitted'}
+                  </span>
+                  <div className="text-[11px] text-blue-100 mt-1">
+                    {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </div>
+                </div>
+              </div>
 
-            <div className="mt-6 p-5 rounded-2xl bg-slate-50 border border-slate-200">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {isKm ? 'លេខកូដពាក្យសុំ' : 'Application Reference Code'}
-              </div>
-              <div className="mt-1 flex items-center justify-center gap-2">
-                <span className="text-2xl sm:text-3xl font-mono font-extrabold text-[#1d6ef5]">
-                  {receipt.applicationCode}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => copyCode(receipt.applicationCode)}
-                  className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"
-                  title="Copy"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="mt-3 text-xs text-slate-600 space-y-1">
-                <div><strong>{isKm ? 'សិស្ស៖' : 'Student:'}</strong> {receipt.studentName}</div>
-                <div><strong>{isKm ? 'កម្មវិធី៖' : 'Program:'}</strong> {receipt.programTitle}</div>
+              <div className="p-6 sm:p-8 space-y-6">
+                {/* Reference Code Box */}
+                <div className="rounded-2xl bg-blue-50/70 border border-blue-200 p-5 text-center">
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
+                    {isKm ? 'លេខកូដសម្គាល់ពាក្យសុំ' : 'Application Reference Code'}
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-center gap-2.5">
+                    <span className="text-2xl sm:text-3xl font-mono font-extrabold tracking-wider text-[#0a2558]">
+                      {receipt.applicationCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyCode(receipt.applicationCode)}
+                      className="no-print p-2 rounded-lg bg-white border border-blue-200 hover:bg-blue-100 text-[#1d6ef5] transition cursor-pointer"
+                      title="Copy reference code"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    {isKm
+                      ? 'សូមរក្សាទុកលេខកូដនេះដើម្បីតាមដានស្ថានភាពពាក្យសុំរបស់អ្នក។'
+                      : 'Keep this reference code to track your application & interview status.'}
+                  </p>
+                </div>
+
+                {/* Structured Application Details */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1d6ef5]">
+                      {isKm ? 'ព័ត៌មានសិស្ស' : 'Student Information'}
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'ឈ្មោះ (EN)' : 'Name (EN)'}</span>
+                      <span className="font-bold text-slate-900 text-right">{receipt.studentName || form.studentNameEn}</span>
+                    </div>
+                    {form.studentNameKm && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">{isKm ? 'ឈ្មោះ (KM)' : 'Name (KM)'}</span>
+                        <span className="font-bold text-slate-900 font-khmer text-right">{form.studentNameKm}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'ថ្ងៃកំណើត' : 'Date of Birth'}</span>
+                      <span className="font-semibold text-slate-800">{form.dateOfBirth || '-'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'ភេទ' : 'Gender'}</span>
+                      <span className="font-semibold text-slate-800 capitalize">{form.gender || '-'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'សញ្ជាតិ' : 'Nationality'}</span>
+                      <span className="font-semibold text-slate-800">{form.nationality || '-'}</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1d6ef5]">
+                      {isKm ? 'កម្មវិធីសិក្សា និងអាណាព្យាបាល' : 'Program & Guardian'}
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'កម្មវិធី' : 'Program'}</span>
+                      <span className="font-bold text-slate-900 text-right">{receipt.programTitle || form.programTitle || '-'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'កម្រិតថ្នាក់' : 'Grade'}</span>
+                      <span className="font-semibold text-slate-800">{form.gradeApplying || '-'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'វេនសិក្សា' : 'Shift'}</span>
+                      <span className="font-semibold text-slate-800 capitalize">{String(form.studyShift || '').replace('_', ' ')}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'អាណាព្យាបាល' : 'Guardian'}</span>
+                      <span className="font-bold text-slate-900 text-right">{form.guardianName || '-'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{isKm ? 'ទូរស័ព្ទ' : 'Phone'}</span>
+                      <span className="font-semibold text-slate-800">{form.phone || '-'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Next Steps & Signature Row */}
+                <div className="pt-4 border-t border-dashed border-slate-300 flex flex-wrap items-end justify-between gap-6">
+                  <p className="text-[11px] text-slate-500 max-w-sm leading-relaxed">
+                    {isKm
+                      ? 'សូមយកបង្កាន់ដៃនេះ ឬលេខកូដសម្គាល់ពាក្យសុំមកជាមួយ នៅពេលមកសម្ភាសន៍ និងទស្សនាសាលារៀន។'
+                      : 'Please bring this receipt or your reference code when visiting the campus for your admission interview and tour.'}
+                  </p>
+                  <div className="text-center min-w-[160px]">
+                    <div className="h-10 border-b border-slate-300" />
+                    <div className="text-[11px] font-bold text-slate-600 mt-1">
+                      {isKm ? 'ការិយាល័យចុះឈ្មោះ' : 'Admissions Office'}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {/* Action Buttons (Hidden when printing) */}
+            <div className="no-print mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-bold transition cursor-pointer shadow-sm"
               >
                 <Printer className="w-4 h-4" />
                 {isKm ? 'បោះពុម្ពវិក្កយបត្រ' : 'Print Receipt'}
@@ -293,9 +398,9 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
               <button
                 type="button"
                 onClick={() => setActiveTab('track')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a2558] text-white text-sm font-bold hover:bg-[#154296]"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
-                <FileSearch className="w-4 h-4" />
+                <FileSearch className="w-4 h-4 text-[#1d6ef5]" />
                 {isKm ? 'តាមដានស្ថានភាពឥឡូវ' : 'Track Status Now'}
               </button>
               <button
@@ -305,7 +410,7 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                   setForm(INITIAL_FORM);
                   setStep(1);
                 }}
-                className="text-xs font-semibold text-slate-500 hover:text-[#1d6ef5] underline ml-2"
+                className="text-xs font-semibold text-slate-500 hover:text-[#1d6ef5] underline ml-1 cursor-pointer"
               >
                 {isKm ? 'ដាក់ពាក្យសិស្សម្នាក់ទៀត' : 'Submit Another'}
               </button>
@@ -359,15 +464,25 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {isKm ? 'ឈ្មោះសិស្ស (អក្សរឡាតាំង) *' : 'Student Full Name (English) *'}
+                    {isKm ? 'ឈ្មោះសិស្ស (អក្សរឡាតាំង)' : 'Student Full Name (English)'}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={form.studentNameEn}
                     onChange={(e) => setField('studentNameEn', e.target.value)}
                     placeholder="e.g. Sok Dara"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:ring-2 outline-none ${
+                      studentNameEnInvalid
+                        ? 'border-rose-500 focus:ring-rose-200 focus:border-rose-500'
+                        : 'border-slate-200 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
+                    }`}
                   />
+                  {studentNameEnInvalid && (
+                    <p className="text-[11px] text-rose-600 mt-1">
+                      {isKm ? 'សូមបញ្ចូលឈ្មោះសិស្សជាភាសាអង់គ្លេស' : 'Please enter student English name (min 2 chars)'}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -383,14 +498,23 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {isKm ? 'ថ្ងៃខែឆ្នាំកំណើត *' : 'Date of Birth *'}
+                    {isKm ? 'ថ្ងៃខែឆ្នាំកំណើត' : 'Date of Birth'} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="date"
                     value={form.dateOfBirth}
                     onChange={(e) => setField('dateOfBirth', e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:ring-2 outline-none ${
+                      dateOfBirthInvalid
+                        ? 'border-rose-500 focus:ring-rose-200 focus:border-rose-500'
+                        : 'border-slate-200 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
+                    }`}
                   />
+                  {dateOfBirthInvalid && (
+                    <p className="text-[11px] text-rose-600 mt-1">
+                      {isKm ? 'សូមជ្រើសរើសថ្ងៃខែឆ្នាំកំណើត' : 'Please select date of birth'}
+                    </p>
+                  )}
                   {studentAge !== null && (
                     <p className="text-[11px] text-[#1d6ef5] font-semibold mt-1 flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
@@ -502,17 +626,27 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {isKm ? 'កម្រិតថ្នាក់ដែលស្នើសុំ *' : 'Grade Level Applying For *'}
+                      {isKm ? 'កម្រិតថ្នាក់ដែលស្នើសុំ' : 'Grade Level Applying For'}{' '}
+                      <span className="text-rose-500">*</span>
                     </label>
                     <select
                       value={form.gradeApplying}
                       onChange={(e) => setField('gradeApplying', e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm bg-white focus:ring-2 outline-none ${
+                        gradeApplyingInvalid
+                          ? 'border-rose-500 focus:ring-rose-200 focus:border-rose-500'
+                          : 'border-slate-200 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
+                      }`}
                     >
                       {GRADE_LEVELS.map((g) => (
                         <option key={g} value={g}>{g}</option>
                       ))}
                     </select>
+                    {gradeApplyingInvalid && (
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {isKm ? 'សូមជ្រើសរើសកម្រិតថ្នាក់' : 'Please select a grade level'}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -539,15 +673,25 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {isKm ? 'ឈ្មោះអាណាព្យាបាល *' : 'Parent / Guardian Full Name *'}
+                      {isKm ? 'ឈ្មោះអាណាព្យាបាល' : 'Parent / Guardian Full Name'}{' '}
+                      <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       value={form.guardianName}
                       onChange={(e) => setField('guardianName', e.target.value)}
                       placeholder="e.g. Chan Sophea"
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:ring-2 outline-none ${
+                        guardianNameInvalid
+                          ? 'border-rose-500 focus:ring-rose-200 focus:border-rose-500'
+                          : 'border-slate-200 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
+                      }`}
                     />
+                    {guardianNameInvalid && (
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {isKm ? 'សូមបញ្ចូលឈ្មោះអាណាព្យាបាល' : 'Please enter parent / guardian name'}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -565,15 +709,25 @@ export function EnrollmentWizard({ initialTab = 'apply', initialProgram = '', in
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {isKm ? 'លេខទូរស័ព្ទទំនាក់ទំនង *' : 'Phone Number (Cambodia) *'}
+                      {isKm ? 'លេខទូរស័ព្ទទំនាក់ទំនង' : 'Phone Number (Cambodia)'}{' '}
+                      <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="tel"
                       value={form.phone}
                       onChange={(e) => setField('phone', e.target.value)}
                       placeholder="012 345 678"
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:ring-2 outline-none ${
+                        phoneInvalid
+                          ? 'border-rose-500 focus:ring-rose-200 focus:border-rose-500'
+                          : 'border-slate-200 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
+                      }`}
                     />
+                    {phoneInvalid && (
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {isKm ? 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ' : 'Please enter a valid Cambodian phone number'}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">

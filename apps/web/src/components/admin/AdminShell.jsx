@@ -504,36 +504,14 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
 
       <div className="admin-main-surface flex-1 flex flex-col min-w-0 bg-[#f4f7fc]">
         <header className="h-16 bg-white border-b border-slate-200/90 shadow-[0_1px_4px_rgba(10,37,88,0.05)] px-4 lg:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1 max-w-md">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 shrink-0"
             >
               <MenuIcon className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
-              <span className="hidden sm:inline font-semibold text-slate-400">Admin</span>
-              <span className="hidden sm:inline text-slate-300">/</span>
-              <span
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--admin-primary, #2563eb) 10%, transparent)',
-                  borderColor: 'color-mix(in srgb, var(--admin-primary, #2563eb) 22%, transparent)',
-                  color: 'var(--admin-primary, #2563eb)',
-                }}
-                className="px-2.5 py-1 rounded-lg border font-extrabold text-xs truncate"
-              >
-                {title}
-              </span>
-              {/* {subtitle && (
-                <span className="hidden 2xl:inline text-xs text-slate-400 truncate max-w-xs ml-1">
-                  — {subtitle}
-                </span>
-              )} */}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="relative hidden lg:block w-56 xl:w-64">
+            <div className="relative hidden sm:block w-full max-w-sm">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="admin-quick-search"
@@ -585,7 +563,9 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                 </div>
               )}
             </div>
-            {actions}
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               href="/"
               target="_blank"
@@ -702,7 +682,36 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                 </Link>
               </div>
             ) : (
-              children
+              <div className="space-y-5">
+                {(title || actions) && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 mb-1">
+                        <span>Admin</span>
+                        <span>/</span>
+                        <span
+                          style={{ color: 'var(--admin-primary, #2563eb)' }}
+                          className="font-bold truncate"
+                        >
+                          {title}
+                        </span>
+                      </div>
+                      <h1 className="text-lg sm:text-xl font-extrabold text-[#0a2558] tracking-tight">
+                        {title}
+                      </h1>
+                      {subtitle && (
+                        <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+                      )}
+                    </div>
+                    {actions && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {actions}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {children}
+              </div>
             )}
           </AdminPageTransition>
         </main>

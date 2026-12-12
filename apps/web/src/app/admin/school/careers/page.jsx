@@ -21,6 +21,8 @@ import {
   Loader2,
   UploadCloud,
   Eye,
+  Download,
+  X,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
@@ -31,7 +33,7 @@ import {
   htmlToInitialBlocks,
   blocksToBilingualHtml,
 } from '@/components/admin/VisualBlockEditor';
-import { adminFetch } from '@/lib/api';
+import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
 import { formatDate } from '@/lib/format';
@@ -127,6 +129,7 @@ export default function AdminCareersPage() {
   const debouncedAppSearch = useDebounce(appSearch, 300);
   const [appStatusFilter, setAppStatusFilter] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
+  const [previewAttachment, setPreviewAttachment] = useState(null);
   const [appUpdateForm, setAppUpdateForm] = useState({ status: 'submitted', interviewDate: '', adminNotes: '' });
   const [savingApp, setSavingApp] = useState(false);
   const [deleteAppTarget, setDeleteAppTarget] = useState(null);
@@ -373,6 +376,41 @@ export default function AdminCareersPage() {
       await Promise.all([loadApplications(), loadOverview()]);
     } catch (err) {
       toast.error(err.message);
+    }
+  };
+
+  const isPdfUrl = (url = '', name = '') =>
+    /\.pdf(\?.*)?$/i.test(url) || /\.pdf$/i.test(name) || String(url).includes('/raw/upload/');
+
+  const getAttachmentUrl = (rawUrl, name = 'document.pdf', download = false) => {
+    const resolved = resolveMediaUrl(rawUrl);
+    if (String(resolved).includes('res.cloudinary.com') && isPdfUrl(resolved, name)) {
+      const qs = new URLSearchParams({ url: resolved, name });
+      if (download) qs.set('download', '1');
+      return `${getApiBase()}/public/pdf-proxy?${qs.toString()}`;
+    }
+    if (download && String(resolved).includes('/uploads/')) {
+      return `${resolved}${resolved.includes('?') ? '&' : '?'}download=1`;
+    }
+    return resolved;
+  };
+
+  const downloadAttachment = async (rawUrl, filename = 'attachment.pdf') => {
+    const url = getAttachmentUrl(rawUrl, filename, true);
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -906,15 +944,29 @@ export default function AdminCareersPage() {
                               </td>
                               <td className="px-4 py-3 text-xs">
                                 <div className="text-slate-600">{(appDoc.skills || []).slice(0, 3).join(', ') || '-'}</div>
-                                {appDoc.resumeUrl && (
-                                  <a
-                                    href={appDoc.resumeUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-[#1d6ef5] font-semibold hover:underline mt-0.5"
-                                  >
-                                    <FileText className="w-3 h-3" /> View CV
-                                  </a>
+                                {Array.isArray(appDoc.attachments) && appDoc.attachments.length > 0 ? (
+                                  <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
+                                    {appDoc.attachments.map((att, idx) => (
+                                      <button
+                                        key={`${att.url}-${idx}`}
+                                        type="button"
+                                        onClick={() => setPreviewAttachment({ url: att.url, name: att.name || `File ${idx + 1}` })}
+                                        className="inline-flex items-center gap-1 text-[#1d6ef5] font-semibold hover:underline cursor-pointer"
+                                      >
+                                        <FileText className="w-3 h-3" /> {att.name || `File ${idx + 1}`}
+                                      </button>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  appDoc.resumeUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewAttachment({ url: appDoc.resumeUrl, name: `${appDoc.fullName || 'Candidate'}-CV.pdf` })}
+                                      className="inline-flex items-center gap-1 text-[#1d6ef5] font-semibold hover:underline mt-0.5 cursor-pointer"
+                                    >
+                                      <FileText className="w-3 h-3" /> View CV
+                                    </button>
+                                  )
                                 )}
                               </td>
                               <td className="px-4 py-3">
@@ -996,13 +1048,61 @@ export default function AdminCareersPage() {
                   </a>
                 </div>
               )}
-              {selectedApp.resumeUrl && (
-                <div>
-                  <span className="font-bold">CV / Resume:</span>{' '}
-                  <a href={selectedApp.resumeUrl} target="_blank" rel="noreferrer" className="text-[#1d6ef5] underline">
-                    Open Attached CV
-                  </a>
+              {Array.isArray(selectedApp.attachments) && selectedApp.attachments.length > 0 ? (
+                <div className="space-y-1.5">
+                  <span className="font-bold">Attachments ({selectedApp.attachments.length}):</span>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedApp.attachments.map((att, idx) => (
+                      <div
+                        key={`${att.url}-${idx}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPreviewAttachment({ url: att.url, name: att.name || `File ${idx + 1}` })}
+                          className="inline-flex items-center gap-1 text-[#1d6ef5] font-semibold hover:underline cursor-pointer"
+                        >
+                          <Eye className="w-3 h-3" /> {att.name || `File ${idx + 1}`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadAttachment(att.url, att.name || `File-${idx + 1}`)}
+                          title="Download file"
+                          className="p-0.5 rounded hover:bg-slate-100 text-slate-600 cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              ) : (
+                selectedApp.resumeUrl && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold">CV / Resume:</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewAttachment({
+                          url: selectedApp.resumeUrl,
+                          name: `${selectedApp.fullName || 'Candidate'}-CV.pdf`,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[#1d6ef5] font-semibold hover:underline cursor-pointer"
+                    >
+                      <Eye className="w-3 h-3" /> View CV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadAttachment(selectedApp.resumeUrl, `${selectedApp.fullName || 'Candidate'}-CV.pdf`)
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0a2558] text-white font-semibold hover:bg-[#154296] cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" /> Download PDF
+                    </button>
+                  </div>
+                )
               )}
               {selectedApp.coverLetter && (
                 <div className="pt-1 text-slate-700 whitespace-pre-wrap">{selectedApp.coverLetter}</div>
@@ -1095,6 +1195,65 @@ export default function AdminCareersPage() {
         bodyHtml={previewJob?.description?.en || ''}
         blocks={Array.isArray(previewJob?.contentBlocks) && previewJob.contentBlocks.length > 0 ? previewJob.contentBlocks : null}
       />
+
+      {/* Attachment PDF / Image Preview & Download Modal */}
+      {previewAttachment && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewAttachment(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-4 h-4 text-[#1d6ef5] shrink-0" />
+                <span className="text-sm font-bold text-[#0a2558] truncate">{previewAttachment.name}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => downloadAttachment(previewAttachment.url, previewAttachment.name)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download
+                </button>
+                <a
+                  href={getAttachmentUrl(previewAttachment.url, previewAttachment.name, false)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewAttachment(null)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-100 overflow-auto min-h-[60vh] flex items-center justify-center p-2">
+              {isPdfUrl(previewAttachment.url, previewAttachment.name) ? (
+                <iframe
+                  src={getAttachmentUrl(previewAttachment.url, previewAttachment.name, false)}
+                  title={previewAttachment.name}
+                  className="w-full h-[75vh] rounded-lg bg-white border border-slate-200"
+                />
+              ) : (
+                <img
+                  src={resolveMediaUrl(previewAttachment.url)}
+                  alt={previewAttachment.name}
+                  className="max-w-full max-h-[75vh] rounded-lg shadow-sm object-contain bg-white"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </AdminShell>
   );
 }

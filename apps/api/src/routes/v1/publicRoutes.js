@@ -31,6 +31,7 @@ import {
   submitPublicCareerApplication,
   careerApplicationCreateSchema,
   getPublicCareerApplicationStatus,
+  proxyCloudinaryPdf,
 } from '../../controllers/publicController.js';
 import { validateBody } from '../../middlewares/validate.js';
 import { inquiryLimiter } from '../../middlewares/rateLimit.js';
@@ -69,6 +70,7 @@ router.post('/inquiries', inquiryLimiter, validateBody(inquiryCreateSchema), sub
 router.post('/enrollments', inquiryLimiter, validateBody(enrollmentCreateSchema), submitPublicEnrollment);
 router.get('/enrollments/status', inquiryLimiter, getPublicEnrollmentStatus);
 router.get('/careers', getPublicCareers);
+router.get('/pdf-proxy', proxyCloudinaryPdf);
 router.get('/careers/applications/status', inquiryLimiter, getPublicCareerApplicationStatus);
 router.post('/careers/upload-cv', inquiryLimiter, uploadMiddleware.single('file'), uploadPublicCareerCv);
 router.get('/careers/:slug', getPublicCareerBySlug);

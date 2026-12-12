@@ -14,6 +14,12 @@ const careerApplicationSchema = new mongoose.Schema(
     skills: [{ type: String, trim: true }],
     portfolioUrl: { type: String, trim: true, default: '' },
     resumeUrl: { type: String, trim: true, default: '' },
+    attachments: [
+      {
+        name: { type: String, trim: true, default: '' },
+        url: { type: String, trim: true, required: true },
+      },
+    ],
     coverLetter: { type: String, trim: true, default: '' },
     status: {
       type: String,

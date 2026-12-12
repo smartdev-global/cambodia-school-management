@@ -27,7 +27,7 @@ import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { parsePagination } from '../utils/pagination.js';
 import { isValidEmail, isValidPhone } from '../utils/validators.js';
 import { getCambodiaAddressIndex, reverseGeocodeCambodia } from '../utils/cambodiaAddress.js';
-import { isCloudinaryConfigured, uploadToCloudinary } from '../utils/cloudinary.js';
+import { isCloudinaryConfigured, uploadToCloudinary, fetchSignedCloudinaryPdf } from '../utils/cloudinary.js';
 
 function isPublishedNowFilter() {
   const now = new Date();
@@ -905,6 +905,15 @@ export const careerApplicationCreateSchema = z.object({
   skills: z.array(z.string().trim()).optional().default([]),
   portfolioUrl: z.string().trim().optional().default(''),
   resumeUrl: z.string().trim().optional().default(''),
+  attachments: z
+    .array(
+      z.object({
+        name: z.string().trim().optional().default(''),
+        url: z.string().trim().min(1),
+      })
+    )
+    .optional()
+    .default([]),
   coverLetter: z.string().trim().max(4000).optional().default(''),
 });
 
@@ -983,7 +992,7 @@ export async function uploadPublicCareerCv(req, res, next) {
     }
 
     let url = `/uploads/${req.file.filename}`;
-    if (isCloudinaryConfigured()) {
+    if (isCloudinaryConfigured() && req.file.mimetype !== 'application/pdf') {
       try {
         const uploaded = await uploadToCloudinary(req.file.buffer, {
           mimeType: req.file.mimetype,
@@ -1037,7 +1046,8 @@ export async function submitPublicCareerApplication(req, res, next) {
       yearsOfExperience: Number(req.body.yearsOfExperience || 0),
       skills: (req.body.skills || []).map((s) => s.trim()).filter(Boolean),
       portfolioUrl: req.body.portfolioUrl || '',
-      resumeUrl: req.body.resumeUrl || '',
+      resumeUrl: req.body.resumeUrl || req.body.attachments?.[0]?.url || '',
+      attachments: req.body.attachments || [],
       coverLetter: req.body.coverLetter || '',
       status: 'submitted',
     });
@@ -1053,6 +1063,29 @@ export async function submitPublicCareerApplication(req, res, next) {
       'Application submitted successfully',
       201
     );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function proxyCloudinaryPdf(req, res, next) {
+  try {
+    const rawUrl = String(req.query.url || '').trim();
+    const rawName = String(req.query.name || 'document.pdf').replace(/[^a-zA-Z0-9._ -]/g, '_');
+    if (!rawUrl) return sendError(res, 'PDF url is required', 400);
+
+    const file = await fetchSignedCloudinaryPdf(rawUrl);
+    if (!file) return sendError(res, 'Unable to load PDF file', 404);
+
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+    res.removeHeader('X-Frame-Options');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors *");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${rawName}"`);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Length', file.buffer.length);
+    return res.send(file.buffer);
   } catch (err) {
     return next(err);
   }
