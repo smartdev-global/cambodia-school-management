@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import QRCode from 'qrcode';
 import {
   ClipboardCheck,
   Save,
@@ -9,6 +10,11 @@ import {
   Download,
   BarChart3,
   Calendar,
+  QrCode,
+  Printer,
+  RefreshCw,
+  MapPin,
+  X,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import {
@@ -16,7 +22,8 @@ import {
   ErrorBanner,
   EmptyState,
 } from '@/components/admin/AdminUi';
-import { adminFetch, resolveMediaUrl } from '@/lib/api';
+import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
+import { downloadWallQrPosterPng } from '@/lib/qrPosterDownload';
 import { useToast } from '@/context/ToastContext';
 
 const STATUS_OPTS = [
@@ -49,6 +56,86 @@ export default function StudentAttendancePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [schoolSettings, setSchoolSettings] = useState(null);
+
+  // Student Wall QR Poster Modal
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [posterBranchId, setPosterBranchId] = useState('');
+  const [posterData, setPosterData] = useState(null);
+  const [posterRadius, setPosterRadius] = useState(150);
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [loadingPoster, setLoadingPoster] = useState(false);
+
+  const loadPoster = async (bId, opts = {}) => {
+    if (!bId) return;
+    setLoadingPoster(true);
+    try {
+      const res = await adminFetch(`/admin/school/branches/${bId}/qr-poster`, {
+        method: 'POST',
+        body: JSON.stringify(opts),
+      });
+      const d = res.data;
+      setPosterData(d);
+      setPosterRadius(d.gpsRadiusMeters || 150);
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const scanUrl = `${origin}/scan-attendance?branch=${d._id}&token=${d.qrToken}&role=student`;
+      const png = await QRCode.toDataURL(scanUrl, {
+        width: 520,
+        margin: 2,
+        color: { dark: '#0a2558', light: '#ffffff' },
+      });
+      setQrDataUrl(png);
+    } catch (err) {
+      toast.error(err.message || 'Failed to generate Student QR poster');
+    } finally {
+      setLoadingPoster(false);
+    }
+  };
+
+  const openPosterModal = () => {
+    const targetId = branchId || posterBranchId || branches.find((b) => b.isMain)?._id || branches[0]?._id;
+    setPosterBranchId(targetId);
+    setPosterOpen(true);
+    loadPoster(targetId);
+    if (!schoolSettings) {
+      fetch(`${getApiBase()}/public/settings`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s) => { if (s?.data) setSchoolSettings(s.data); })
+        .catch(() => {});
+    }
+  };
+
+  const handlePrintPoster = () => {
+    const src = document.getElementById('student-wall-qr-poster-printable');
+    if (!src) { window.print(); return; }
+    document.getElementById('sqrp-direct-print-root')?.remove();
+    document.getElementById('sqrp-print-style')?.remove();
+    const portal = document.createElement('div');
+    portal.id = 'sqrp-direct-print-root';
+    portal.appendChild(src.cloneNode(true));
+    document.body.appendChild(portal);
+    const style = document.createElement('style');
+    style.id = 'sqrp-print-style';
+    style.textContent = `
+      @page { size: A4 portrait; margin: 10mm; }
+      @media print {
+        html, body { background: #fff !important; height: auto !important; overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body.printing-sqrp > *:not(#sqrp-direct-print-root) { display: none !important; }
+        #sqrp-direct-print-root { display: block !important; width: 100% !important; }
+        #sqrp-direct-print-root * { visibility: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.classList.add('printing-sqrp');
+    const cleanup = () => {
+      document.body.classList.remove('printing-sqrp');
+      portal.remove();
+      style.remove();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(() => window.print(), 80);
+  };
 
   useEffect(() => {
     const onBranch = (e) => setBranchId(e.detail || '');
@@ -180,20 +267,29 @@ export default function StudentAttendancePage() {
       title="Student Attendance"
       subtitle="Daily roll-call marking and monthly attendance statistics"
       actions={
-        <div className="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setTab('daily')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'daily' ? 'bg-[#0a2558] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" /> Daily Roll Call
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('report')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'report' ? 'bg-[#0a2558] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" /> Monthly Summary
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => setTab('daily')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'daily' ? 'bg-[#0a2558] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            onClick={openPosterModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-xs"
           >
-            <ClipboardCheck className="w-3.5 h-3.5" /> Daily Roll Call
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('report')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'report' ? 'bg-[#0a2558] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" /> Monthly Summary
+            <QrCode className="w-3.5 h-3.5" /> Print Wall QR Poster
           </button>
         </div>
       }
@@ -440,6 +536,112 @@ export default function StudentAttendancePage() {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Printable Student Wall QR Poster Modal */}
+      {posterOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl my-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={posterBranchId}
+                  onChange={(e) => { setPosterBranchId(e.target.value); loadPoster(e.target.value); }}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold"
+                >
+                  {branches.map((b) => <option key={b._id} value={b._id}>{b.name?.en || b.code}</option>)}
+                </select>
+                <select
+                  value={posterRadius}
+                  onChange={(e) => {
+                    const rad = Number(e.target.value);
+                    setPosterRadius(rad);
+                    loadPoster(posterBranchId, { gpsRadiusMeters: rad });
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold"
+                >
+                  {[50, 100, 150, 300, 500].map((m) => <option key={m} value={m}>GPS Radius: {m}m</option>)}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => loadPoster(posterBranchId, { regenerate: true })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" /> Reset QR
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadWallQrPosterPng({
+                      qrDataUrl,
+                      branchNameEn: posterData?.name?.en || 'School Campus',
+                      branchNameKm: posterData?.name?.km || '',
+                      branchCode: posterData?.code || 'BRANCH',
+                      logoUrl: posterData?.logoUrl || schoolSettings?.logoUrl ? resolveMediaUrl(posterData?.logoUrl || schoolSettings?.logoUrl) : '',
+                      gpsRadiusMeters: posterData?.gpsRadiusMeters || 150,
+                      badgeLabel: 'STUDENT ATTENDANCE QR CODE',
+                      filenameSuffix: 'student',
+                      steps: [
+                        '1. Open your phone camera & scan this QR code.',
+                        '2. Enter your Student Code (Student mode pre-set).',
+                        '3. Allow Location (GPS) access & tap Check In.',
+                      ],
+                    })
+                  }
+                  disabled={!qrDataUrl}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download
+                </button>
+                <button type="button" onClick={handlePrintPoster} disabled={!qrDataUrl} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0a2558] text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+                  <Printer className="w-3.5 h-3.5" /> Print Poster
+                </button>
+                <button type="button" onClick={() => setPosterOpen(false)} className="p-1.5 rounded-lg border border-slate-200 cursor-pointer"><X className="w-4 h-4 text-slate-500" /></button>
+              </div>
+            </div>
+
+            {loadingPoster ? (
+              <div className="py-12"><LoadingSkeleton rows={4} /></div>
+            ) : posterData && (
+              <div
+                id="student-wall-qr-poster-printable"
+                style={{ backgroundColor: '#ffffff', borderColor: '#0a2558' }}
+                className="rounded-2xl border-4 overflow-hidden text-center"
+              >
+                <div style={{ backgroundColor: '#0a2558', borderBottom: '5px solid #d4af37' }} className="px-6 py-6 text-white space-y-2">
+                  {(posterData.logoUrl || schoolSettings?.logoUrl) && (
+                    <img src={resolveMediaUrl(posterData.logoUrl || schoolSettings?.logoUrl)} alt="" className="w-16 h-16 object-contain rounded-2xl bg-white p-1.5 mx-auto shadow-md" />
+                  )}
+                  <div className="text-2xl font-black">{posterData.name?.en || 'School Campus'}</div>
+                  {posterData.name?.km && <div className="font-khmer text-sm opacity-90">{posterData.name.km}</div>}
+                  <div className="inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest mt-1" style={{ backgroundColor: '#facc15', color: '#0a2558' }}>
+                    Student Attendance QR Code
+                  </div>
+                </div>
+
+                <div className="p-6 space-y-4">
+                  <div className="inline-block p-3 rounded-2xl border-4 bg-white shadow-md" style={{ borderColor: '#d4af37' }}>
+                    {qrDataUrl && <img src={qrDataUrl} alt="Student Attendance QR" className="w-60 h-60 block" />}
+                  </div>
+
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-full px-4 py-1.5 w-fit mx-auto">
+                    <MapPin className="w-3.5 h-3.5" />
+                    GPS Verified • Must be within {posterData.gpsRadiusMeters}m of campus
+                  </div>
+
+                  <div className="text-xs text-slate-700 space-y-1 max-w-sm mx-auto text-left bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+                    <div className="font-extrabold text-[#0a2558] mb-1">How Students Check In:</div>
+                    <div>1. Open your phone camera &amp; scan this QR code.</div>
+                    <div>2. Enter your <strong>Student Code</strong> (pre-set to Student mode).</div>
+                    <div>3. Allow <strong>Location (GPS)</strong> access &amp; tap Check In.</div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </AdminShell>

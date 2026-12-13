@@ -114,6 +114,7 @@ const SIDEBAR_MENUS = [
     icon: Briefcase,
     children: [
       { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Teacher Attendance', labelKm: 'វត្តមានគ្រូបង្រៀន', href: '/admin/school/teacher-attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
       { label: 'Payroll & Payslips', labelKm: 'បើកប្រាក់បៀវត្ស', href: '/admin/school/payroll', icon: Banknote, perm: 'school.payroll.manage' },
       { label: 'Work Confirmation', labelKm: 'លិខិតបញ្ជាក់ការងារ', href: '/admin/school/work-confirmations', icon: FileCheck2, perm: 'school.work_confirmations.manage' },
       { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសបុគ្គលិក', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage', badgeKey: 'newCareerApplications' },

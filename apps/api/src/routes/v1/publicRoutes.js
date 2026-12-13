@@ -36,6 +36,10 @@ import {
   getPublicCareerApplicationStatus,
   proxyCloudinaryPdf,
 } from '../../controllers/publicController.js';
+import {
+  getPublicQrBranchInfo,
+  submitPublicQrAttendanceScan,
+} from '../../controllers/adminTeacherAttendanceController.js';
 import { validateBody } from '../../middlewares/validate.js';
 import { inquiryLimiter } from '../../middlewares/rateLimit.js';
 import { uploadMiddleware } from '../../middlewares/upload.js';
@@ -63,6 +67,8 @@ router.get('/galleries', getPublicGalleries);
 router.get('/documents', getPublicDocuments);
 router.get('/branches', getPublicBranches);
 router.get('/certificates/verify', inquiryLimiter, verifyPublicCertificate);
+router.get('/attendance/branch-info', inquiryLimiter, getPublicQrBranchInfo);
+router.post('/attendance/qr-scan', inquiryLimiter, submitPublicQrAttendanceScan);
 router.get('/grades', getPublicGrades);
 router.get('/teachers', getPublicTeachers);
 router.get('/seo', getPublicSeo);
