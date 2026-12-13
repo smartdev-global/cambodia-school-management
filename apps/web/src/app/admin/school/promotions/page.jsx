@@ -53,6 +53,9 @@ export default function PromotionsPage() {
   const [promotions, setPromotions] = useState([]);
   const [grades, setGrades] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [branchFilter, setBranchFilter] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('admin_branch_id') || '' : ''
+  );
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -66,6 +69,12 @@ export default function PromotionsPage() {
   const [calcBase, setCalcBase] = useState(1000);
   const [calcResult, setCalcResult] = useState(null);
 
+  useEffect(() => {
+    const onBranch = (e) => setBranchFilter(e.detail || '');
+    window.addEventListener('admin-branch-change', onBranch);
+    return () => window.removeEventListener('admin-branch-change', onBranch);
+  }, []);
+
   const load = async () => {
     setLoading(true);
     setErrorMsg('');
@@ -75,7 +84,12 @@ export default function PromotionsPage() {
         adminFetch('/admin/school/academics/options'),
         adminFetch('/admin/school/branches?limit=100'),
       ]);
-      setPromotions(pRes.data || []);
+      const allPromos = pRes.data || [];
+      setPromotions(
+        branchFilter
+          ? allPromos.filter((p) => !p.applicableBranchIds?.length || p.applicableBranchIds.some((id) => String(id?._id || id) === branchFilter))
+          : allPromos
+      );
       setGrades(oRes.data?.grades || []);
       setBranches(bRes.data || []);
     } catch (err) {
@@ -87,7 +101,7 @@ export default function PromotionsPage() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [branchFilter]);
 
   const inputCls = (invalid, extra = '') =>
     `w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition ${extra} ${

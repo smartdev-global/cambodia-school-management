@@ -37,7 +37,9 @@ export default function StudentAttendancePage() {
   const [classrooms, setClassrooms] = useState([]);
   const [subjects, setSubjects] = useState([]);
 
-  const [branchId, setBranchId] = useState('');
+  const [branchId, setBranchId] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('admin_branch_id') || '' : ''
+  );
   const [teacherId, setTeacherId] = useState('');
   const [classroomId, setClassroomId] = useState('');
   const [subjectId, setSubjectId] = useState('');
@@ -47,6 +49,12 @@ export default function StudentAttendancePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    const onBranch = (e) => setBranchId(e.detail || '');
+    window.addEventListener('admin-branch-change', onBranch);
+    return () => window.removeEventListener('admin-branch-change', onBranch);
+  }, []);
 
   useEffect(() => {
     Promise.all([

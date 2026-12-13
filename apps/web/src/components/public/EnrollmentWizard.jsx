@@ -21,6 +21,7 @@ import { useToast } from '@/context/ToastContext';
 import { CambodiaAddressPicker } from '@/components/CambodiaAddressPicker';
 
 import { getApiBase } from '@/lib/api';
+import { isValidCambodiaPhone, sanitizeCambodiaPhone } from '@/lib/validators';
 
 const FALLBACK_PROGRAMS = [
   { slug: 'creative-coding', title: { en: 'Creative Coding (Ages 6-10)', km: 'ការសរសេរកូដច្នៃប្រឌិត (អាយុ ៦-១០ ឆ្នាំ)' }, minAge: 6, maxAge: 10 },
@@ -102,7 +103,7 @@ export function EnrollmentWizard({
   const dateOfBirthInvalid = showStepErrors && step === 1 && !form.dateOfBirth;
   const gradeApplyingInvalid = showStepErrors && step === 2 && !form.gradeApplying;
   const guardianNameInvalid = showStepErrors && step === 3 && form.guardianName.trim().length < 2;
-  const phoneInvalid = showStepErrors && step === 3 && form.phone.trim().length < 6;
+  const phoneInvalid = showStepErrors && step === 3 && !isValidCambodiaPhone(form.phone);
 
   // Status tracker state
   const [trackCode, setTrackCode] = useState('');
@@ -800,9 +801,11 @@ export function EnrollmentWizard({
                     </label>
                     <input
                       type="tel"
+                      inputMode="tel"
+                      maxLength={13}
                       value={form.phone}
-                      onChange={(e) => setField('phone', e.target.value)}
-                      placeholder="012 345 678"
+                      onChange={(e) => setField('phone', sanitizeCambodiaPhone(e.target.value))}
+                      placeholder="012345678"
                       className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:ring-2 outline-none ${
                         phoneInvalid
                           ? 'border-rose-500 focus:ring-rose-200 focus:border-rose-500'
@@ -811,7 +814,9 @@ export function EnrollmentWizard({
                     />
                     {phoneInvalid && (
                       <p className="text-[11px] text-rose-600 mt-1">
-                        {isKm ? 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ' : 'Please enter a valid Cambodian phone number'}
+                        {isKm
+                          ? 'សូមបញ្ចូលលេខទូរស័ព្ទកម្ពុជាត្រឹមត្រូវ (៩ ឬ ១០ ខ្ទង់ ឧ. 012345678)'
+                          : 'Enter a valid Cambodian phone number (9–10 digits, e.g. 012345678)'}
                       </p>
                     )}
                   </div>
@@ -936,9 +941,11 @@ export function EnrollmentWizard({
             />
             <input
               type="tel"
+              inputMode="tel"
+              maxLength={13}
               value={trackPhone}
-              onChange={(e) => setTrackPhone(e.target.value)}
-              placeholder={isKm ? 'លេខទូរស័ព្ទ (012...)' : 'Phone (012 345 678)'}
+              onChange={(e) => setTrackPhone(sanitizeCambodiaPhone(e.target.value))}
+              placeholder={isKm ? 'លេខទូរស័ព្ទ (012...)' : 'Phone (012345678)'}
               className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] outline-none"
             />
             <button

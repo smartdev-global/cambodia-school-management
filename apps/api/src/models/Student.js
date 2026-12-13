@@ -28,6 +28,28 @@ const studentSchema = new mongoose.Schema(
     classroomId: { type: mongoose.Schema.Types.ObjectId, ref: 'Classroom', default: null, index: true },
     branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolBranch', default: null, index: true },
     subjectIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Subject' }],
+    courseStartedAt: { type: String, trim: true, default: '' }, // YYYY-MM-DD reset marker on new course
+    courseHistory: [
+      {
+        subjects: [
+          {
+            subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },
+            code: { type: String, default: '' },
+            nameEn: { type: String, default: '' },
+            nameKm: { type: String, default: '' },
+          },
+        ],
+        gradeLabel: { type: String, default: '' },
+        classroom: { type: String, default: '' },
+        totalSessions: { type: Number, default: 0 },
+        usedSessions: { type: Number, default: 0 },
+        startedAt: { type: String, default: '' },
+        endedAt: { type: String, default: '' },
+        note: { type: String, default: '' },
+        archivedAt: { type: Date, default: Date.now },
+        archivedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      },
+    ],
     promotionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion', default: null },
     discountAmountUsd: { type: Number, default: 0, min: 0 },
     finalTuitionFeeUsd: { type: Number, default: 0, min: 0 },

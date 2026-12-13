@@ -131,11 +131,13 @@ export default function WebsiteOverviewPage() {
   const heroRef = useRef(null);
 
   useEffect(() => {
-    adminFetch('/admin/website/overview')
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    setLoading(true);
+    adminFetch(`/admin/website/overview${qs}`)
       .then((res) => setData(res.data))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [branchId]);
 
   useEffect(() => {
     const onBranch = (e) => setBranchId(e.detail || '');
@@ -279,6 +281,34 @@ export default function WebsiteOverviewPage() {
       icon: Plus,
       tileBg: 'bg-amber-50 text-amber-600 border-amber-100',
       perm: 'school.students.manage',
+    },
+    {
+      label: 'Tuition Invoices',
+      href: '/admin/school/invoices',
+      icon: Wallet,
+      tileBg: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+      perm: 'school.invoices.manage',
+    },
+    {
+      label: 'Student Cards',
+      href: '/admin/school/student-cards',
+      icon: GraduationCap,
+      tileBg: 'bg-blue-50 text-[#0a2558] border-blue-100',
+      perm: 'school.students.manage',
+    },
+    {
+      label: 'Grades & Reports',
+      href: '/admin/school/grades',
+      icon: Calculator,
+      tileBg: 'bg-indigo-50 text-indigo-700 border-indigo-100',
+      perm: 'school.grades.manage',
+    },
+    {
+      label: 'Payroll',
+      href: '/admin/school/payroll',
+      icon: ShieldCheck,
+      tileBg: 'bg-rose-50 text-rose-700 border-rose-100',
+      perm: 'school.payroll.manage',
     },
   ].filter((q) => !q.perm || hasPermission(q.perm));
 

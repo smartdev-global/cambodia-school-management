@@ -6,6 +6,7 @@ import {
   Subject,
   Classroom,
   Student,
+  StudentAttendance,
   TeacherStaff,
 } from '../models/index.js';
 import { createCrudHandlers } from '../utils/crudFactory.js';
@@ -596,6 +597,179 @@ export async function bulkAssignStudentsAcademics(req, res, next) {
     });
 
     return sendSuccess(res, { updatedCount }, `Successfully assigned ${updatedCount} student(s)`);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * Compute total/used/remaining sessions per student (matching Attendance module rule:
+ * ALL checked statuses = -1 session, scoped since student.courseStartedAt if set).
+ */
+async function computeSessionStatsForStudents(students) {
+  const result = {};
+  if (!Array.isArray(students) || students.length === 0) return result;
+
+  const activeSubjects = await Subject.find({ deletedAt: null, isActive: true })
+    .select('totalSessions gradeIds')
+    .lean();
+  const subjectSessionsMap = new Map(activeSubjects.map((s) => [String(s._id), Number(s.totalSessions) || 0]));
+
+  const studentIds = students.map((s) => s._id);
+  const attRows = await StudentAttendance.find({
+    deletedAt: null,
+    studentId: { $in: studentIds },
+  })
+    .select('studentId subjectId date')
+    .lean();
+
+  const attByStudent = new Map();
+  for (const row of attRows) {
+    const key = String(row.studentId);
+    if (!attByStudent.has(key)) attByStudent.set(key, []);
+    attByStudent.get(key).push(row);
+  }
+
+  for (const st of students) {
+    const sid = String(st._id);
+    const assignedSubIds = (st.subjectIds || []).map((x) => String(x?._id || x));
+    let totalSessions = 0;
+
+    if (assignedSubIds.length > 0) {
+      totalSessions = assignedSubIds.reduce((sum, id) => sum + (subjectSessionsMap.get(id) || 0), 0);
+    } else if (st.gradeId) {
+      const gId = String(st.gradeId?._id || st.gradeId);
+      totalSessions = activeSubjects
+        .filter((s) => (s.gradeIds || []).some((gid) => String(gid) === gId))
+        .reduce((sum, s) => sum + (Number(s.totalSessions) || 0), 0);
+    }
+
+    const startedAt = st.courseStartedAt ? String(st.courseStartedAt).trim() : '';
+    const studentAtt = attByStudent.get(sid) || [];
+    const usedSessions = studentAtt.filter((row) => {
+      if (startedAt && row.date && row.date < startedAt) return false;
+      return true;
+    }).length;
+
+    const remainingSessions = totalSessions > 0 ? Math.max(totalSessions - usedSessions, 0) : null;
+    let alertStatus = 'normal';
+    if (totalSessions > 0) {
+      if (remainingSessions <= 0) alertStatus = 'completed_red';
+      else if (remainingSessions <= 2) alertStatus = 'warning_green';
+    }
+
+    result[sid] = {
+      totalSessions,
+      usedSessions,
+      remainingSessions,
+      alertStatus,
+    };
+  }
+
+  return result;
+}
+
+export async function getStudentSessionStats(req, res, next) {
+  try {
+    const filter = { deletedAt: null };
+    if (req.query.branchId && mongoose.Types.ObjectId.isValid(String(req.query.branchId))) {
+      filter.branchId = req.query.branchId;
+    }
+    const students = await Student.find(filter)
+      .select('_id subjectIds gradeId courseStartedAt')
+      .lean();
+    const stats = await computeSessionStatsForStudents(students);
+    return sendSuccess(res, stats);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function replaceStudentCourse(req, res, next) {
+  try {
+    const student = await Student.findOne({ _id: req.params.id, deletedAt: null })
+      .populate({ path: 'subjectIds', match: { deletedAt: null }, select: 'code name totalSessions' })
+      .populate({ path: 'gradeId', match: { deletedAt: null }, select: 'code name' })
+      .populate({ path: 'classroomId', match: { deletedAt: null }, select: 'code name' });
+
+    if (!student) return sendError(res, 'Student not found', 404);
+
+    const newSubjectIds = Array.isArray(req.body.subjectIds)
+      ? req.body.subjectIds.filter((id) => mongoose.Types.ObjectId.isValid(String(id)))
+      : [];
+    if (newSubjectIds.length === 0) {
+      return sendError(res, 'Please select at least one new course/subject', 400);
+    }
+
+    const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.startDate || ''))
+      ? String(req.body.startDate)
+      : new Date().toISOString().slice(0, 10);
+    const note = String(req.body.note || '').trim();
+
+    // Compute old course sessions before archiving
+    const oldStatsMap = await computeSessionStatsForStudents([student.toObject()]);
+    const oldStats = oldStatsMap[String(student._id)] || { totalSessions: 0, usedSessions: 0 };
+
+    const oldSubjects = (student.subjectIds || []).map((s) => ({
+      subjectId: s._id,
+      code: s.code || '',
+      nameEn: s.name?.en || s.code || '',
+      nameKm: s.name?.km || '',
+    }));
+
+    // Archive old course into courseHistory
+    if (oldSubjects.length > 0 || oldStats.usedSessions > 0 || oldStats.totalSessions > 0) {
+      student.courseHistory = [
+        ...(student.courseHistory || []),
+        {
+          subjects: oldSubjects,
+          gradeLabel: student.gradeId?.name?.en || student.gradeLevel || '',
+          classroom: student.classroomId?.name?.en || student.classroom || '',
+          totalSessions: oldStats.totalSessions,
+          usedSessions: oldStats.usedSessions,
+          startedAt: student.courseStartedAt || '',
+          endedAt: startDate,
+          note,
+          archivedAt: new Date(),
+          archivedBy: req.user?.id || null,
+        },
+      ];
+    }
+
+    // Replace with new course/subjects & reset session counter from startDate
+    student.subjectIds = newSubjectIds;
+    student.courseStartedAt = startDate;
+    if (req.body.gradeId && mongoose.Types.ObjectId.isValid(String(req.body.gradeId))) {
+      student.gradeId = req.body.gradeId;
+    }
+    if (req.body.classroomId && mongoose.Types.ObjectId.isValid(String(req.body.classroomId))) {
+      student.classroomId = req.body.classroomId;
+    }
+
+    student.assignmentHistory = [
+      ...(student.assignmentHistory || []),
+      {
+        academicYear: student.academicYear || '',
+        gradeLevel: student.gradeLevel || '',
+        shiftLabel: student.studyShift || '',
+        classroom: student.classroom || '',
+        subjectCount: newSubjectIds.length,
+        assignedAt: new Date(),
+        assignedBy: req.user?.id || null,
+        note: `New course assigned${note ? `: ${note}` : ''} (archived old course)`,
+      },
+    ];
+    student.updatedBy = req.user?.id || null;
+    await student.save();
+
+    invalidateCacheByPrefix('admin:');
+    await logAudit(req, 'REPLACE_STUDENT_COURSE', 'student', student._id, {
+      archivedSubjects: oldSubjects.map((s) => s.code),
+      newSubjectCount: newSubjectIds.length,
+      courseStartedAt: startDate,
+    });
+
+    return sendSuccess(res, student, 'New course assigned & old course saved to history');
   } catch (err) {
     return next(err);
   }

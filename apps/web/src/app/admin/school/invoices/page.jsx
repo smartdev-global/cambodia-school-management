@@ -40,6 +40,8 @@ export default function TuitionInvoicesPage() {
   const { toast } = useToast();
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(() =>
     typeof window !== 'undefined' ? localStorage.getItem('admin_branch_id') || '' : ''
   );
@@ -84,22 +86,30 @@ export default function TuitionInvoicesPage() {
   });
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const load = async () => {
     setLoading(true);
     setErrorMsg('');
     try {
       const qs = new URLSearchParams({ month, limit: '200' });
       const sumQs = new URLSearchParams({ month });
+      const stQs = new URLSearchParams({ limit: '250' });
       if (branchFilter) {
         qs.set('branchId', branchFilter);
         sumQs.set('branchId', branchFilter);
+        stQs.set('branchId', branchFilter);
       }
       if (statusFilter) qs.set('status', statusFilter);
+      if (debouncedSearch) qs.set('search', debouncedSearch);
 
       const [invRes, sumRes, stRes] = await Promise.all([
         adminFetch(`/admin/school/invoices?${qs.toString()}`),
         adminFetch(`/admin/school/invoices/summary?${sumQs.toString()}`),
-        adminFetch('/admin/school/students?limit=250'),
+        adminFetch(`/admin/school/students?${stQs.toString()}`),
       ]);
       setInvoices(invRes.data || []);
       setSummary(sumRes.data || null);
@@ -122,7 +132,7 @@ export default function TuitionInvoicesPage() {
     return () => window.removeEventListener('admin-branch-change', onBranch);
   }, []);
 
-  useEffect(() => { load(); }, [month, branchFilter, statusFilter]);
+  useEffect(() => { load(); }, [month, branchFilter, statusFilter, debouncedSearch]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -342,13 +352,21 @@ export default function TuitionInvoicesPage() {
       {/* Filter & Table */}
       <div className="bg-white rounded-xl border border-slate-200 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-white">
-            <option value="">All Status</option>
-            <option value="unpaid">Unpaid</option>
-            <option value="partial">Partial</option>
-            <option value="paid">Paid</option>
-            <option value="overdue">Overdue</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search invoice code or note..."
+              className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+            />
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-white">
+              <option value="">All Status</option>
+              <option value="unpaid">Unpaid</option>
+              <option value="partial">Partial</option>
+              <option value="paid">Paid</option>
+              <option value="overdue">Overdue</option>
+            </select>
+          </div>
           <span className="text-xs font-semibold text-slate-500">{invoices.length} invoice(s)</span>
         </div>
 

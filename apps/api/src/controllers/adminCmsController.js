@@ -52,14 +52,19 @@ async function saveRevision(entityType, doc, userId) {
   });
 }
 
-export async function getWebsiteOverview(_req, res, next) {
+export async function getWebsiteOverview(req, res, next) {
   try {
-    const cacheKey = 'admin:overview';
+    const branchId = typeof req.query.branchId === 'string' && req.query.branchId.trim()
+      ? req.query.branchId.trim()
+      : '';
+    const cacheKey = `admin:overview:${branchId || 'all'}`;
     const cached = getCache(cacheKey);
     if (cached) return sendSuccess(res, cached);
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
+
+    const branchScope = branchId ? { branchId } : {};
 
     const [
       menusTotal,
@@ -90,9 +95,9 @@ export async function getWebsiteOverview(_req, res, next) {
       WebsiteMedia.countDocuments({ deletedAt: null }),
       WebsiteInquiry.countDocuments({ status: 'new', deletedAt: null }),
       WebsiteInquiry.countDocuments({ deletedAt: null }),
-      TeacherStaff.countDocuments({ deletedAt: null, isPublicApproved: true }),
-      TeacherStaff.countDocuments({ deletedAt: null }),
-      Student.countDocuments({ deletedAt: null }),
+      TeacherStaff.countDocuments({ deletedAt: null, isPublicApproved: true, ...branchScope }),
+      TeacherStaff.countDocuments({ deletedAt: null, ...branchScope }),
+      Student.countDocuments({ deletedAt: null, ...branchScope }),
       CareerJob.countDocuments({ deletedAt: null, status: 'published' }),
       CareerApplication.countDocuments({ deletedAt: null, status: 'submitted' }),
       AuditLog.find().sort({ createdAt: -1 }).limit(6).lean(),
