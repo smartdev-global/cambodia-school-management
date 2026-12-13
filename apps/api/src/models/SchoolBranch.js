@@ -27,6 +27,8 @@ const schoolBranchSchema = new mongoose.Schema(
     googleMapUrl: { type: String, trim: true, default: '' },
     qrToken: { type: String, trim: true, default: '' },
     gpsRadiusMeters: { type: Number, default: 150, min: 20, max: 2000 },
+    teacherStartTime: { type: String, trim: true, default: '07:30' },
+    graceMinutes: { type: Number, default: 15, min: 0, max: 120 },
     managerId: { type: mongoose.Schema.Types.ObjectId, ref: 'TeacherStaff', default: null },
     logoUrl: { type: String, default: '' },
     isMain: { type: Boolean, default: false, index: true },

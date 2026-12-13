@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Banknote, Sparkles, CheckCircle2, Printer, Trash2, X } from 'lucide-react';
+import { Banknote, Sparkles, CheckCircle2, Printer, Trash2, X, Download } from 'lucide-react';
+import { downloadCsv } from '@/lib/csvExport';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase } from '@/lib/api';
@@ -139,6 +140,29 @@ export default function PayrollPage() {
       actions={
         <div className="flex items-center gap-2">
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold" />
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv({
+                filename: `payroll-${month}.csv`,
+                columns: [
+                  { label: 'Code', key: 'payrollCode' },
+                  { label: 'Teacher', value: (r) => r.teacherId?.fullName?.en || r.teacherId?.fullName?.km || '—' },
+                  { label: 'Staff Code', value: (r) => r.teacherId?.staffCode || '—' },
+                  { label: 'Base Salary (USD)', key: 'baseSalaryUsd' },
+                  { label: 'Bonus (USD)', key: 'bonusUsd' },
+                  { label: 'Deduction (USD)', key: 'deductionUsd' },
+                  { label: 'Net Pay (USD)', key: 'netPayUsd' },
+                  { label: 'Status', key: 'status' },
+                ],
+                rows: slips,
+              })
+            }
+            disabled={slips.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
           <button type="button" onClick={handleGenerate} disabled={generating} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold cursor-pointer disabled:opacity-60">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" /> {generating ? 'Generating...' : 'Generate Payroll'}
           </button>

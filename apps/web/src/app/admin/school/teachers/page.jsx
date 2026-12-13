@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Globe, Lock, SquarePen, Trash2, Smartphone } from 'lucide-react';
+import { Plus, Globe, Lock, SquarePen, Trash2, Smartphone, Download } from 'lucide-react';
+import { downloadCsv } from '@/lib/csvExport';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
@@ -122,7 +123,35 @@ export default function TeachersManagementPage() {
   };
 
   return (
-    <AdminShell title="Teachers & Staff" subtitle="Create, edit, delete school staff and approve public website profiles">
+    <AdminShell
+      title="Teachers & Staff"
+      subtitle="Create, edit, delete school staff and approve public website profiles"
+      actions={
+        <button
+          type="button"
+          onClick={() =>
+            downloadCsv({
+              filename: `teachers-${new Date().toISOString().slice(0, 10)}.csv`,
+              columns: [
+                { label: 'Code', key: 'staffCode' },
+                { label: 'Full Name (EN)', value: (r) => r.fullName?.en || '' },
+                { label: 'Full Name (KM)', value: (r) => r.fullName?.km || '' },
+                { label: 'Position (EN)', value: (r) => r.position?.en || '' },
+                { label: 'Department', key: 'department' },
+                { label: 'Phone', key: 'phone' },
+                { label: 'Email', key: 'email' },
+                { label: 'Salary (USD)', key: 'salaryUsd' },
+              ],
+              rows: teachers,
+            })
+          }
+          disabled={teachers.length === 0}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 disabled:opacity-50"
+        >
+          <Download className="w-3.5 h-3.5" /> Export CSV
+        </button>
+      }
+    >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <form noValidate onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 h-fit">
           <h2 className="text-sm font-bold">{editingId ? 'Edit Teacher / Staff' : 'Add Teacher / Staff'}</h2>

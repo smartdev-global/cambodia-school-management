@@ -64,6 +64,7 @@ import {
   ArrowRightLeft,
   Bell,
   ScanFace,
+  CalendarOff,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -94,6 +95,8 @@ const SIDEBAR_MENUS = [
       { label: 'Shift Transfers', labelKm: 'ផ្ទេរវេនសិក្សា', href: '/admin/school/shift-transfers', icon: ArrowRightLeft, perm: 'school.students.manage' },
       { label: 'Student Attendance', labelKm: 'វត្តមានសិស្ស', href: '/admin/school/attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
       { label: 'AI Face Attendance', labelKm: 'វត្តមានស្កេនមុខ AI', href: '/admin/school/face-attendance', icon: ScanFace, perm: 'school.attendance.manage' },
+      { label: 'Leave Requests', labelKm: 'សំណើសុំច្បាប់ឈប់', href: '/admin/school/leaves', icon: CalendarOff, perm: 'school.attendance.manage' },
+      { label: 'Announcements', labelKm: 'សេចក្តីជូនដំណឹង', href: '/admin/school/announcements', icon: Megaphone, perm: 'school.attendance.manage' },
       { label: 'Grades & Report Cards', labelKm: 'ពិន្ទុ និងប័ណ្ណរបាយការណ៍', href: '/admin/school/grades', icon: ClipboardList, perm: 'school.grades.manage' },
       { label: 'Class Timetable', labelKm: 'កាលវិភាគសិក្សា', href: '/admin/school/timetable', icon: CalendarClock, perm: 'school.timetable.manage' },
       { label: 'Academics Setup', labelKm: 'ការកំណត់សិក្សា', href: '/admin/school/academics', icon: BookOpen, perm: 'school.academics.manage' },

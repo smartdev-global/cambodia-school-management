@@ -22,6 +22,10 @@ import {
   Sparkles,
   QrCode,
   Users,
+  Volume2,
+  VolumeX,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -34,7 +38,7 @@ import {
   Legend,
 } from 'recharts';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
+import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -84,6 +88,46 @@ function formatDateTime(val) {
   }
 }
 
+function playScanChime(kind = 'success') {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+    if (kind === 'late') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(440, now + 0.14);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } else if (kind === 'error') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(210, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.setValueAtTime(880, now + 0.1); // A5
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.start(now);
+      osc.stop(now + 0.33);
+    }
+  } catch {
+    // Ignore audio errors on restricted devices
+  }
+}
+
 export default function FaceAttendancePage() {
   const { toast } = useToast();
   const [tab, setTab] = useState('kiosk');
@@ -118,6 +162,8 @@ export default function FaceAttendancePage() {
   // Kiosk state
   const [scanMode, setScanMode] = useState('auto'); // auto | check_in | check_out
   const [autoScan, setAutoScan] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [threshold, setThreshold] = useState(0.48);
   const [scanning, setScanning] = useState(false);
   const [lastResult, setLastResult] = useState(null); // { ok, action, student, time, status, confidence, message }
@@ -139,6 +185,7 @@ export default function FaceAttendancePage() {
   const [analytics, setAnalytics] = useState(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [notifyingAbsent, setNotifyingAbsent] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Listen to top-bar branch switcher
@@ -317,9 +364,11 @@ export default function FaceAttendancePage() {
       setLastResult(entry);
       setSessionScans((prev) => [entry, ...prev].slice(0, 12));
       if (d.action === 'check_in' || d.action === 'check_out') {
+        if (soundEnabled) playScanChime(d.status === 'late' ? 'late' : 'success');
         toast.success(res.message || 'Attendance recorded');
       }
     } catch (err) {
+      if (soundEnabled) playScanChime('error');
       setLastResult({
         ok: false,
         message: err?.message || 'Face not recognized',
@@ -329,7 +378,33 @@ export default function FaceAttendancePage() {
       setScanning(false);
       scanningBusyRef.current = false;
     }
-  }, [branchId, cameraActive, detectSingleFaceDescriptor, isTeacher, scanMode, threshold, toast]);
+  }, [branchId, cameraActive, detectSingleFaceDescriptor, isTeacher, scanMode, soundEnabled, threshold, toast]);
+
+  // Auto-fade match banner after 6s for next person
+  useEffect(() => {
+    if (!lastResult) return;
+    const t = setTimeout(() => setLastResult(null), 6000);
+    return () => clearTimeout(t);
+  }, [lastResult]);
+
+  // Track fullscreen state
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const toggleFullscreen = () => {
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    } catch {
+      // Ignore fullscreen denial
+    }
+  };
 
   // Auto-scan interval on Kiosk tab
   useEffect(() => {
@@ -477,47 +552,59 @@ export default function FaceAttendancePage() {
     }
   };
 
-  const handleDeleteBiometric = async (personId, name) => {
-    if (!window.confirm(`Permanently delete encrypted face biometric data for ${name}?`)) return;
-    setDeletingStudentId(personId);
-    try {
-      const delUrl = isTeacher
-        ? `/admin/school/face-attendance/teachers/enroll/${personId}`
-        : `/admin/school/face-attendance/enroll/${personId}`;
-      const res = await adminFetch(delUrl, {
-        method: 'DELETE',
-      });
-      toast.success(res.message || 'Biometric data deleted');
-      await loadEnrollmentData();
-    } catch (err) {
-      toast.error(err?.message || 'Failed to delete biometric data');
-    } finally {
-      setDeletingStudentId('');
-    }
+  const handleDeleteBiometric = (personId, name) => {
+    setConfirmState({
+      title: 'Delete Biometric Data',
+      message: `Permanently delete encrypted face biometric data for ${name}?`,
+      confirmText: 'Delete Biometric',
+      variant: 'danger',
+      action: async () => {
+        setDeletingStudentId(personId);
+        try {
+          const delUrl = isTeacher
+            ? `/admin/school/face-attendance/teachers/enroll/${personId}`
+            : `/admin/school/face-attendance/enroll/${personId}`;
+          const res = await adminFetch(delUrl, {
+            method: 'DELETE',
+          });
+          toast.success(res.message || 'Biometric data deleted');
+          await loadEnrollmentData();
+        } catch (err) {
+          toast.error(err?.message || 'Failed to delete biometric data');
+        } finally {
+          setDeletingStudentId('');
+        }
+      },
+    });
   };
 
-  const handleNotifyAbsent = async () => {
+  const handleNotifyAbsent = () => {
     const count = analytics?.kpis?.unmarkedCount ?? 0;
     if (count === 0) {
       toast.info('All active students already have attendance recorded today.');
       return;
     }
-    if (!window.confirm(`Mark ${count} unscanned active student(s) as ABSENT today and send parent notifications?`)) {
-      return;
-    }
-    setNotifyingAbsent(true);
-    try {
-      const res = await adminFetch('/admin/school/face-attendance/notify-absent', {
-        method: 'POST',
-        body: JSON.stringify({ branchId: branchId || undefined }),
-      });
-      toast.success(res.message || 'Absent alerts sent');
-      await loadAnalytics();
-    } catch (err) {
-      toast.error(err?.message || 'Failed to notify absent parents');
-    } finally {
-      setNotifyingAbsent(false);
-    }
+    setConfirmState({
+      title: 'Mark Absent & Notify Parents',
+      message: `Mark ${count} unscanned active student(s) as ABSENT today and send parent notifications?`,
+      confirmText: 'Mark Absent & Notify',
+      variant: 'danger',
+      action: async () => {
+        setNotifyingAbsent(true);
+        try {
+          const res = await adminFetch('/admin/school/face-attendance/notify-absent', {
+            method: 'POST',
+            body: JSON.stringify({ branchId: branchId || undefined }),
+          });
+          toast.success(res.message || 'Absent alerts sent');
+          await loadAnalytics();
+        } catch (err) {
+          toast.error(err?.message || 'Failed to notify absent parents');
+        } finally {
+          setNotifyingAbsent(false);
+        }
+      },
+    });
   };
 
   const enrolledIds = new Set(
@@ -549,19 +636,18 @@ export default function FaceAttendancePage() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/admin/school/attendance"
+            href={isTeacher ? '/admin/school/teacher-attendance' : '/admin/school/attendance'}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
           >
             <ClipboardCheck className="w-4 h-4" />
             Manual Roll Call
           </Link>
           <Link
-            href="/scan-attendance"
-            target="_blank"
+            href={isTeacher ? '/admin/school/teacher-attendance' : '/admin/school/attendance'}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
           >
             <QrCode className="w-4 h-4" />
-            QR + GPS Fallback
+            Wall QR Poster
           </Link>
         </div>
       }
@@ -748,6 +834,28 @@ export default function FaceAttendancePage() {
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Check-Out
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSoundEnabled((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold border ${
+                    soundEnabled
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-white text-slate-500 border-slate-200'
+                  }`}
+                  title="Toggle sound chime"
+                >
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold border bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                  title="Toggle fullscreen kiosk mode"
+                >
+                  {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>
@@ -1105,9 +1213,8 @@ export default function FaceAttendancePage() {
             ) : enrolled.length === 0 ? (
               <div className="p-8">
                 <EmptyState
-                  icon={ScanFace}
                   title="No enrolled faces yet"
-                  description="Select a student on the left, capture 1–3 camera samples, and save with guardian consent."
+                  message="Select a person on the left, capture 1–3 camera samples, and save with biometric consent."
                 />
               </div>
             ) : (
@@ -1177,9 +1284,8 @@ export default function FaceAttendancePage() {
             <LoadingSkeleton rows={5} />
           ) : !analytics ? (
             <EmptyState
-              icon={BarChart3}
               title="No analytics data available"
-              description="Click refresh to load today's attendance KPIs and parent alerts."
+              message="Click refresh to load today's attendance KPIs and alerts."
             />
           ) : (
             <>
@@ -1331,6 +1437,20 @@ export default function FaceAttendancePage() {
           )}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || 'Confirm'}
+        message={confirmState?.message || ''}
+        confirmText={confirmState?.confirmText || 'Confirm'}
+        variant={confirmState?.variant || 'danger'}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.action;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </AdminShell>
   );
 }

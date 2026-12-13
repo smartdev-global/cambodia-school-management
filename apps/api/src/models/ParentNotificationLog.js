@@ -3,11 +3,12 @@ import { auditFields } from './_fields.js';
 
 const parentNotificationLogSchema = new mongoose.Schema(
   {
-    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', default: null, index: true },
+    teacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'TeacherStaff', default: null, index: true },
     branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolBranch', default: null, index: true },
     eventType: {
       type: String,
-      enum: ['check_in', 'check_out', 'late', 'absent'],
+      enum: ['check_in', 'check_out', 'late', 'absent', 'announcement'],
       required: true,
       index: true,
     },

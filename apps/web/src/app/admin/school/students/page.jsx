@@ -32,6 +32,7 @@ import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
 import { isValidPhone, sanitizeCambodiaPhone } from '@/lib/validators';
+import { downloadCsv } from '@/lib/csvExport';
 import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
 
 const INITIAL = {
@@ -418,12 +419,38 @@ export default function StudentsManagementPage() {
       title="Student Records (Private)"
       subtitle="Enroll students and assign Academic Year, Grade, Shift, Classroom & Subjects/Courses"
       actions={
-        <Link
-          href="/admin/school/academics"
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
-        >
-          <BookOpen className="w-3.5 h-3.5" /> Academics Setup
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv({
+                filename: `students-${new Date().toISOString().slice(0, 10)}.csv`,
+                columns: [
+                  { label: 'Code', key: 'studentCode' },
+                  { label: 'Full Name (EN)', key: 'fullNameEn' },
+                  { label: 'Full Name (KM)', key: 'fullNameKm' },
+                  { label: 'Gender', key: 'gender' },
+                  { label: 'Grade', key: 'gradeLevel' },
+                  { label: 'Guardian', key: 'guardianName' },
+                  { label: 'Phone', key: 'guardianPhone' },
+                  { label: 'Tuition Status', key: 'tuitionStatus' },
+                  { label: 'Status', key: 'enrollmentStatus' },
+                ],
+                rows: students,
+              })
+            }
+            disabled={students.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
+          <Link
+            href="/admin/school/academics"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+          >
+            <BookOpen className="w-3.5 h-3.5" /> Academics Setup
+          </Link>
+        </div>
       }
     >
       {/* <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">

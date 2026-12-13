@@ -46,3 +46,4 @@ export { TeacherAttendance } from './TeacherAttendance.js';
 export { TeacherFaceBiometric } from './TeacherFaceBiometric.js';
 export { StudentFaceBiometric } from './StudentFaceBiometric.js';
 export { ParentNotificationLog } from './ParentNotificationLog.js';
+export { LeaveRequest } from './LeaveRequest.js';

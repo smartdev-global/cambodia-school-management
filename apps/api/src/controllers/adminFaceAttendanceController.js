@@ -5,6 +5,7 @@ import {
   TeacherFaceBiometric,
   TeacherAttendance,
   TeacherStaff,
+  SchoolBranch,
   ParentNotificationLog,
   Student,
 } from '../models/index.js';
@@ -807,7 +808,21 @@ export async function scanTeacherFaceAttendance(req, res, next) {
       }, `${displayName} already completed Check-In & Check-Out today`);
     }
 
-    const isLate = nowMin !== null && nowMin > DEFAULT_TEACHER_START_MINUTES + DEFAULT_GRACE_MINUTES;
+    let startMin = DEFAULT_TEACHER_START_MINUTES;
+    let graceMin = DEFAULT_GRACE_MINUTES;
+    if (bestMatch.branchId && isValidObjectId(bestMatch.branchId)) {
+      const br = await SchoolBranch.findById(bestMatch.branchId)
+        .select('teacherStartTime graceMinutes')
+        .lean();
+      if (br?.teacherStartTime) {
+        const parsed = toMinutes(br.teacherStartTime);
+        if (parsed !== null) startMin = parsed;
+      }
+      if (typeof br?.graceMinutes === 'number' && br.graceMinutes >= 0) {
+        graceMin = br.graceMinutes;
+      }
+    }
+    const isLate = nowMin !== null && nowMin > startMin + graceMin;
     const status = isLate ? 'late' : 'present';
 
     await TeacherAttendance.findOneAndUpdate(
