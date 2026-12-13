@@ -34,7 +34,22 @@ export const StatusBadge = memo(function StatusBadge({ status }) {
   );
 });
 
-export function ConfirmModal({ open, title, message, onConfirm, onCancel }) {
+export function ConfirmModal({
+  open,
+  title,
+  message,
+  confirmText = 'Confirm',
+  variant = 'danger', // 'danger' | 'primary' | 'success'
+  onConfirm,
+  onCancel,
+}) {
+  const btnCls =
+    variant === 'success'
+      ? 'bg-emerald-600 hover:bg-emerald-700'
+      : variant === 'primary'
+        ? 'bg-[#0a2558] hover:bg-[#154296]'
+        : 'bg-rose-600 hover:bg-rose-700';
+
   return (
     <AnimatePresence>
       {open && (
@@ -58,16 +73,18 @@ export function ConfirmModal({ open, title, message, onConfirm, onCancel }) {
             <p className="text-sm text-slate-600 mt-2">{message}</p>
             <div className="flex justify-end gap-2 mt-6">
               <button
+                type="button"
                 onClick={onCancel}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={onConfirm}
-                className="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition"
+                className={`px-4 py-2 rounded-xl text-white text-sm font-semibold transition cursor-pointer ${btnCls}`}
               >
-                Confirm
+                {confirmText}
               </button>
             </div>
           </motion.div>

@@ -123,6 +123,7 @@ export default function WebsiteOverviewPage() {
   const [finance, setFinance] = useState(null);
   const [invoiceSummary, setInvoiceSummary] = useState(null);
   const [draftPayrollCount, setDraftPayrollCount] = useState(0);
+  const [opsToday, setOpsToday] = useState(null);
   const [branchId, setBranchId] = useState(() => {
     if (typeof window !== 'undefined') return localStorage.getItem('admin_branch_id') || '';
     return '';
@@ -166,6 +167,25 @@ export default function WebsiteOverviewPage() {
           setDraftPayrollCount(list.filter((p) => p.status !== 'paid').length);
         })
         .catch(() => {});
+    }
+    if (hasPermission('school.attendance.manage')) {
+      const bq = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+      Promise.all([
+        adminFetch(`/admin/school/face-attendance/analytics${bq}`).catch(() => null),
+        adminFetch(`/admin/school/face-attendance/teachers/analytics${bq}`).catch(() => null),
+        adminFetch(`/admin/school/leaves${bq}`).catch(() => null),
+      ]).then(([stuRes, tcRes, lvRes]) => {
+        setOpsToday({
+          stuPresent: stuRes?.data?.kpis?.presentToday ?? 0,
+          stuLate: stuRes?.data?.kpis?.lateToday ?? 0,
+          stuAbsent: stuRes?.data?.kpis?.absentToday ?? 0,
+          tcPresent: tcRes?.data?.kpis?.presentToday ?? 0,
+          tcLate: tcRes?.data?.kpis?.lateToday ?? 0,
+          tcTotal: tcRes?.data?.kpis?.totalTeachers ?? 0,
+          pendingLeaves: lvRes?.data?.summary?.pending ?? 0,
+          onLeaveToday: lvRes?.data?.summary?.onLeaveToday ?? 0,
+        });
+      });
     }
   }, [branchId, hasPermission]);
 
@@ -435,6 +455,67 @@ export default function WebsiteOverviewPage() {
               </div>
             </div>
           </div>
+
+          {/* TODAY'S LIVE OPERATIONS STRIP */}
+          {opsToday && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Link
+                href="/admin/school/face-attendance"
+                className="rounded-2xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 p-4 transition flex items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-[11px] font-semibold text-emerald-700">Students Present Today</div>
+                  <div className="text-2xl font-extrabold text-emerald-800 mt-0.5">{opsToday.stuPresent}</div>
+                  <div className="text-[10px] font-medium text-emerald-700/80 mt-0.5">
+                    {opsToday.stuLate} late • {opsToday.stuAbsent} absent
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-emerald-600 shrink-0" />
+              </Link>
+              <Link
+                href="/admin/school/face-attendance?role=teacher"
+                className="rounded-2xl border border-blue-200 bg-blue-50/70 hover:bg-blue-50 p-4 transition flex items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-[11px] font-semibold text-blue-700">Teachers Present Today</div>
+                  <div className="text-2xl font-extrabold text-blue-900 mt-0.5">
+                    {opsToday.tcPresent}
+                    <span className="text-xs font-semibold text-blue-600/80"> / {opsToday.tcTotal}</span>
+                  </div>
+                  <div className="text-[10px] font-medium text-blue-700/80 mt-0.5">
+                    {opsToday.tcLate} late arrival(s)
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-blue-600 shrink-0" />
+              </Link>
+              <Link
+                href="/admin/school/leaves"
+                className="rounded-2xl border border-amber-200 bg-amber-50/70 hover:bg-amber-50 p-4 transition flex items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-[11px] font-semibold text-amber-800">Pending Leave Requests</div>
+                  <div className="text-2xl font-extrabold text-amber-900 mt-0.5">{opsToday.pendingLeaves}</div>
+                  <div className="text-[10px] font-medium text-amber-800/80 mt-0.5">
+                    {opsToday.onLeaveToday} on leave today
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-amber-700 shrink-0" />
+              </Link>
+              <Link
+                href="/admin/school/announcements"
+                className="rounded-2xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-50 p-4 transition flex items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-[11px] font-semibold text-indigo-700">Broadcast Center</div>
+                  <div className="text-sm font-extrabold text-indigo-900 mt-1">Send Notice →</div>
+                  <div className="text-[10px] font-medium text-indigo-700/80 mt-0.5">
+                    Parents, overdue & staff
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-indigo-600 shrink-0" />
+              </Link>
+            </div>
+          )}
 
           {/* KPI CARDS WITH ANIMATED COUNTERS & HOVER LIFT (Balanced 4 or 5-col grid) */}
           <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${kpiCards.length === 5 ? 'xl:grid-cols-5' : 'lg:grid-cols-4'}`}>

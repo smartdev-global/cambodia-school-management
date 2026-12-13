@@ -45,6 +45,8 @@ const INITIAL = {
   address: { en: '', km: '' },
   cambodiaAddress: INITIAL_ADDRESS,
   googleMapUrl: '',
+  teacherStartTime: '07:30',
+  graceMinutes: 15,
   managerId: '',
   logoUrl: '',
   isMain: false,
@@ -231,6 +233,16 @@ export default function SchoolBranchesPage() {
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Google Maps URL</label>
             <input placeholder="https://maps.google.com/..." value={form.googleMapUrl} onChange={(e) => setForm({ ...form, googleMapUrl: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teacher Start Time</label>
+              <input type="time" value={form.teacherStartTime || '07:30'} onChange={(e) => setForm({ ...form, teacherStartTime: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Late Grace (min)</label>
+              <input type="number" min={0} max={120} value={form.graceMinutes ?? 15} onChange={(e) => setForm({ ...form, graceMinutes: Number(e.target.value) })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
           <ImageUploadField label="Branch Logo / Photo" folder="branches" value={form.logoUrl} onChange={(logoUrl) => setForm({ ...form, logoUrl })} />
           <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
             <input type="checkbox" checked={form.isMain} onChange={(e) => setForm({ ...form, isMain: e.target.checked })} />
@@ -321,6 +333,8 @@ export default function SchoolBranchesPage() {
                           address: b.address || { en: '', km: '' },
                           cambodiaAddress: b.cambodiaAddress || INITIAL_ADDRESS,
                           googleMapUrl: b.googleMapUrl || '',
+                          teacherStartTime: b.teacherStartTime || '07:30',
+                          graceMinutes: typeof b.graceMinutes === 'number' ? b.graceMinutes : 15,
                           managerId: b.managerId?._id || b.managerId || '',
                           logoUrl: b.logoUrl || '',
                           isMain: Boolean(b.isMain),

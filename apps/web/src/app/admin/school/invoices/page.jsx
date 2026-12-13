@@ -19,6 +19,7 @@ import { InvoiceDocument } from '@/components/admin/InvoiceDocument';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { downloadInvoicePdf, PAPER_SIZES } from '@/lib/invoicePdf';
+import { downloadCsv } from '@/lib/csvExport';
 import { useToast } from '@/context/ToastContext';
 
 const PAYMENT_METHODS = [
@@ -340,6 +341,30 @@ export default function TuitionInvoicesPage() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold" />
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv({
+                filename: `invoices-${month}.csv`,
+                columns: [
+                  { label: 'Invoice Code', key: 'invoiceCode' },
+                  { label: 'Student', value: (r) => r.studentId?.fullNameEn || '—' },
+                  { label: 'Student Code', value: (r) => r.studentId?.studentCode || '—' },
+                  { label: 'Fee Type', key: 'feeType' },
+                  { label: 'Total (USD)', key: 'totalUsd' },
+                  { label: 'Paid (USD)', key: 'paidUsd' },
+                  { label: 'Balance (USD)', key: 'balanceUsd' },
+                  { label: 'Status', key: 'status' },
+                  { label: 'Due Date', key: 'dueDate' },
+                ],
+                rows: invoices,
+              })
+            }
+            disabled={invoices.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
           <button type="button" onClick={() => setBulkOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#0a2558] cursor-pointer">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Bulk Generate
           </button>

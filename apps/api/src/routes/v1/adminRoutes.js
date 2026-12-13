@@ -167,6 +167,18 @@ import {
   scanTeacherFaceAttendance,
   getTeacherFaceAttendanceAnalytics,
 } from '../../controllers/adminFaceAttendanceController.js';
+import {
+  listLeaveRequests,
+  createLeaveRequest,
+  approveLeaveRequest,
+  rejectLeaveRequest,
+  deleteLeaveRequest,
+} from '../../controllers/adminLeaveController.js';
+import {
+  previewBroadcastRecipients,
+  sendBroadcast,
+  listBroadcastHistory,
+} from '../../controllers/adminBroadcastController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -452,6 +464,18 @@ router.post('/school/face-attendance/teachers/enroll', requireAnyPermission(['sc
 router.delete('/school/face-attendance/teachers/enroll/:teacherId', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), deleteTeacherFace);
 router.post('/school/face-attendance/teachers/scan', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), scanTeacherFaceAttendance);
 router.get('/school/face-attendance/teachers/analytics', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), getTeacherFaceAttendanceAnalytics);
+
+// School ERP: Leave Requests & Auto-Attendance Sync
+router.get('/school/leaves', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.teachers.manage']), listLeaveRequests);
+router.post('/school/leaves', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.teachers.manage']), createLeaveRequest);
+router.post('/school/leaves/:id/approve', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.teachers.manage']), approveLeaveRequest);
+router.post('/school/leaves/:id/reject', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.teachers.manage']), rejectLeaveRequest);
+router.delete('/school/leaves/:id', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.teachers.manage']), deleteLeaveRequest);
+
+// School ERP: Broadcast / Announcements Center
+router.get('/school/broadcasts/preview', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.invoices.manage']), previewBroadcastRecipients);
+router.post('/school/broadcasts/send', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.invoices.manage']), sendBroadcast);
+router.get('/school/broadcasts/history', requireAnyPermission(['school.attendance.manage', 'school.students.manage', 'school.invoices.manage']), listBroadcastHistory);
 
 // RBAC & Audit Logs
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);
