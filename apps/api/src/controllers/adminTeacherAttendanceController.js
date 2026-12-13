@@ -268,7 +268,9 @@ export async function getPublicQrBranchInfo(req, res, next) {
 
 export async function submitPublicQrAttendanceScan(req, res, next) {
   try {
-    const { branchId, token, role, memberCode, lat, lng } = req.body;
+    const { branchId, token, role, memberCode, lat, lng, deviceId = '', deviceLabel = '' } = req.body;
+    const cleanDeviceId = String(deviceId || '').trim();
+    const cleanDeviceLabel = String(deviceLabel || '').trim().slice(0, 80);
     if (!isValidObjectId(branchId) || !token) {
       return sendError(res, 'Invalid QR code. Please scan the branch wall poster again.', 400);
     }
@@ -278,6 +280,9 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
     const cleanCode = String(memberCode || '').trim().toUpperCase();
     if (!cleanCode) {
       return sendError(res, 'Please enter your Staff Code or Student Code', 400);
+    }
+    if (!cleanDeviceId || cleanDeviceId.length < 8) {
+      return sendError(res, 'Device verification is required. Please scan using your mobile browser.', 400);
     }
 
     const branch = await SchoolBranch.findOne({ _id: branchId, deletedAt: null, isActive: true }).lean();
@@ -314,9 +319,10 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
     }
     distanceM = haversineDistanceMeters(userLat, userLng, branchCoords.lat, branchCoords.lng);
     if (distanceM > allowedRadius) {
+      const distLabel = distanceM >= 1000 ? `${(distanceM / 1000).toFixed(1)} km` : `${distanceM} m`;
       return sendError(
         res,
-        `Wrong location! You are ${distanceM}m away from the campus address (${campusAddress}). Allowed radius: ${allowedRadius}m.`,
+        `Check-in unavailable. You are outside the campus area (${distLabel} away). Please check in within ${allowedRadius} m of the school.`,
         403
       );
     }
@@ -329,10 +335,38 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
       const teacher = await TeacherStaff.findOne({
         deletedAt: null,
         staffCode: { $regex: `^${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
-      }).lean();
+      });
 
       if (!teacher) {
         return sendError(res, `Teacher ID "${cleanCode}" not found.`, 404);
+      }
+
+      // Check 1: Permanent device binding
+      if (teacher.boundDeviceId && teacher.boundDeviceId !== cleanDeviceId) {
+        return sendError(
+          res,
+          'This Teacher ID is registered to another device. Please use your own phone or ask the school office to reset your device.',
+          403
+        );
+      }
+
+      // Check 2: Same phone cannot check in a DIFFERENT teacher or student today
+      const [otherTeacherAtt, otherStudentAtt] = await Promise.all([
+        TeacherAttendance.findOne({ date: today, deviceId: cleanDeviceId, teacherId: { $ne: teacher._id }, deletedAt: null }).lean(),
+        StudentAttendance.findOne({ date: today, deviceId: cleanDeviceId, deletedAt: null }).lean(),
+      ]);
+      if (otherTeacherAtt || otherStudentAtt) {
+        return sendError(
+          res,
+          'This device has already been used to check in another account today. Each person must scan from their own phone.',
+          403
+        );
+      }
+
+      if (!teacher.boundDeviceId) {
+        teacher.boundDeviceId = cleanDeviceId;
+        teacher.boundDeviceLabel = cleanDeviceLabel;
+        await teacher.save();
       }
 
       const existing = await TeacherAttendance.findOne({ teacherId: teacher._id, date: today, deletedAt: null });
@@ -347,11 +381,15 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
           source: 'qr_gps',
           checkInGps: gpsString,
           checkInDistanceM: distanceM,
+          deviceId: cleanDeviceId,
+          deviceLabel: cleanDeviceLabel,
         });
       } else {
         action = 'check_out';
         existing.checkOutTime = nowTime;
         existing.source = 'qr_gps';
+        existing.deviceId = cleanDeviceId;
+        existing.deviceLabel = cleanDeviceLabel;
         await existing.save();
       }
 
@@ -371,10 +409,38 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
     const student = await Student.findOne({
       deletedAt: null,
       studentCode: { $regex: `^${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
-    }).lean();
+    });
 
     if (!student) {
       return sendError(res, `Student ID "${cleanCode}" not found.`, 404);
+    }
+
+    // Check 1: Permanent device binding
+    if (student.boundDeviceId && student.boundDeviceId !== cleanDeviceId) {
+      return sendError(
+        res,
+        'This Student ID is registered to another device. Please use your own phone or ask the school office to reset your device.',
+        403
+      );
+    }
+
+    // Check 2: Same phone cannot check in a DIFFERENT student or teacher today
+    const [otherStudentAtt2, otherTeacherAtt2] = await Promise.all([
+      StudentAttendance.findOne({ date: today, deviceId: cleanDeviceId, studentId: { $ne: student._id }, deletedAt: null }).lean(),
+      TeacherAttendance.findOne({ date: today, deviceId: cleanDeviceId, deletedAt: null }).lean(),
+    ]);
+    if (otherStudentAtt2 || otherTeacherAtt2) {
+      return sendError(
+        res,
+        'This device has already been used to check in another account today. Each person must scan from their own phone.',
+        403
+      );
+    }
+
+    if (!student.boundDeviceId) {
+      student.boundDeviceId = cleanDeviceId;
+      student.boundDeviceLabel = cleanDeviceLabel;
+      await student.save();
     }
 
     await StudentAttendance.findOneAndUpdate(
@@ -390,6 +456,8 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
           academicYearId: student.academicYearId || null,
           shiftId: student.shiftId || null,
           status: 'present',
+          deviceId: cleanDeviceId,
+          deviceLabel: cleanDeviceLabel,
           note: distanceM !== null ? `QR+GPS (${distanceM}m) at ${nowTime}` : `QR scan at ${nowTime}`,
           deletedAt: null,
         },
@@ -407,6 +475,36 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
       time: nowTime,
       distanceM,
     }, 'Student attendance recorded!');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function resetStudentDevice(req, res, next) {
+  try {
+    const student = await Student.findOne({ _id: req.params.id, deletedAt: null });
+    if (!student) return sendError(res, 'Student not found', 404);
+    student.boundDeviceId = '';
+    student.boundDeviceLabel = '';
+    student.updatedBy = req.user?.id || null;
+    await student.save();
+    await logAudit(req, 'RESET_DEVICE', 'student', student._id, { studentCode: student.studentCode });
+    return sendSuccess(res, null, `Device binding reset for ${student.fullNameEn}`);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function resetTeacherDevice(req, res, next) {
+  try {
+    const teacher = await TeacherStaff.findOne({ _id: req.params.id, deletedAt: null });
+    if (!teacher) return sendError(res, 'Teacher not found', 404);
+    teacher.boundDeviceId = '';
+    teacher.boundDeviceLabel = '';
+    teacher.updatedBy = req.user?.id || null;
+    await teacher.save();
+    await logAudit(req, 'RESET_DEVICE', 'teacher', teacher._id, { staffCode: teacher.staffCode });
+    return sendSuccess(res, null, `Device binding reset for ${teacher.fullName?.en || teacher.staffCode}`);
   } catch (err) {
     return next(err);
   }

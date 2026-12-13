@@ -4,6 +4,11 @@ import { auditFields } from './_fields.js';
 const invoiceItemSchema = new mongoose.Schema(
   {
     label: { type: String, required: true, trim: true },
+    feeType: {
+      type: String,
+      enum: ['monthly', 'course', 'semester', 'other'],
+      default: 'monthly',
+    },
     amountUsd: { type: Number, required: true, min: 0 },
   },
   { _id: false }

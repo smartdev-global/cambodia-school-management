@@ -16,6 +16,8 @@ const teacherStaffSchema = new mongoose.Schema(
     bio: bilingualString(false),
     qualifications: bilingualString(false),
     photoUrl: { type: String, default: '' },
+    boundDeviceId: { type: String, trim: true, default: '' },
+    boundDeviceLabel: { type: String, trim: true, default: '' },
     // Private fields: NEVER projected in public APIs
     email: { type: String, trim: true, lowercase: true, default: '' },
     phone: { type: String, trim: true, default: '' },

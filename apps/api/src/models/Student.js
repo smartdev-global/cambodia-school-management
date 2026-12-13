@@ -87,6 +87,8 @@ const studentSchema = new mongoose.Schema(
     tuitionStatus: { type: String, enum: ['paid', 'partial', 'unpaid'], default: 'unpaid' },
     enrollmentStatus: { type: String, enum: ['active', 'graduated', 'withdrawn'], default: 'active' },
     photoUrl: { type: String, default: '' },
+    boundDeviceId: { type: String, trim: true, default: '' },
+    boundDeviceLabel: { type: String, trim: true, default: '' },
     ...auditFields,
   },
   { timestamps: true }

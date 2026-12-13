@@ -43,3 +43,6 @@ export { StudentScore } from './StudentScore.js';
 export { TeacherPayroll } from './TeacherPayroll.js';
 export { StudentShiftTransfer } from './StudentShiftTransfer.js';
 export { TeacherAttendance } from './TeacherAttendance.js';
+export { TeacherFaceBiometric } from './TeacherFaceBiometric.js';
+export { StudentFaceBiometric } from './StudentFaceBiometric.js';
+export { ParentNotificationLog } from './ParentNotificationLog.js';

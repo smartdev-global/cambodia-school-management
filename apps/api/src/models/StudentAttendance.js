@@ -17,7 +17,17 @@ const studentAttendanceSchema = new mongoose.Schema(
       default: 'present',
       index: true,
     },
+    checkInTime: { type: String, trim: true, default: '' }, // HH:mm
+    checkOutTime: { type: String, trim: true, default: '' }, // HH:mm
+    source: {
+      type: String,
+      enum: ['manual', 'qr_gps', 'face_ai'],
+      default: 'manual',
+    },
+    matchConfidence: { type: Number, default: null },
     note: { type: String, trim: true, default: '' },
+    deviceId: { type: String, trim: true, default: '', index: true },
+    deviceLabel: { type: String, trim: true, default: '' },
     markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     ...auditFields,
   },

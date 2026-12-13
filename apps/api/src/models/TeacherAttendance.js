@@ -17,11 +17,14 @@ const teacherAttendanceSchema = new mongoose.Schema(
     checkOutTime: { type: String, trim: true, default: '' }, // HH:mm
     source: {
       type: String,
-      enum: ['manual', 'qr_gps'],
+      enum: ['manual', 'qr_gps', 'face_ai'],
       default: 'manual',
     },
+    matchConfidence: { type: Number, default: null },
     checkInGps: { type: String, trim: true, default: '' },
     checkInDistanceM: { type: Number, default: null },
+    deviceId: { type: String, trim: true, default: '', index: true },
+    deviceLabel: { type: String, trim: true, default: '' },
     note: { type: String, trim: true, default: '' },
     markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     ...auditFields,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Globe, Lock, SquarePen, Trash2 } from 'lucide-react';
+import { Plus, Globe, Lock, SquarePen, Trash2, Smartphone } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
@@ -278,6 +278,24 @@ export default function TeachersManagementPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
+                {t.boundDeviceId && (
+                  <button
+                    type="button"
+                    title={`Reset Bound Device (${t.boundDeviceLabel || 'Registered phone'})`}
+                    onClick={async () => {
+                      try {
+                        await adminFetch(`/admin/school/teachers/${t._id}/reset-device`, { method: 'POST' });
+                        toast.success(`Device reset for ${t.fullName?.en || t.staffCode}`);
+                        load();
+                      } catch (err) {
+                        toast.error(err.message);
+                      }
+                    }}
+                    className="p-1.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 cursor-pointer"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   onClick={() => togglePublic(t)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${

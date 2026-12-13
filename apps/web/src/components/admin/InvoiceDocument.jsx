@@ -186,19 +186,26 @@ export function InvoiceDocument({
           </tr>
         </thead>
         <tbody>
-          {paddedRows.map((item, idx) => (
-            <tr key={idx} className="h-[34px]">
-              <td className="border border-black px-1.5 text-center font-serif">{idx + 1}</td>
-              <td className="border border-black px-2 font-medium">
-                {item ? item.label : ''}
-              </td>
-              <td className="border border-black px-2 text-right font-semibold">
-                {item ? fmtMoney(item.amountUsd) : ''}
-              </td>
-              <td className="border border-black px-2 text-right font-semibold" />
-              <td className="border border-black px-2 text-right font-semibold" />
-            </tr>
-          ))}
+          {paddedRows.map((item, idx) => {
+            const ft = item?.feeType || 'monthly';
+            return (
+              <tr key={idx} className="h-[34px]">
+                <td className="border border-black px-1.5 text-center font-serif">{idx + 1}</td>
+                <td className="border border-black px-2 font-medium">
+                  {item ? item.label : ''}
+                </td>
+                <td className="border border-black px-2 text-right font-semibold">
+                  {item && (ft === 'monthly' || ft === 'other') ? fmtMoney(item.amountUsd) : ''}
+                </td>
+                <td className="border border-black px-2 text-right font-semibold">
+                  {item && ft === 'course' ? fmtMoney(item.amountUsd) : ''}
+                </td>
+                <td className="border border-black px-2 text-right font-semibold">
+                  {item && ft === 'semester' ? fmtMoney(item.amountUsd) : ''}
+                </td>
+              </tr>
+            );
+          })}
 
           {/* Merged Policy Notes Cell + Right 4-Row Summary */}
           <tr>

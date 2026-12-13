@@ -13,6 +13,42 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import { getApiBase, resolveMediaUrl } from '@/lib/api';
 
+function getOrCreateDeviceIdentity() {
+  if (typeof window === 'undefined') return { deviceId: '', deviceLabel: '' };
+  let deviceId = '';
+  try {
+    deviceId = localStorage.getItem('school_device_uid') || '';
+    if (!deviceId) {
+      deviceId =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      localStorage.setItem('school_device_uid', deviceId);
+    }
+  } catch {
+    deviceId = `tmp-${navigator.userAgent.length}-${screen.width}x${screen.height}`;
+  }
+
+  const ua = navigator.userAgent || '';
+  const os = /iPhone|iPad|iPod/i.test(ua)
+    ? 'iPhone/iPad'
+    : /Android/i.test(ua)
+    ? 'Android'
+    : /Windows/i.test(ua)
+    ? 'Windows'
+    : /Mac/i.test(ua)
+    ? 'Mac'
+    : 'Device';
+  const browser = /CriOS|Chrome/i.test(ua)
+    ? 'Chrome'
+    : /Safari/i.test(ua)
+    ? 'Safari'
+    : /Firefox/i.test(ua)
+    ? 'Firefox'
+    : 'Browser';
+  return { deviceId, deviceLabel: `${os} • ${browser}` };
+}
+
 export function QrAttendanceScannerClient({ branchId = '', token = '', defaultRole = '' }) {
   const { lang } = useLanguage();
   const isKm = lang === 'km';
@@ -94,6 +130,7 @@ export function QrAttendanceScannerClient({ branchId = '', token = '', defaultRo
         return;
       }
 
+      const { deviceId, deviceLabel } = getOrCreateDeviceIdentity();
       const res = await fetch(`${getApiBase()}/public/attendance/qr-scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -104,6 +141,8 @@ export function QrAttendanceScannerClient({ branchId = '', token = '', defaultRo
           memberCode: cleanCode,
           lat: gps?.lat ?? null,
           lng: gps?.lng ?? null,
+          deviceId,
+          deviceLabel,
         }),
       });
       const json = await res.json();

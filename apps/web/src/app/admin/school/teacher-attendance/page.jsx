@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import QRCode from 'qrcode';
 import {
   ClipboardCheck,
@@ -13,6 +14,7 @@ import {
   List,
   MapPin,
   X,
+  ScanFace,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
@@ -203,6 +205,12 @@ export default function TeacherAttendancePage() {
               <BarChart3 className="w-3.5 h-3.5" /> Report
             </button>
           </div>
+          <Link
+            href="/admin/school/face-attendance?role=teacher"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+          >
+            <ScanFace className="w-3.5 h-3.5" /> AI Face Kiosk
+          </Link>
           <button type="button" onClick={openPosterModal} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
             <QrCode className="w-3.5 h-3.5" /> Print Wall QR Poster
           </button>
