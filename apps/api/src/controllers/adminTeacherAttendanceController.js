@@ -285,26 +285,40 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
       return sendError(res, 'Invalid or expired branch QR code.', 403);
     }
 
-    // GPS Geofence Verification
+    // GPS Geofence Verification strictly by Campus Address coordinates
     const branchCoords = parseGpsCoords(branch.cambodiaAddress?.gpsCoords);
+    const campusAddress =
+      branch.address?.en ||
+      branch.address?.km ||
+      branch.cambodiaAddress?.streetDetail ||
+      'the campus address';
     const allowedRadius = Number(branch.gpsRadiusMeters) || 150;
     let distanceM = null;
     const userLat = Number(lat);
     const userLng = Number(lng);
     const hasUserGps = Number.isFinite(userLat) && Number.isFinite(userLng);
 
-    if (branchCoords) {
-      if (!hasUserGps) {
-        return sendError(res, 'Location permission is required to verify you are at school. Please allow GPS access and try again.', 403);
-      }
-      distanceM = haversineDistanceMeters(userLat, userLng, branchCoords.lat, branchCoords.lng);
-      if (distanceM > allowedRadius) {
-        return sendError(
-          res,
-          `Wrong location! You are ${distanceM}m away from ${branch.name?.en || branch.code} (allowed radius: ${allowedRadius}m).`,
-          403
-        );
-      }
+    if (!branchCoords) {
+      return sendError(
+        res,
+        'Campus Address GPS coordinates are not configured yet. Please update the Campus Address in School Branches.',
+        400
+      );
+    }
+    if (!hasUserGps) {
+      return sendError(
+        res,
+        'Location permission (GPS) is required to verify you are at the campus address. Please allow GPS access and try again.',
+        403
+      );
+    }
+    distanceM = haversineDistanceMeters(userLat, userLng, branchCoords.lat, branchCoords.lng);
+    if (distanceM > allowedRadius) {
+      return sendError(
+        res,
+        `Wrong location! You are ${distanceM}m away from the campus address (${campusAddress}). Allowed radius: ${allowedRadius}m.`,
+        403
+      );
     }
 
     const today = todayCambodia();
@@ -319,13 +333,6 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
 
       if (!teacher) {
         return sendError(res, `Teacher ID "${cleanCode}" not found.`, 404);
-      }
-      if (teacher.branchId && String(teacher.branchId) !== String(branch._id)) {
-        return sendError(
-          res,
-          `Wrong branch! Your Teacher ID is assigned to a different branch, not ${branch.name?.en || branch.code}.`,
-          403
-        );
       }
 
       const existing = await TeacherAttendance.findOne({ teacherId: teacher._id, date: today, deletedAt: null });
@@ -353,7 +360,7 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
         action,
         memberName: teacher.fullName?.en || teacher.staffCode,
         memberCode: teacher.staffCode,
-        branchName: branch.name?.en || branch.code,
+        branchName: campusAddress,
         date: today,
         time: nowTime,
         distanceM,
@@ -368,13 +375,6 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
 
     if (!student) {
       return sendError(res, `Student ID "${cleanCode}" not found.`, 404);
-    }
-    if (student.branchId && String(student.branchId) !== String(branch._id)) {
-      return sendError(
-        res,
-        `Wrong branch! Your Student ID belongs to a different branch, not ${branch.name?.en || branch.code}.`,
-        403
-      );
     }
 
     await StudentAttendance.findOneAndUpdate(
@@ -402,7 +402,7 @@ export async function submitPublicQrAttendanceScan(req, res, next) {
       action: 'check_in',
       memberName: student.fullNameEn || student.studentCode,
       memberCode: student.studentCode,
-      branchName: branch.name?.en || branch.code,
+      branchName: campusAddress,
       date: today,
       time: nowTime,
       distanceM,
