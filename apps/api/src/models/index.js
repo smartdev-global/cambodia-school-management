@@ -42,3 +42,4 @@ export { TuitionInvoice } from './TuitionInvoice.js';
 export { StudentScore } from './StudentScore.js';
 export { TeacherPayroll } from './TeacherPayroll.js';
 export { StudentShiftTransfer } from './StudentShiftTransfer.js';
+export { TeacherAttendance } from './TeacherAttendance.js';

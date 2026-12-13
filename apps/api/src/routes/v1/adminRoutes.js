@@ -146,6 +146,12 @@ import {
   rejectShiftTransfer,
   deleteShiftTransfer,
 } from '../../controllers/adminShiftTransferController.js';
+import {
+  getTeacherAttendanceSheet,
+  saveBulkTeacherAttendance,
+  getTeacherAttendanceReport,
+  getOrUpdateBranchQrPoster,
+} from '../../controllers/adminTeacherAttendanceController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -408,6 +414,12 @@ router.post('/school/shift-transfers', requirePermission('school.students.manage
 router.post('/school/shift-transfers/:id/apply', requirePermission('school.students.manage'), approveShiftTransfer);
 router.post('/school/shift-transfers/:id/reject', requirePermission('school.students.manage'), rejectShiftTransfer);
 router.delete('/school/shift-transfers/:id', requirePermission('school.students.manage'), deleteShiftTransfer);
+
+// School ERP: Teacher Attendance & Branch Wall QR Poster
+router.get('/school/teacher-attendance/sheet', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), getTeacherAttendanceSheet);
+router.post('/school/teacher-attendance/bulk', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), saveBulkTeacherAttendance);
+router.get('/school/teacher-attendance/report', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), getTeacherAttendanceReport);
+router.post('/school/branches/:id/qr-poster', requireAnyPermission(['school.branches.manage', 'school.attendance.manage', 'school.teachers.manage']), getOrUpdateBranchQrPoster);
 
 // RBAC & Audit Logs
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);
