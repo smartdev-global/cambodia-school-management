@@ -121,6 +121,8 @@ export default function WebsiteOverviewPage() {
   const { activeTheme } = useAdminTheme();
   const [data, setData] = useState(null);
   const [finance, setFinance] = useState(null);
+  const [invoiceSummary, setInvoiceSummary] = useState(null);
+  const [draftPayrollCount, setDraftPayrollCount] = useState(0);
   const [branchId, setBranchId] = useState(() => {
     if (typeof window !== 'undefined') return localStorage.getItem('admin_branch_id') || '';
     return '';
@@ -142,13 +144,27 @@ export default function WebsiteOverviewPage() {
   }, []);
 
   useEffect(() => {
-    if (!hasPermission('school.finance.manage')) return;
     const month = new Date().toISOString().slice(0, 7);
     const qs = new URLSearchParams({ month });
     if (branchId) qs.set('branchId', branchId);
-    adminFetch(`/admin/school/finance/summary?${qs.toString()}`)
-      .then((res) => setFinance(res.data || null))
-      .catch(() => {});
+    if (hasPermission('school.finance.manage')) {
+      adminFetch(`/admin/school/finance/summary?${qs.toString()}`)
+        .then((res) => setFinance(res.data || null))
+        .catch(() => {});
+    }
+    if (hasPermission('school.invoices.manage')) {
+      adminFetch(`/admin/school/invoices/summary?${qs.toString()}`)
+        .then((res) => setInvoiceSummary(res.data || null))
+        .catch(() => {});
+    }
+    if (hasPermission('school.payroll.manage')) {
+      adminFetch(`/admin/school/payroll?${qs.toString()}`)
+        .then((res) => {
+          const list = res.data || [];
+          setDraftPayrollCount(list.filter((p) => p.status !== 'paid').length);
+        })
+        .catch(() => {});
+    }
   }, [branchId, hasPermission]);
 
   useEffect(() => {
@@ -517,6 +533,48 @@ export default function WebsiteOverviewPage() {
                   )}
                 </div>
               </AdminCard>
+            </div>
+          )}
+
+          {/* BILLING & PAYROLL ALERTS STRIP */}
+          {(hasPermission('school.invoices.manage') || hasPermission('school.payroll.manage')) && (invoiceSummary || draftPayrollCount > 0) && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {hasPermission('school.invoices.manage') && (
+                <>
+                  <Link
+                    href="/admin/school/invoices"
+                    className="bg-white rounded-2xl border border-amber-200/80 hover:border-amber-400 p-4 flex items-center justify-between transition shadow-xs"
+                  >
+                    <div>
+                      <div className="text-[11px] font-bold text-amber-700 uppercase">Outstanding Tuition</div>
+                      <div className="text-xl font-black text-slate-900 mt-0.5">{formatUsd(invoiceSummary?.totalOutstanding || 0)}</div>
+                    </div>
+                    <span className="text-xs font-bold text-amber-700">View Invoices →</span>
+                  </Link>
+                  <Link
+                    href="/admin/school/invoices"
+                    className="bg-white rounded-2xl border border-rose-200/80 hover:border-rose-400 p-4 flex items-center justify-between transition shadow-xs"
+                  >
+                    <div>
+                      <div className="text-[11px] font-bold text-rose-700 uppercase">Overdue Invoices</div>
+                      <div className="text-xl font-black text-rose-700 mt-0.5">{invoiceSummary?.overdueCount || 0}</div>
+                    </div>
+                    <span className="text-xs font-bold text-rose-700">Follow Up →</span>
+                  </Link>
+                </>
+              )}
+              {hasPermission('school.payroll.manage') && (
+                <Link
+                  href="/admin/school/payroll"
+                  className="bg-white rounded-2xl border border-blue-200/80 hover:border-[#1d6ef5] p-4 flex items-center justify-between transition shadow-xs"
+                >
+                  <div>
+                    <div className="text-[11px] font-bold text-[#0a2558] uppercase">Unpaid Payroll Slips</div>
+                    <div className="text-xl font-black text-[#0a2558] mt-0.5">{draftPayrollCount}</div>
+                  </div>
+                  <span className="text-xs font-bold text-[#1d6ef5]">Open Payroll →</span>
+                </Link>
+              )}
             </div>
           )}
 

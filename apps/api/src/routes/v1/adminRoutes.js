@@ -120,6 +120,23 @@ import {
   getFinanceSummary,
   timetableCrud,
 } from '../../controllers/adminErpController.js';
+import {
+  listInvoices,
+  getInvoiceSummary,
+  createInvoice,
+  bulkGenerateInvoices,
+  recordInvoicePayment,
+  updateInvoiceNotes,
+  deleteInvoice,
+  getScoreSheet,
+  saveBulkScores,
+  getStudentReportCard,
+  listPayrolls,
+  generateMonthlyPayroll,
+  updatePayroll,
+  markPayrollPaid,
+  deletePayroll,
+} from '../../controllers/adminBillingErpController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -352,6 +369,27 @@ router.post(
   requirePermission('school.careers.manage'),
   convertApplicationToTeacher
 );
+
+// School ERP: Tuition Invoices & Receipts
+router.get('/school/invoices/summary', requirePermission('school.invoices.manage'), getInvoiceSummary);
+router.get('/school/invoices', requirePermission('school.invoices.manage'), listInvoices);
+router.post('/school/invoices/bulk-generate', requirePermission('school.invoices.manage'), bulkGenerateInvoices);
+router.post('/school/invoices/:id/payments', requirePermission('school.invoices.manage'), recordInvoicePayment);
+router.patch('/school/invoices/:id/notes', requirePermission('school.invoices.manage'), updateInvoiceNotes);
+router.post('/school/invoices', requirePermission('school.invoices.manage'), createInvoice);
+router.delete('/school/invoices/:id', requirePermission('school.invoices.manage'), deleteInvoice);
+
+// School ERP: Exams, Grades & Report Cards
+router.get('/school/grades/sheet', requirePermission('school.grades.manage'), getScoreSheet);
+router.post('/school/grades/bulk', requirePermission('school.grades.manage'), saveBulkScores);
+router.get('/school/grades/report-card/:studentId', requirePermission('school.grades.manage'), getStudentReportCard);
+
+// School ERP: Teacher Monthly Payroll & Payslips
+router.get('/school/payroll', requirePermission('school.payroll.manage'), listPayrolls);
+router.post('/school/payroll/generate', requirePermission('school.payroll.manage'), generateMonthlyPayroll);
+router.post('/school/payroll/:id/pay', requirePermission('school.payroll.manage'), markPayrollPaid);
+router.put('/school/payroll/:id', requirePermission('school.payroll.manage'), updatePayroll);
+router.delete('/school/payroll/:id', requirePermission('school.payroll.manage'), deletePayroll);
 
 // RBAC & Audit Logs
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);

@@ -638,16 +638,40 @@ export default function StudentCardsPage() {
     const style = document.createElement('style');
     style.id = 'sc-print-style';
     style.textContent = `
-      @page { size: A4 landscape; margin: 12mm; }
+      @page { size: A4 landscape; margin: 10mm; }
       @media print {
         html, body {
           background: #ffffff !important;
+          height: auto !important;
+          overflow: visible !important;
           -webkit-print-color-adjust: exact !important;
           print-color-adjust: exact !important;
         }
         body.printing-sc > *:not(#sc-direct-print-root) { display: none !important; }
-        #sc-direct-print-root { display: block !important; width: 100% !important; }
-        #sc-direct-print-root * { visibility: visible !important; }
+        #sc-direct-print-root {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          width: 100% !important;
+          min-height: 185mm !important;
+          padding: 0 !important;
+        }
+        #sc-direct-print-root * {
+          visibility: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        #sc-direct-print-root #student-card-printable {
+          display: grid !important;
+          grid-template-columns: 1fr 1fr !important;
+          gap: 10mm !important;
+          width: 100% !important;
+          padding: 0 !important;
+          align-items: start !important;
+          justify-items: center !important;
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+        }
       }
     `;
     document.head.appendChild(style);

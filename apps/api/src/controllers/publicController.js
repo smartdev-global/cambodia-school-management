@@ -22,6 +22,7 @@ import {
   StoredFile,
   SchoolBranch,
   GradeLevel,
+  Certificate,
 } from '../models/index.js';
 import { DEFAULT_FORM_TEMPLATES } from '../models/WebsiteForm.js';
 import { getCache, setCache } from '../config/cache.js';
@@ -469,6 +470,40 @@ export async function getPublicBranches(_req, res, next) {
       .sort({ isMain: -1, code: 1 })
       .lean();
     return sendSuccess(res, branches);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function verifyPublicCertificate(req, res, next) {
+  try {
+    const rawCode = String(req.query.code || '').trim().toUpperCase();
+    if (!rawCode || rawCode.length < 3) {
+      return sendError(res, 'Please enter a valid certificate or verify code', 400);
+    }
+
+    const cert = await Certificate.findOne({
+      deletedAt: null,
+      $or: [{ certificateCode: rawCode }, { verificationCode: rawCode }, { verifyCode: rawCode }],
+    })
+      .populate({ path: 'studentId', match: { deletedAt: null }, select: 'fullNameEn fullNameKm studentCode' })
+      .populate({ path: 'branchId', match: { deletedAt: null }, select: 'name code' })
+      .lean();
+
+    if (!cert) {
+      return sendError(res, 'Certificate not found', 404);
+    }
+
+    return sendSuccess(res, {
+      certificateCode: cert.certificateCode,
+      verifyCode: cert.verificationCode || cert.verifyCode || '',
+      studentNameEn: cert.studentName?.en || cert.studentId?.fullNameEn || '—',
+      studentNameKm: cert.studentName?.km || cert.studentId?.fullNameKm || '',
+      courseTitle: cert.courseTitle?.en || cert.title?.en || '—',
+      issueDate: cert.issueDate || '',
+      status: cert.status || 'issued',
+      branchName: cert.branchId?.name?.en || '',
+    });
   } catch (err) {
     return next(err);
   }

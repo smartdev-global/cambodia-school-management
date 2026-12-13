@@ -281,9 +281,24 @@ export default function FinancePage() {
     style.textContent = `
       @page { size: A4 portrait; margin: 12mm; }
       @media print {
+        html, body {
+          background: #ffffff !important;
+          height: auto !important;
+          overflow: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
         body.printing-fin > *:not(#fin-direct-print-root) { display: none !important; }
         #fin-direct-print-root { display: block !important; width: 100% !important; }
-        #fin-direct-print-root * { visibility: visible !important; }
+        #fin-direct-print-root * {
+          visibility: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        #fin-direct-print-root > div > div {
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+        }
       }
     `;
     document.head.appendChild(style);

@@ -38,3 +38,6 @@ export { Promotion } from './Promotion.js';
 export { WorkConfirmation } from './WorkConfirmation.js';
 export { FinanceTransaction } from './FinanceTransaction.js';
 export { ClassTimetableSlot } from './ClassTimetableSlot.js';
+export { TuitionInvoice } from './TuitionInvoice.js';
+export { StudentScore } from './StudentScore.js';
+export { TeacherPayroll } from './TeacherPayroll.js';
