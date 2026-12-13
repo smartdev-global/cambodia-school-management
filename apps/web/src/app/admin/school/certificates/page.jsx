@@ -64,6 +64,9 @@ export default function CertificatesPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [branchFilter, setBranchFilter] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('admin_branch_id') || '' : ''
+  );
 
   const [form, setForm] = useState(INITIAL);
   const [signatoryMode, setSignatoryMode] = useState('custom'); // 'branch' | 'custom'
@@ -74,6 +77,12 @@ export default function CertificatesPage() {
   const [previewCert, setPreviewCert] = useState(null);
   const [downloading, setDownloading] = useState(false);
 
+  useEffect(() => {
+    const onBranch = (e) => setBranchFilter(e.detail || '');
+    window.addEventListener('admin-branch-change', onBranch);
+    return () => window.removeEventListener('admin-branch-change', onBranch);
+  }, []);
+
   const load = async () => {
     setLoading(true);
     setErrorMsg('');
@@ -81,10 +90,13 @@ export default function CertificatesPage() {
       const qs = new URLSearchParams({ limit: '100' });
       if (search.trim()) qs.set('search', search.trim());
       if (typeFilter) qs.set('type', typeFilter);
+      if (branchFilter) qs.set('branchId', branchFilter);
+      const stQs = new URLSearchParams({ limit: '200' });
+      if (branchFilter) stQs.set('branchId', branchFilter);
       const [cRes, tRes, sRes, bRes, oRes] = await Promise.all([
         adminFetch(`/admin/school/certificates?${qs.toString()}`),
         adminFetch('/admin/school/certificate-templates?isActive=true&limit=50'),
-        adminFetch('/admin/school/students?limit=200'),
+        adminFetch(`/admin/school/students?${stQs.toString()}`),
         adminFetch('/admin/school/branches?limit=100'),
         adminFetch('/admin/school/academics/options'),
       ]);
@@ -110,7 +122,7 @@ export default function CertificatesPage() {
 
   useEffect(() => {
     load();
-  }, [typeFilter]);
+  }, [typeFilter, branchFilter]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || templates.length === 0) return;

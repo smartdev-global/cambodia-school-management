@@ -389,9 +389,11 @@ export function EventDetailView({ event }) {
                 <input
                   required
                   type="tel"
+                  inputMode="tel"
+                  maxLength={13}
                   placeholder={lang === 'km' ? 'លេខទូរស័ព្ទ (012...) *' : 'Phone Number (012...) *'}
                   value={rsvpForm.phone}
-                  onChange={(e) => setRsvpForm({ ...rsvpForm, phone: e.target.value })}
+                  onChange={(e) => setRsvpForm({ ...rsvpForm, phone: e.target.value.replace(/[^\d+]/g, '').slice(0, e.target.value.trim().startsWith('+') ? 13 : 10) })}
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
                 <input

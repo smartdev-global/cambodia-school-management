@@ -14,6 +14,8 @@ import {
   CheckSquare,
   Square,
   Sparkles,
+  History,
+  RefreshCw,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
@@ -28,7 +30,7 @@ import {
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
-import { isValidPhone } from '@/lib/validators';
+import { isValidPhone, sanitizeCambodiaPhone } from '@/lib/validators';
 import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
 
 const INITIAL = {
@@ -122,6 +124,19 @@ export default function StudentsManagementPage() {
   const [bulkForm, setBulkForm] = useState(INITIAL_BULK);
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  const [sessionStats, setSessionStats] = useState({});
+  const [sessionFilter, setSessionFilter] = useState('');
+  const [newCourseTarget, setNewCourseTarget] = useState(null);
+  const [newCourseForm, setNewCourseForm] = useState({
+    subjectIds: [],
+    gradeId: '',
+    classroomId: '',
+    startDate: new Date().toISOString().slice(0, 10),
+    note: '',
+  });
+  const [newCourseSaving, setNewCourseSaving] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState(null);
+
   const loadOptions = async () => {
     try {
       const [res, brRes] = await Promise.all([
@@ -163,8 +178,14 @@ export default function StudentsManagementPage() {
       if (gradeFilter) qs.set('gradeId', gradeFilter);
       if (shiftFilter) qs.set('shiftId', shiftFilter);
       if (classroomFilter) qs.set('classroomId', classroomFilter);
-      const res = await adminFetch(`/admin/school/students?${qs.toString()}`);
+      const statsQs = new URLSearchParams();
+      if (branchFilter) statsQs.set('branchId', branchFilter);
+      const [res, statsRes] = await Promise.all([
+        adminFetch(`/admin/school/students?${qs.toString()}`),
+        adminFetch(`/admin/school/students/session-stats?${statsQs.toString()}`).catch(() => ({ data: {} })),
+      ]);
       setStudents(res.data || []);
+      setSessionStats(statsRes?.data || {});
       setMeta(res.meta || null);
       setSelectedIds([]);
     } catch (err) {
@@ -535,7 +556,7 @@ export default function StudentsManagementPage() {
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Guardian Phone <span className="text-rose-500">*</span></label>
-            <input required placeholder="e.g. 012 345 678" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} className={inputCls(showErrors && !isValidPhone(form.guardianPhone))} />
+            <input required type="tel" inputMode="tel" maxLength={13} placeholder="e.g. 012345678" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: sanitizeCambodiaPhone(e.target.value) })} className={inputCls(showErrors && !isValidPhone(form.guardianPhone))} />
             {showErrors && !isValidPhone(form.guardianPhone) && (
               <p className="text-[11px] text-rose-600 mt-1">Valid phone number required (e.g. 012 345 678)</p>
             )}
@@ -645,6 +666,28 @@ export default function StudentsManagementPage() {
                 <option value="unpaid">Unpaid</option>
               </select>
             </div>
+            {/* Session Alert Legend & Filter */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-emerald-800">
+                  <span className="w-3 h-3 rounded bg-emerald-200 border border-emerald-400" />
+                  Last 2 Sessions (Green)
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-rose-800">
+                  <span className="w-3 h-3 rounded bg-rose-200 border border-rose-400" />
+                  Completed Sessions (Red)
+                </span>
+              </div>
+              <select
+                value={sessionFilter}
+                onChange={(e) => setSessionFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+              >
+                <option value="">All Sessions</option>
+                <option value="warning_green">Last 2 Sessions (Green)</option>
+                <option value="completed_red">Completed (Red)</option>
+              </select>
+            </div>
           </div>
 
           {selectedIds.length > 0 && (
@@ -697,16 +740,32 @@ export default function StudentsManagementPage() {
                     <td colSpan={6} className="p-4"><EmptyState title="No students found" message="Try adjusting your filters or enroll a student." /></td>
                   </tr>
                 ) : (
-                  students.map((s) => {
+                  students
+                    .filter((s) => {
+                      if (!sessionFilter) return true;
+                      const st = sessionStats[s._id];
+                      return st?.alertStatus === sessionFilter;
+                    })
+                    .map((s) => {
                     const isSelected = selectedIds.includes(s._id);
                     const gradeLabel = s.gradeId?.name?.en || s.gradeLevel || '—';
                     const roomLabel = s.classroomId?.name?.en || s.classroom || '';
                     const shiftLabel = s.shiftId?.name?.en || (s.studyShift || '').replace(/_/g, ' ') || '—';
                     const yearLabel = s.academicYearId?.code || s.academicYear || '';
                     const subjectCount = (s.subjectIds || []).length;
+                    const sStat = sessionStats[s._id] || { totalSessions: 0, usedSessions: 0, remainingSessions: null, alertStatus: 'normal' };
+                    const historyCount = (s.courseHistory || []).length;
+                    const rowColor =
+                      sStat.alertStatus === 'completed_red'
+                        ? 'bg-rose-50 hover:bg-rose-100/80'
+                        : sStat.alertStatus === 'warning_green'
+                        ? 'bg-emerald-50 hover:bg-emerald-100/80'
+                        : isSelected
+                        ? 'bg-blue-50/40 hover:bg-slate-50/70'
+                        : 'hover:bg-slate-50/70';
 
                     return (
-                      <tr key={s._id} className={`virtual-row hover:bg-slate-50/70 transition ${isSelected ? 'bg-blue-50/40' : ''}`}>
+                      <tr key={s._id} className={`virtual-row transition ${rowColor}`}>
                         <td className="py-3 px-3 text-center">
                           <button type="button" onClick={() => toggleSelectOne(s._id)} className="text-slate-500 hover:text-slate-800 align-middle">
                             {isSelected ? <CheckSquare className="w-4 h-4 text-[#0a2558]" /> : <Square className="w-4 h-4" />}
@@ -750,8 +809,24 @@ export default function StudentsManagementPage() {
                             </span>
                           )}
                           {subjectCount > 0 && (
-                            <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                            <span className="mt-1 mr-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-[#0a2558] text-[10px] font-semibold">
                               <BookOpen className="w-2.5 h-2.5" /> {subjectCount} subject{subjectCount > 1 ? 's' : ''}
+                            </span>
+                          )}
+                          {sStat.totalSessions > 0 && (
+                            <span
+                              className={`mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                                sStat.alertStatus === 'completed_red'
+                                  ? 'bg-rose-200/80 text-rose-900'
+                                  : sStat.alertStatus === 'warning_green'
+                                  ? 'bg-emerald-200/80 text-emerald-900'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                              title={`Used ${sStat.usedSessions} of ${sStat.totalSessions} sessions`}
+                            >
+                              {sStat.alertStatus === 'completed_red'
+                                ? `Completed (${sStat.usedSessions}/${sStat.totalSessions})`
+                                : `${sStat.remainingSessions} left (${sStat.usedSessions}/${sStat.totalSessions})`}
                             </span>
                           )}
                         </td>
@@ -771,7 +846,37 @@ export default function StudentsManagementPage() {
                           </div>
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="Assign New Course (archives old course to history)"
+                              onClick={() => {
+                                setNewCourseTarget(s);
+                                setNewCourseForm({
+                                  subjectIds: [],
+                                  gradeId: idOf(s.gradeId),
+                                  classroomId: idOf(s.classroomId),
+                                  startDate: new Date().toISOString().slice(0, 10),
+                                  note: '',
+                                });
+                              }}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-700 transition cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title={`Course History (${historyCount})`}
+                              onClick={() => setHistoryTarget(s)}
+                              className="relative w-8 h-8 inline-flex items-center justify-center rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#0a2558] transition cursor-pointer"
+                            >
+                              <History className="w-3.5 h-3.5" />
+                              {historyCount > 0 && (
+                                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0a2558] text-white text-[9px] font-bold flex items-center justify-center">
+                                  {historyCount}
+                                </span>
+                              )}
+                            </button>
                             <button
                               type="button"
                               title="Edit student"
@@ -915,6 +1020,177 @@ export default function StudentsManagementPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Assign New Course / Subject Modal (archives old course to history) */}
+      {newCourseTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (newCourseForm.subjectIds.length === 0) {
+                toast.error('Please select at least one new subject/course');
+                return;
+              }
+              setNewCourseSaving(true);
+              try {
+                await adminFetch(`/admin/school/students/${newCourseTarget._id}/new-course`, {
+                  method: 'POST',
+                  body: JSON.stringify(newCourseForm),
+                });
+                toast.success('New course assigned & old course archived to history!');
+                setNewCourseTarget(null);
+                load();
+              } catch (err) {
+                toast.error(err.message);
+              } finally {
+                setNewCourseSaving(false);
+              }
+            }}
+            className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#0a2558]">Assign New Course / Subject</h3>
+                <p className="text-[11px] text-slate-500">{newCourseTarget.fullNameEn} ({newCourseTarget.studentCode})</p>
+              </div>
+              <button type="button" onClick={() => setNewCourseTarget(null)} className="p-1 rounded hover:bg-slate-100">
+                <X className="w-4 h-4 text-slate-500" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+              <div className="font-bold text-amber-900">Old Course (will be saved to History)</div>
+              <div className="text-amber-800">
+                {(newCourseTarget.subjectIds || []).length > 0
+                  ? newCourseTarget.subjectIds.map((sb) => sb?.code || sb?.name?.en || sb).join(', ')
+                  : 'No assigned subjects'}
+                {sessionStats[newCourseTarget._id]?.totalSessions > 0
+                  ? ` • ${sessionStats[newCourseTarget._id].usedSessions}/${sessionStats[newCourseTarget._id].totalSessions} sessions used`
+                  : ''}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                Select New Subject(s) / Course(s) * ({newCourseForm.subjectIds.length} selected)
+              </label>
+              <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2.5 border border-slate-200 rounded-xl bg-slate-50/50">
+                {options.subjects.map((sb) => {
+                  const checked = newCourseForm.subjectIds.includes(sb._id);
+                  return (
+                    <button
+                      key={sb._id}
+                      type="button"
+                      onClick={() => {
+                        setNewCourseForm((prev) => ({
+                          ...prev,
+                          subjectIds: checked
+                            ? prev.subjectIds.filter((id) => id !== sb._id)
+                            : [...prev.subjectIds, sb._id],
+                        }));
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                        checked
+                          ? 'bg-[#0a2558] text-white border-[#0a2558]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      {sb.name?.en || sb.code} ({sb.totalSessions || 0} sessions)
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Start Date (resets sessions)</label>
+                <input
+                  type="date"
+                  value={newCourseForm.startDate}
+                  onChange={(e) => setNewCourseForm({ ...newCourseForm, startDate: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Classroom (Optional)</label>
+                <select
+                  value={newCourseForm.classroomId}
+                  onChange={(e) => setNewCourseForm({ ...newCourseForm, classroomId: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="">Keep current</option>
+                  {options.classrooms.map((r) => (
+                    <option key={r._id} value={r._id}>{r.name?.en || r.code}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Note (Optional)</label>
+              <input
+                value={newCourseForm.note}
+                onChange={(e) => setNewCourseForm({ ...newCourseForm, note: e.target.value })}
+                placeholder="e.g. Completed Level 1, promoted to Level 2"
+                className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onClick={() => setNewCourseTarget(null)} className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                Cancel
+              </button>
+              <button type="submit" disabled={newCourseSaving} className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-60">
+                {newCourseSaving ? 'Saving...' : 'Archive Old & Start New Course'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Course History Modal */}
+      {historyTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#0a2558]">Course &amp; Subject History</h3>
+                <p className="text-[11px] text-slate-500">{historyTarget.fullNameEn} ({historyTarget.studentCode})</p>
+              </div>
+              <button type="button" onClick={() => setHistoryTarget(null)} className="p-1 rounded hover:bg-slate-100">
+                <X className="w-4 h-4 text-slate-500" />
+              </button>
+            </div>
+
+            {(historyTarget.courseHistory || []).length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No previous courses archived yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5 max-h-80 overflow-y-auto">
+                {[...(historyTarget.courseHistory || [])].reverse().map((h, i) => (
+                  <div key={i} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#0a2558]">
+                        {(h.subjects || []).map((sb) => sb.nameEn || sb.code).join(', ') || 'Previous Course'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">
+                        {h.usedSessions || 0} / {h.totalSessions || 0} sessions
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {h.gradeLabel ? `${h.gradeLabel} • ` : ''}
+                      {h.startedAt ? `${h.startedAt} → ` : 'Ended '}{h.endedAt || String(h.archivedAt || '').slice(0, 10)}
+                    </div>
+                    {h.note && <div className="text-[11px] text-slate-700 italic">{h.note}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

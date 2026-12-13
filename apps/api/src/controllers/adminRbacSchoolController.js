@@ -116,14 +116,19 @@ export const teacherCrud = createCrudHandlers({
   resourceName: 'teacher',
   searchFields: ['staffCode', 'fullName.en', 'fullName.km', 'department'],
   defaultSort: { displayOrder: 1, createdAt: -1 },
+  populate: [
+    { path: 'branchId', match: { deletedAt: null }, select: 'code name isMain' },
+  ],
   beforeCreate: async (payload) => {
     if (payload.email && !isValidEmail(payload.email)) throw badRequest('Please enter a valid teacher email address');
     if (payload.phone && !isValidPhone(payload.phone)) throw badRequest('Please enter a valid teacher phone number');
+    if (!payload.branchId) payload.branchId = null;
     return payload;
   },
   beforeUpdate: async (payload) => {
     if (payload.email && !isValidEmail(payload.email)) throw badRequest('Please enter a valid teacher email address');
     if (payload.phone && !isValidPhone(payload.phone)) throw badRequest('Please enter a valid teacher phone number');
+    if (payload.branchId === '') payload.branchId = null;
     return payload;
   },
 });

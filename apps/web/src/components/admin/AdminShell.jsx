@@ -61,6 +61,8 @@ import {
   Receipt,
   Award as GradeIcon,
   Banknote,
+  ArrowRightLeft,
+  Bell,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -88,6 +90,7 @@ const SIDEBAR_MENUS = [
       { label: 'Admissions & Inquiries', labelKm: 'ពាក្យស្នើសុំ និងសំណើ', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage', badgeKey: 'newInquiries' },
       { label: 'Students', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: Users, perm: 'school.students.manage' },
       { label: 'Student Cards', labelKm: 'កាតសិស្ស', href: '/admin/school/student-cards', icon: IdCard, perm: 'school.students.manage' },
+      { label: 'Shift Transfers', labelKm: 'ផ្ទេរវេនសិក្សា', href: '/admin/school/shift-transfers', icon: ArrowRightLeft, perm: 'school.students.manage' },
       { label: 'Student Attendance', labelKm: 'វត្តមានសិស្ស', href: '/admin/school/attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
       { label: 'Grades & Report Cards', labelKm: 'ពិន្ទុ និងប័ណ្ណរបាយការណ៍', href: '/admin/school/grades', icon: ClipboardList, perm: 'school.grades.manage' },
       { label: 'Class Timetable', labelKm: 'កាលវិភាគសិក្សា', href: '/admin/school/timetable', icon: CalendarClock, perm: 'school.timetable.manage' },
@@ -189,6 +192,8 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(() => findActiveParentId(pathname));
   const [newInquiriesCount, setNewInquiriesCount] = useState(0);
+  const [recentInquiries, setRecentInquiries] = useState([]);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [newCareersCount, setNewCareersCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -235,21 +240,28 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
 
   useEffect(() => {
     if (!user) return;
-    if (hasPermission('website.inquiries.manage')) {
-      adminFetch('/admin/website/inquiries?status=new&limit=1')
-        .then((res) => {
-          const total = res.meta?.total ?? (res.data?.length || 0);
-          setNewInquiriesCount(total);
-        })
-        .catch(() => {});
-    }
-    if (hasPermission('school.careers.manage')) {
-      adminFetch('/admin/school/careers/overview')
-        .then((res) => {
-          setNewCareersCount(res.data?.newApplications || 0);
-        })
-        .catch(() => {});
-    }
+    const fetchNotifs = () => {
+      if (hasPermission('website.inquiries.manage')) {
+        adminFetch('/admin/website/inquiries?status=new&limit=8')
+          .then((res) => {
+            const list = res.data || [];
+            const total = res.meta?.total ?? list.length;
+            setNewInquiriesCount(total);
+            setRecentInquiries(list);
+          })
+          .catch(() => {});
+      }
+      if (hasPermission('school.careers.manage')) {
+        adminFetch('/admin/school/careers/overview')
+          .then((res) => {
+            setNewCareersCount(res.data?.newApplications || 0);
+          })
+          .catch(() => {});
+      }
+    };
+    fetchNotifs();
+    const timer = setInterval(fetchNotifs, 30000);
+    return () => clearInterval(timer);
   }, [user]);
 
   useEffect(() => {
@@ -743,7 +755,88 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               Public Website <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </Link>
             <LanguageSwitcher variant="light" className="h-9" />
-            <div className="relative hidden md:block pl-2 border-l border-slate-200">
+            {hasPermission('website.inquiries.manage') && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  title="New Student Registrations from Website"
+                  className="relative h-9 w-9 rounded-xl bg-blue-50/80 hover:bg-blue-100 text-[#1d6ef5] inline-flex items-center justify-center transition cursor-pointer"
+                >
+                  <Bell className="w-[18px] h-[18px]" />
+                  {newInquiriesCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                      {newInquiriesCount > 99 ? '99+' : newInquiriesCount}
+                    </span>
+                  )}
+                </button>
+
+                <AnimatePresence>
+                  {notifOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50"
+                      >
+                        <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-[#0a2558]">
+                            Website Registrations
+                          </span>
+                          {newInquiriesCount > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                              {newInquiriesCount} new
+                            </span>
+                          )}
+                        </div>
+                        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                          {recentInquiries.length === 0 ? (
+                            <div className="px-4 py-6 text-center text-xs text-slate-500">
+                              No new student registrations right now.
+                            </div>
+                          ) : (
+                            recentInquiries.map((inq) => (
+                              <Link
+                                key={inq._id}
+                                href="/admin/website/inquiries"
+                                onClick={() => setNotifOpen(false)}
+                                className="block px-4 py-3 hover:bg-blue-50/50 transition"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-slate-900 truncate">
+                                      {inq.studentName || inq.fullName || inq.name || 'New Registration'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                      {inq.phone || inq.email || '—'}
+                                      {inq.gradeApplying ? ` • ${inq.gradeApplying}` : ''}
+                                    </div>
+                                  </div>
+                                  <span className="shrink-0 px-1.5 py-0.5 rounded bg-blue-50 text-[#1d6ef5] text-[9.5px] font-bold uppercase">
+                                    {inq.type === 'enrollment' || inq.isEnrollment ? 'Student' : 'Inquiry'}
+                                  </span>
+                                </div>
+                              </Link>
+                            ))
+                          )}
+                        </div>
+                        <Link
+                          href="/admin/website/inquiries"
+                          onClick={() => setNotifOpen(false)}
+                          className="block px-4 py-2.5 text-center text-xs font-bold text-[#1d6ef5] bg-slate-50 border-t border-slate-100 hover:bg-blue-50 transition"
+                        >
+                          View All Registrations →
+                        </Link>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+            <div className="relative hidden md:block">
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}

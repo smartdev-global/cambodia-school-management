@@ -9,13 +9,14 @@ import { ConfirmModal, LoadingSkeleton, ErrorBanner, PaginationBar, EmptyState }
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useToast } from '@/context/ToastContext';
-import { isValidEmail, isValidPhone } from '@/lib/validators';
+import { isValidEmail, isValidPhone, sanitizeCambodiaPhone } from '@/lib/validators';
 
 const INITIAL = {
   staffCode: '',
   fullName: { km: '', en: '' },
   position: { km: '', en: '' },
   department: 'primary',
+  branchId: '',
   qualifications: { km: '', en: '' },
   bio: { km: '', en: '' },
   email: '',
@@ -27,6 +28,10 @@ const INITIAL = {
 export default function TeachersManagementPage() {
   const { toast } = useToast();
   const [teachers, setTeachers] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [branchFilter, setBranchFilter] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('admin_branch_id') || '' : ''
+  );
   const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
   const [loadingList, setLoadingList] = useState(true);
@@ -38,11 +43,25 @@ export default function TeachersManagementPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  useEffect(() => {
+    adminFetch('/admin/school/branches?limit=100')
+      .then((res) => setBranches(res.data || []))
+      .catch(() => {});
+    const onBranch = (e) => {
+      setBranchFilter(e.detail || '');
+      setPage(1);
+    };
+    window.addEventListener('admin-branch-change', onBranch);
+    return () => window.removeEventListener('admin-branch-change', onBranch);
+  }, []);
+
   const load = async () => {
     setLoadingList(true);
     setErrorMsg('');
     try {
-      const res = await adminFetch(`/admin/school/teachers?limit=20&page=${page}&search=${encodeURIComponent(debouncedSearch)}`);
+      const qs = new URLSearchParams({ limit: '20', page: String(page), search: debouncedSearch });
+      if (branchFilter) qs.set('branchId', branchFilter);
+      const res = await adminFetch(`/admin/school/teachers?${qs.toString()}`);
       setTeachers(res.data || []);
       setMeta(res.meta || null);
     } catch (err) {
@@ -51,7 +70,7 @@ export default function TeachersManagementPage() {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load(); }, [page, debouncedSearch]);
+  useEffect(() => { load(); }, [page, debouncedSearch, branchFilter]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -133,6 +152,21 @@ export default function TeachersManagementPage() {
               </select>
             </div>
           </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">School Branch</label>
+            <select
+              value={form.branchId || ''}
+              onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">-- All / Unassigned --</option>
+              {branches.map((b) => (
+                <option key={b._id} value={b._id}>
+                  {b.name?.en || b.code} {b.isMain ? '(Main)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
           <BilingualInput label="Full Name" required showError={showErrors} value={form.fullName} onChange={(fullName) => setForm({ ...form, fullName })} />
           <BilingualInput label="Position / Title" required showError={showErrors} value={form.position} onChange={(position) => setForm({ ...form, position })} />
           <BilingualInput label="Qualifications" value={form.qualifications} onChange={(qualifications) => setForm({ ...form, qualifications })} />
@@ -159,9 +193,11 @@ export default function TeachersManagementPage() {
               <label className="block text-xs font-semibold mb-1">Private Phone (HR)</label>
               <input
                 type="tel"
-                placeholder="012 345 678"
+                inputMode="tel"
+                maxLength={13}
+                placeholder="012345678"
                 value={form.phone || ''}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => setForm({ ...form, phone: sanitizeCambodiaPhone(e.target.value) })}
                 className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
                   showErrors && form.phone?.trim() && !isValidPhone(form.phone)
                     ? 'border-rose-500 focus:ring-rose-200'
@@ -231,7 +267,14 @@ export default function TeachersManagementPage() {
                   <div className="font-semibold text-sm text-slate-900 truncate">
                     {t.fullName?.en} <span className="text-xs text-slate-400">({t.staffCode})</span>
                   </div>
-                  <div className="text-xs text-slate-500 truncate">{t.position?.en} • {t.department}</div>
+                  <div className="text-xs text-slate-500 truncate flex flex-wrap items-center gap-1.5 mt-0.5">
+                    <span>{t.position?.en} • {t.department}</span>
+                    {t.branchId?.name?.en && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-[#0a2558] text-[10px] font-bold">
+                        {t.branchId.name.en}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
@@ -252,8 +295,11 @@ export default function TeachersManagementPage() {
                       fullName: t.fullName || { km: '', en: '' },
                       position: t.position || { km: '', en: '' },
                       department: t.department || 'primary',
+                      branchId: t.branchId?._id || t.branchId || '',
                       qualifications: t.qualifications || { km: '', en: '' },
                       bio: t.bio || { km: '', en: '' },
+                      email: t.email || '',
+                      phone: t.phone || '',
                       photoUrl: t.photoUrl || '',
                       isPublicApproved: Boolean(t.isPublicApproved),
                     });

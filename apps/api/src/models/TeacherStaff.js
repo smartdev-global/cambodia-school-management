@@ -12,6 +12,7 @@ const teacherStaffSchema = new mongoose.Schema(
       default: 'primary',
       index: true,
     },
+    branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolBranch', default: null, index: true },
     bio: bilingualString(false),
     qualifications: bilingualString(false),
     photoUrl: { type: String, default: '' },

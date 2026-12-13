@@ -96,6 +96,8 @@ import {
   getClassroomStudents,
   assignStudentAcademics,
   bulkAssignStudentsAcademics,
+  getStudentSessionStats,
+  replaceStudentCourse,
 } from '../../controllers/adminAcademicsController.js';
 import {
   branchCrud,
@@ -137,6 +139,13 @@ import {
   markPayrollPaid,
   deletePayroll,
 } from '../../controllers/adminBillingErpController.js';
+import {
+  listShiftTransfers,
+  createShiftTransfer,
+  approveShiftTransfer,
+  rejectShiftTransfer,
+  deleteShiftTransfer,
+} from '../../controllers/adminShiftTransferController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -259,6 +268,8 @@ router.patch('/school/teachers/:id/public-approval', requirePermission('school.t
 router.delete('/school/teachers/:id', requirePermission('school.teachers.manage'), teacherCrud.remove);
 
 // School Management: Private Students
+router.get('/school/students/session-stats', requirePermission('school.students.manage'), getStudentSessionStats);
+router.post('/school/students/:id/new-course', requirePermission('school.students.manage'), replaceStudentCourse);
 router.get('/school/students', requirePermission('school.students.manage'), studentCrud.list);
 router.post('/school/students', requirePermission('school.students.manage'), studentCrud.create);
 router.post('/school/students/bulk-assign', requirePermission('school.students.manage'), bulkAssignStudentsAcademics);
@@ -390,6 +401,13 @@ router.post('/school/payroll/generate', requirePermission('school.payroll.manage
 router.post('/school/payroll/:id/pay', requirePermission('school.payroll.manage'), markPayrollPaid);
 router.put('/school/payroll/:id', requirePermission('school.payroll.manage'), updatePayroll);
 router.delete('/school/payroll/:id', requirePermission('school.payroll.manage'), deletePayroll);
+
+// School ERP: Student Shift / Time Transfers
+router.get('/school/shift-transfers', requirePermission('school.students.manage'), listShiftTransfers);
+router.post('/school/shift-transfers', requirePermission('school.students.manage'), createShiftTransfer);
+router.post('/school/shift-transfers/:id/apply', requirePermission('school.students.manage'), approveShiftTransfer);
+router.post('/school/shift-transfers/:id/reject', requirePermission('school.students.manage'), rejectShiftTransfer);
+router.delete('/school/shift-transfers/:id', requirePermission('school.students.manage'), deleteShiftTransfer);
 
 // RBAC & Audit Logs
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);
