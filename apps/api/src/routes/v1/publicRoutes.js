@@ -13,6 +13,7 @@ import {
   getPublicGalleries,
   getPublicDocuments,
   getPublicBranches,
+  verifyPublicCertificate,
   getPublicGrades,
   getPublicTeachers,
   getPublicSeo,
@@ -61,6 +62,7 @@ router.get('/events/:slug', getPublicEventBySlug);
 router.get('/galleries', getPublicGalleries);
 router.get('/documents', getPublicDocuments);
 router.get('/branches', getPublicBranches);
+router.get('/certificates/verify', inquiryLimiter, verifyPublicCertificate);
 router.get('/grades', getPublicGrades);
 router.get('/teachers', getPublicTeachers);
 router.get('/seo', getPublicSeo);

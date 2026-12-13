@@ -181,8 +181,8 @@ export function CambodiaAddressPicker({
         streetDetail: d.streetEn || d.streetDetail || '',
         streetKm: d.streetKm || '',
         postalCode: d.postalCode || '',
-        countryEn: d.countryEn || 'Cambodia',
-        countryKm: d.countryKm || 'ព្រះរាជាណាចក្រកម្ពុជា',
+        // countryEn: d.countryEn || 'Cambodia',
+        // countryKm: d.countryKm || 'ព្រះរាជាណាចក្រកម្ពុជា',
         mapEmbedUrl: d.mapEmbedUrl || '',
       });
       toast.success('GPS coordinates converted to Cambodia address!');

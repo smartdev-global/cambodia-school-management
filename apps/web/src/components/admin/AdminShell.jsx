@@ -58,6 +58,9 @@ import {
   Wallet,
   CalendarClock,
   IdCard,
+  Receipt,
+  Award as GradeIcon,
+  Banknote,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -86,6 +89,7 @@ const SIDEBAR_MENUS = [
       { label: 'Students', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: Users, perm: 'school.students.manage' },
       { label: 'Student Cards', labelKm: 'កាតសិស្ស', href: '/admin/school/student-cards', icon: IdCard, perm: 'school.students.manage' },
       { label: 'Student Attendance', labelKm: 'វត្តមានសិស្ស', href: '/admin/school/attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
+      { label: 'Grades & Report Cards', labelKm: 'ពិន្ទុ និងប័ណ្ណរបាយការណ៍', href: '/admin/school/grades', icon: ClipboardList, perm: 'school.grades.manage' },
       { label: 'Class Timetable', labelKm: 'កាលវិភាគសិក្សា', href: '/admin/school/timetable', icon: CalendarClock, perm: 'school.timetable.manage' },
       { label: 'Academics Setup', labelKm: 'ការកំណត់សិក្សា', href: '/admin/school/academics', icon: BookOpen, perm: 'school.academics.manage' },
     ],
@@ -107,6 +111,7 @@ const SIDEBAR_MENUS = [
     icon: Briefcase,
     children: [
       { label: 'Teachers & Staff', labelKm: 'គ្រូបង្រៀន និងបុគ្គលិក', href: '/admin/school/teachers', icon: Users, perm: 'school.teachers.manage' },
+      { label: 'Payroll & Payslips', labelKm: 'បើកប្រាក់បៀវត្ស', href: '/admin/school/payroll', icon: Banknote, perm: 'school.payroll.manage' },
       { label: 'Work Confirmation', labelKm: 'លិខិតបញ្ជាក់ការងារ', href: '/admin/school/work-confirmations', icon: FileCheck2, perm: 'school.work_confirmations.manage' },
       { label: 'Careers & Hiring', labelKm: 'ជ្រើសរើសបុគ្គលិក', href: '/admin/school/careers', icon: Briefcase, perm: 'school.careers.manage', badgeKey: 'newCareerApplications' },
     ],
@@ -117,6 +122,7 @@ const SIDEBAR_MENUS = [
     labelKm: 'ហិរញ្ញវត្ថុ និងសាខា',
     icon: Wallet,
     children: [
+      { label: 'Tuition Invoices', labelKm: 'វិក្កយបត្រសិក្សា', href: '/admin/school/invoices', icon: Receipt, perm: 'school.invoices.manage' },
       { label: 'Income & Expense', labelKm: 'ចំណូល និងចំណាយ', href: '/admin/school/finance', icon: Wallet, perm: 'school.finance.manage' },
       { label: 'Promotions & Discounts', labelKm: 'ប្រូម៉ូសិន និងបញ្ចុះតម្លៃ', href: '/admin/school/promotions', icon: Tag, perm: 'school.promotions.manage' },
       { label: 'School Branches', labelKm: 'សាខាសាលា', href: '/admin/school/branches', icon: Building2, perm: 'school.branches.manage' },

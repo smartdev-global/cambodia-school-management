@@ -223,7 +223,15 @@ export default function WorkConfirmationsPage() {
 
     const portal = document.createElement('div');
     portal.id = 'wc-direct-print-root';
-    portal.appendChild(src.cloneNode(true));
+    const clone = src.cloneNode(true);
+    clone.style.width = '297mm';
+    clone.style.height = '210mm';
+    clone.style.maxWidth = '297mm';
+    clone.style.maxHeight = '210mm';
+    clone.style.margin = '0';
+    clone.style.borderRadius = '0';
+    clone.style.boxShadow = 'none';
+    portal.appendChild(clone);
     document.body.appendChild(portal);
 
     const style = document.createElement('style');
@@ -242,10 +250,22 @@ export default function WorkConfirmationsPage() {
           print-color-adjust: exact !important;
         }
         body.printing-wc > *:not(#wc-direct-print-root) { display: none !important; }
-        #wc-direct-print-root { display: block !important; width: 297mm !important; height: 210mm !important; overflow: hidden !important; }
+        #wc-direct-print-root {
+          display: block !important;
+          position: static !important;
+          width: 297mm !important;
+          height: 210mm !important;
+          overflow: hidden !important;
+        }
         #wc-direct-print-root .print-wc-letter,
-        #wc-direct-print-root .print-wc-letter * { visibility: visible !important; }
+        #wc-direct-print-root .print-wc-letter * {
+          visibility: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
         #wc-direct-print-root .print-wc-letter {
+          position: relative !important;
+          inset: auto !important;
           width: 297mm !important;
           height: 210mm !important;
           max-width: 297mm !important;
@@ -253,6 +273,9 @@ export default function WorkConfirmationsPage() {
           box-shadow: none !important;
           border: none !important;
           margin: 0 !important;
+          overflow: hidden !important;
+          page-break-after: avoid !important;
+          break-after: avoid !important;
         }
       }
     `;

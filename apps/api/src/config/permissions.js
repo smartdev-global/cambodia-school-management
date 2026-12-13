@@ -29,6 +29,9 @@ export const PERMISSIONS = [
   'school.work_confirmations.manage',
   'school.finance.manage',
   'school.timetable.manage',
+  'school.invoices.manage',
+  'school.grades.manage',
+  'school.payroll.manage',
   'rbac.manage',
 ];
 

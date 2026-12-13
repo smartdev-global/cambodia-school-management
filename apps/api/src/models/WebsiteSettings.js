@@ -10,6 +10,8 @@ const websiteSettingsSchema = new mongoose.Schema(
     faviconUrl: { type: String, default: '' },
     email: { type: String, default: '' },
     phone: { type: String, default: '' },
+    vattin: { type: String, trim: true, default: '' },
+    directorName: { type: String, trim: true, default: '' },
     address: bilingualString(false),
     cambodiaAddress: {
       gpsCoords: { type: String, default: '' },

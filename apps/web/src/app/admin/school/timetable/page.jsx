@@ -183,6 +183,69 @@ export default function ClassTimetablePage() {
     return map;
   }, [slots]);
 
+  const handlePrintTimetable = () => {
+    const src = document.getElementById('timetable-printable');
+    if (!src) {
+      window.print();
+      return;
+    }
+    document.getElementById('tt-direct-print-root')?.remove();
+    document.getElementById('tt-print-style')?.remove();
+
+    const portal = document.createElement('div');
+    portal.id = 'tt-direct-print-root';
+
+    const header = document.createElement('div');
+    header.style.cssText = 'margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #0a2558;display:flex;justify-content:space-between;align-items:flex-end;';
+    const activeFilters = [
+      classroomFilter ? `Classroom: ${options.classrooms.find((r) => r._id === classroomFilter)?.name?.en || ''}` : '',
+      teacherFilter ? `Teacher: ${options.teachers.find((t) => t._id === teacherFilter)?.fullName?.en || ''}` : '',
+      shiftFilter ? `Shift: ${options.shifts.find((s) => s._id === shiftFilter)?.name?.en || ''}` : '',
+      branchFilter ? `Branch: ${branches.find((b) => b._id === branchFilter)?.name?.en || ''}` : '',
+    ].filter(Boolean).join(' • ') || 'All Classes';
+    header.innerHTML = `
+      <div>
+        <div style="font-size:18px;font-weight:900;color:#0a2558;">Class Timetable</div>
+        <div style="font-size:11px;color:#475569;margin-top:2px;">${activeFilters}</div>
+      </div>
+      <div style="font-size:10px;color:#64748b;">Printed ${new Date().toLocaleDateString()}</div>
+    `;
+    portal.appendChild(header);
+    portal.appendChild(src.cloneNode(true));
+    document.body.appendChild(portal);
+
+    const style = document.createElement('style');
+    style.id = 'tt-print-style';
+    style.textContent = `
+      @page { size: A4 landscape; margin: 10mm; }
+      @media print {
+        html, body {
+          background: #ffffff !important;
+          height: auto !important;
+          overflow: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        body.printing-tt > *:not(#tt-direct-print-root) { display: none !important; }
+        #tt-direct-print-root { display: block !important; width: 100% !important; }
+        #tt-direct-print-root * { visibility: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        #tt-direct-print-root .print\\:hidden { display: none !important; }
+        #tt-direct-print-root .grid { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 10px !important; }
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.classList.add('printing-tt');
+
+    const cleanup = () => {
+      document.body.classList.remove('printing-tt');
+      portal.remove();
+      style.remove();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(() => window.print(), 80);
+  };
+
   return (
     <AdminShell
       title="Class Timetable"
@@ -207,8 +270,8 @@ export default function ClassTimetablePage() {
           </div>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+            onClick={handlePrintTimetable}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" /> Print
           </button>
@@ -333,7 +396,7 @@ export default function ClassTimetablePage() {
         </form>
 
         {/* Timetable Display */}
-        <div className="lg:col-span-3">
+        <div id="timetable-printable" className="lg:col-span-3">
           {loading ? (
             <div className="bg-white rounded-xl border border-slate-200 p-6">
               <LoadingSkeleton rows={5} />
