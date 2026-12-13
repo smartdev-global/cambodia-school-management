@@ -632,6 +632,15 @@ export default function StudentAttendancePage() {
                     GPS Verified • Must be within {posterData.gpsRadiusMeters}m of campus
                   </div>
 
+                  {(posterData.address?.en || posterData.gpsCoords) && (
+                    <div className="text-[11px] text-slate-600 max-w-md mx-auto leading-snug space-y-0.5">
+                      {posterData.address?.en && <div>{posterData.address.en}</div>}
+                      {posterData.gpsCoords && (
+                        <div className="font-mono text-[10px] text-slate-500">GPS: {posterData.gpsCoords}</div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="text-xs text-slate-700 space-y-1 max-w-sm mx-auto text-left bg-slate-50 rounded-xl p-3.5 border border-slate-200">
                     <div className="font-extrabold text-[#0a2558] mb-1">How Students Check In:</div>
                     <div>1. Open your phone camera &amp; scan this QR code.</div>

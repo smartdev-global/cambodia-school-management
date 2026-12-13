@@ -432,6 +432,15 @@ export default function TeacherAttendancePage() {
                     GPS Verified • Must be within {posterData.gpsRadiusMeters}m of campus
                   </div>
 
+                  {(posterData.address?.en || posterData.gpsCoords) && (
+                    <div className="text-[11px] text-slate-600 max-w-md mx-auto leading-snug space-y-0.5">
+                      {posterData.address?.en && <div>{posterData.address.en}</div>}
+                      {posterData.gpsCoords && (
+                        <div className="font-mono text-[10px] text-slate-500">GPS: {posterData.gpsCoords}</div>
+                      )}
+                    </div>
+                  )}
+
                   {!posterData.gpsCoords && (
                     <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                       Tip: Set this branch&apos;s GPS coordinates in School Branches to enable strict geofence checking.
