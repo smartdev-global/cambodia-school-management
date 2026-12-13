@@ -73,7 +73,7 @@ export async function listInvoices(req, res, next) {
         .sort({ billingMonth: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate({ path: 'studentId', match: { deletedAt: null }, select: 'studentCode fullNameEn fullNameKm gradeLevel gradeId phone photoUrl' })
+        .populate({ path: 'studentId', select: 'studentCode fullNameEn fullNameKm gradeLevel gradeId phone photoUrl subjectIds tuitionFeeUsd finalTuitionFeeUsd discountAmountUsd deletedAt' })
         .populate({ path: 'branchId', match: { deletedAt: null }, select: 'code name phone email address logoUrl' })
         .populate({ path: 'gradeId', match: { deletedAt: null }, select: 'code name' })
         .populate({ path: 'promotionId', match: { deletedAt: null }, select: 'code name discountType discountValue' })
@@ -142,8 +142,12 @@ export async function createInvoice(req, res, next) {
     const cleanItems = Array.isArray(items) && items.length > 0
       ? items
           .filter((i) => i?.label?.trim() && Number(i.amountUsd) >= 0)
-          .map((i) => ({ label: i.label.trim(), amountUsd: roundMoney(i.amountUsd) }))
-      : [{ label: `Monthly Tuition (${safeMonth})`, amountUsd: roundMoney(student.finalTuitionFeeUsd || student.tuitionFeeUsd || 0) }];
+          .map((i) => ({
+            label: i.label.trim(),
+            feeType: ['monthly', 'course', 'semester', 'other'].includes(i.feeType) ? i.feeType : 'monthly',
+            amountUsd: roundMoney(i.amountUsd),
+          }))
+      : [{ label: `Monthly Tuition (${safeMonth})`, feeType: 'monthly', amountUsd: roundMoney(student.finalTuitionFeeUsd || student.tuitionFeeUsd || 0) }];
 
     const subtotalUsd = roundMoney(cleanItems.reduce((sum, i) => sum + i.amountUsd, 0));
     const safeDiscount = Math.min(roundMoney(discountUsd), subtotalUsd);
@@ -299,6 +303,15 @@ export async function recordInvoicePayment(req, res, next) {
     invoice.status = computeInvoiceStatus(invoice.totalUsd, invoice.paidUsd, invoice.dueDate, invoice.status);
     invoice.updatedBy = req.user?.id || null;
     await invoice.save();
+
+    // Auto-sync Student.tuitionStatus so Students table & Invoices never disagree
+    if (invoice.studentId?._id || invoice.studentId) {
+      const nextTuitionStatus = invoice.status === 'paid' ? 'paid' : invoice.paidUsd > 0 ? 'partial' : 'unpaid';
+      await Student.updateOne(
+        { _id: invoice.studentId?._id || invoice.studentId },
+        { $set: { tuitionStatus: nextTuitionStatus } }
+      );
+    }
 
     await logAudit(req, 'RECORD_PAYMENT', 'tuitionInvoice', invoice._id, {
       amountUsd,

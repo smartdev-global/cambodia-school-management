@@ -1,0 +1,34 @@
+import mongoose from 'mongoose';
+import { auditFields } from './_fields.js';
+
+const parentNotificationLogSchema = new mongoose.Schema(
+  {
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolBranch', default: null, index: true },
+    eventType: {
+      type: String,
+      enum: ['check_in', 'check_out', 'late', 'absent'],
+      required: true,
+      index: true,
+    },
+    channel: {
+      type: String,
+      enum: ['in_app', 'telegram', 'sms'],
+      default: 'in_app',
+    },
+    recipient: { type: String, trim: true, default: '' },
+    message: { type: String, required: true, trim: true },
+    status: {
+      type: String,
+      enum: ['logged', 'sent', 'failed'],
+      default: 'logged',
+      index: true,
+    },
+    sentAt: { type: Date, default: Date.now },
+    error: { type: String, trim: true, default: '' },
+    ...auditFields,
+  },
+  { timestamps: true }
+);
+
+export const ParentNotificationLog = mongoose.model('ParentNotificationLog', parentNotificationLogSchema);

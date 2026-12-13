@@ -71,8 +71,9 @@ export default function TuitionInvoicesPage() {
   const [createForm, setCreateForm] = useState({
     studentId: '',
     dueDate: `${new Date().toISOString().slice(0, 7)}-10`,
-    itemLabel: 'Monthly Tuition Fee',
-    amountUsd: 100,
+    itemLabel: '',
+    feeType: 'monthly',
+    amountUsd: 0,
     discountUsd: 0,
     notes: '',
   });
@@ -134,6 +135,23 @@ export default function TuitionInvoicesPage() {
 
   useEffect(() => { load(); }, [month, branchFilter, statusFilter, debouncedSearch]);
 
+  const computeStudentCoursePrice = (student, feeType) => {
+    if (!student) return { amount: 0, label: '' };
+    const subjects = (student.subjectIds || []).filter((s) => s && typeof s === 'object');
+    const sumFor = (key) => subjects.reduce((sum, sb) => sum + (Number(sb?.[key]) || 0), 0);
+    const label = subjects.length > 0
+      ? subjects.map((sb) => sb.name?.en || sb.code).join(', ')
+      : `Monthly Tuition (${month})`;
+
+    if (feeType === 'course' && sumFor('courseFeeUsd') > 0) return { amount: sumFor('courseFeeUsd'), label };
+    if (feeType === 'semester' && sumFor('semesterFeeUsd') > 0) return { amount: sumFor('semesterFeeUsd'), label };
+    if (feeType === 'monthly' && sumFor('monthlyFeeUsd') > 0) return { amount: sumFor('monthlyFeeUsd'), label };
+
+    // Fallback to student's saved tuition fee
+    const fallback = Number(student.finalTuitionFeeUsd || student.tuitionFeeUsd || 0);
+    return { amount: fallback, label };
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!createForm.studentId || Number(createForm.amountUsd) <= 0) {
@@ -148,7 +166,11 @@ export default function TuitionInvoicesPage() {
           studentId: createForm.studentId,
           billingMonth: month,
           dueDate: createForm.dueDate,
-          items: [{ label: createForm.itemLabel || 'Monthly Tuition Fee', amountUsd: Number(createForm.amountUsd) }],
+          items: [{
+            label: createForm.itemLabel || 'Monthly Tuition Fee',
+            feeType: createForm.feeType || 'monthly',
+            amountUsd: Number(createForm.amountUsd),
+          }],
           discountUsd: Number(createForm.discountUsd) || 0,
           notes: createForm.notes,
         }),
@@ -449,9 +471,45 @@ export default function TuitionInvoicesPage() {
             <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-[#0a2558]">New Tuition Invoice ({month})</h3><button type="button" onClick={() => setCreateOpen(false)}><X className="w-4 h-4 text-slate-400" /></button></div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Student *</label>
-              <select value={createForm.studentId} onChange={(e) => setCreateForm({ ...createForm, studentId: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white">
+              <select
+                value={createForm.studentId}
+                onChange={(e) => {
+                  const sid = e.target.value;
+                  const st = students.find((s) => s._id === sid);
+                  const { amount, label } = computeStudentCoursePrice(st, createForm.feeType);
+                  setCreateForm({
+                    ...createForm,
+                    studentId: sid,
+                    amountUsd: amount,
+                    itemLabel: label,
+                    discountUsd: Number(st?.discountAmountUsd || 0),
+                  });
+                }}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white"
+              >
                 <option value="">-- Select Student --</option>
                 {students.map((s) => <option key={s._id} value={s._id}>{s.fullNameEn} ({s.studentCode})</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Fee Type (maps to PDF column)</label>
+              <select
+                value={createForm.feeType}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  const st = students.find((s) => s._id === createForm.studentId);
+                  const { amount, label } = computeStudentCoursePrice(st, nextType);
+                  setCreateForm({
+                    ...createForm,
+                    feeType: nextType,
+                    ...(st ? { amountUsd: amount, itemLabel: label || createForm.itemLabel } : {}),
+                  });
+                }}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white font-semibold"
+              >
+                <option value="monthly">Monthly Fee (តម្លៃប្រចាំខែ)</option>
+                <option value="course">Course Fee (តម្លៃជាវគ្គ)</option>
+                <option value="semester">Semester Fee (តម្លៃប្រចាំឆមាស)</option>
               </select>
             </div>
             <div>

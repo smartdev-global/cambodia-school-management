@@ -151,7 +151,22 @@ import {
   saveBulkTeacherAttendance,
   getTeacherAttendanceReport,
   getOrUpdateBranchQrPoster,
+  resetStudentDevice,
+  resetTeacherDevice,
 } from '../../controllers/adminTeacherAttendanceController.js';
+import {
+  listEnrolledFaces,
+  enrollStudentFace,
+  deleteStudentFace,
+  scanFaceAttendance,
+  getFaceAttendanceAnalytics,
+  markUnscannedAbsentAndNotify,
+  listEnrolledTeacherFaces,
+  enrollTeacherFace,
+  deleteTeacherFace,
+  scanTeacherFaceAttendance,
+  getTeacherFaceAttendanceAnalytics,
+} from '../../controllers/adminFaceAttendanceController.js';
 
 const router = Router();
 router.use(authenticate);
@@ -420,6 +435,23 @@ router.get('/school/teacher-attendance/sheet', requireAnyPermission(['school.att
 router.post('/school/teacher-attendance/bulk', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), saveBulkTeacherAttendance);
 router.get('/school/teacher-attendance/report', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), getTeacherAttendanceReport);
 router.post('/school/branches/:id/qr-poster', requireAnyPermission(['school.branches.manage', 'school.attendance.manage', 'school.teachers.manage']), getOrUpdateBranchQrPoster);
+router.post('/school/students/:id/reset-device', requirePermission('school.students.manage'), resetStudentDevice);
+router.post('/school/teachers/:id/reset-device', requirePermission('school.teachers.manage'), resetTeacherDevice);
+
+// School ERP: AI Face Recognition Attendance (Students)
+router.get('/school/face-attendance/enrolled', requirePermission('school.attendance.manage'), listEnrolledFaces);
+router.post('/school/face-attendance/enroll', requirePermission('school.attendance.manage'), enrollStudentFace);
+router.delete('/school/face-attendance/enroll/:studentId', requirePermission('school.attendance.manage'), deleteStudentFace);
+router.post('/school/face-attendance/scan', requirePermission('school.attendance.manage'), scanFaceAttendance);
+router.get('/school/face-attendance/analytics', requirePermission('school.attendance.manage'), getFaceAttendanceAnalytics);
+router.post('/school/face-attendance/notify-absent', requirePermission('school.attendance.manage'), markUnscannedAbsentAndNotify);
+
+// School ERP: AI Face Recognition Attendance (Teachers / Staff)
+router.get('/school/face-attendance/teachers/enrolled', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), listEnrolledTeacherFaces);
+router.post('/school/face-attendance/teachers/enroll', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), enrollTeacherFace);
+router.delete('/school/face-attendance/teachers/enroll/:teacherId', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), deleteTeacherFace);
+router.post('/school/face-attendance/teachers/scan', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), scanTeacherFaceAttendance);
+router.get('/school/face-attendance/teachers/analytics', requireAnyPermission(['school.attendance.manage', 'school.teachers.manage']), getTeacherFaceAttendanceAnalytics);
 
 // RBAC & Audit Logs
 router.get('/rbac/permissions', requirePermission('rbac.manage'), listAllPermissions);

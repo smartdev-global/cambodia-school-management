@@ -160,7 +160,7 @@ export const studentCrud = createCrudHandlers({
     { path: 'gradeId', match: { deletedAt: null }, select: 'code name stage defaultTuitionFeeUsd' },
     { path: 'shiftId', match: { deletedAt: null }, select: 'code name startTime endTime' },
     { path: 'classroomId', match: { deletedAt: null }, select: 'code name roomNumber building capacity' },
-    { path: 'subjectIds', match: { deletedAt: null }, select: 'code name type hoursPerWeek' },
+    { path: 'subjectIds', match: { deletedAt: null }, select: 'code name type hoursPerWeek totalSessions monthlyFeeUsd courseFeeUsd semesterFeeUsd registrationFeeUsd' },
   ],
   beforeCreate: async (payload) => {
     if (!isValidPhone(payload.guardianPhone || '')) throw badRequest('Please enter a valid guardian phone number');

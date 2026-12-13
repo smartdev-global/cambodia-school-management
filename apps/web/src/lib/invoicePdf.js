@@ -257,12 +257,14 @@ export async function downloadInvoicePdf({
     ctx.font = `400 19px ${SERIF}`;
     ctx.fillText(String(idx + 1), colX[0] + cols[0] / 2, y + 34);
     if (item) {
+      const ft = item.feeType || 'monthly';
       ctx.textAlign = 'left';
       ctx.font = `500 19px ${KM}`;
       ctx.fillText(String(item.label || ''), colX[1] + 12, y + 34);
       ctx.textAlign = 'right';
       ctx.font = `700 19px ${SERIF}`;
-      ctx.fillText(fmtMoney(item.amountUsd), colX[3] - 12, y + 34);
+      const colRight = ft === 'course' ? colX[4] - 12 : ft === 'semester' ? colX[5] - 12 : colX[3] - 12;
+      ctx.fillText(fmtMoney(item.amountUsd), colRight, y + 34);
     }
     y += rowH;
   });

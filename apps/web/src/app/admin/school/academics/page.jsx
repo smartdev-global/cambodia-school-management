@@ -73,6 +73,10 @@ const INITIAL_SUBJECT = {
   type: 'core',
   hoursPerWeek: 2,
   totalSessions: 0,
+  monthlyFeeUsd: 0,
+  courseFeeUsd: 0,
+  semesterFeeUsd: 0,
+  registrationFeeUsd: 0,
   gradeIds: [],
   defaultTeacherId: '',
   description: { en: '', km: '' },
@@ -649,6 +653,27 @@ export default function AcademicsSetupPage() {
                     <input type="number" min="0" placeholder="e.g. 30" value={subjectForm.totalSessions} onChange={(e) => setSubjectForm({ ...subjectForm, totalSessions: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   </div>
                 </div>
+                <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-2">
+                  <div className="text-[11px] font-bold text-emerald-800">Course / Subject Pricing (USD)</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Monthly Fee ($)</label>
+                      <input type="number" min="0" step="0.01" value={subjectForm.monthlyFeeUsd} onChange={(e) => setSubjectForm({ ...subjectForm, monthlyFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Course Fee ($)</label>
+                      <input type="number" min="0" step="0.01" value={subjectForm.courseFeeUsd} onChange={(e) => setSubjectForm({ ...subjectForm, courseFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Semester Fee ($)</label>
+                      <input type="number" min="0" step="0.01" value={subjectForm.semesterFeeUsd} onChange={(e) => setSubjectForm({ ...subjectForm, semesterFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Reg. Fee ($)</label>
+                      <input type="number" min="0" step="0.01" value={subjectForm.registrationFeeUsd} onChange={(e) => setSubjectForm({ ...subjectForm, registrationFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+                    </div>
+                  </div>
+                </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Name (EN) <span className="text-rose-500">*</span></label>
                   <input placeholder="Robotics Foundation" value={subjectForm.name.en} onChange={(e) => setSubjectForm({ ...subjectForm, name: { ...subjectForm.name, en: e.target.value } })} className={inputCls(showErrors && !subjectForm.name.en.trim())} />
@@ -974,7 +999,16 @@ export default function AcademicsSetupPage() {
                             </span>
                           </td>
                           <td className="py-2.5 text-xs">{sb.hoursPerWeek ?? 0}h</td>
-                          <td className="py-2.5 text-xs font-semibold text-slate-700">{sb.totalSessions ?? 0}</td>
+                          <td className="py-2.5 text-xs font-semibold text-slate-700">
+                            <div>{sb.totalSessions ?? 0}</div>
+                            {(sb.monthlyFeeUsd > 0 || sb.courseFeeUsd > 0 || sb.semesterFeeUsd > 0) && (
+                              <div className="text-[10px] font-bold text-emerald-700 mt-0.5 space-y-0.5">
+                                {sb.monthlyFeeUsd > 0 && <div>${sb.monthlyFeeUsd}/mo</div>}
+                                {sb.courseFeeUsd > 0 && <div>${sb.courseFeeUsd}/course</div>}
+                                {sb.semesterFeeUsd > 0 && <div>${sb.semesterFeeUsd}/sem</div>}
+                              </div>
+                            )}
+                          </td>
                           <td className="py-2.5">
                             <div className="flex flex-wrap gap-1 max-w-[200px]">
                               {grades.length === 0 ? (
@@ -1014,6 +1048,10 @@ export default function AcademicsSetupPage() {
                                   type: sb.type || 'core',
                                   hoursPerWeek: sb.hoursPerWeek ?? 2,
                                   totalSessions: sb.totalSessions ?? 0,
+                                monthlyFeeUsd: sb.monthlyFeeUsd ?? 0,
+                                courseFeeUsd: sb.courseFeeUsd ?? 0,
+                                semesterFeeUsd: sb.semesterFeeUsd ?? 0,
+                                registrationFeeUsd: sb.registrationFeeUsd ?? 0,
                                   gradeIds: (sb.gradeIds || [])
                                     .filter(Boolean)
                                     .map((g) => g._id || g)

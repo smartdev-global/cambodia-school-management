@@ -16,6 +16,7 @@ import {
   Sparkles,
   History,
   RefreshCw,
+  Smartphone,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
@@ -547,8 +548,36 @@ export default function StudentsManagementPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tuition (USD)</label>
-            <input type="number" min="0" placeholder="0" value={form.tuitionFeeUsd} onChange={(e) => setForm({ ...form, tuitionFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-600">Tuition (USD)</label>
+              {(() => {
+                const picked = options.subjects.filter((sb) => form.subjectIds.includes(sb._id));
+                const monthly = picked.reduce((s, x) => s + (Number(x.monthlyFeeUsd) || 0), 0);
+                const course = picked.reduce((s, x) => s + (Number(x.courseFeeUsd) || 0), 0);
+                const semester = picked.reduce((s, x) => s + (Number(x.semesterFeeUsd) || 0), 0);
+                if (!monthly && !course && !semester) return null;
+                return (
+                  <div className="flex flex-wrap gap-1">
+                    {monthly > 0 && (
+                      <button type="button" onClick={() => setForm({ ...form, tuitionFeeUsd: monthly })} className="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[9.5px] font-bold border border-emerald-200 cursor-pointer">
+                        Use ${monthly}/mo
+                      </button>
+                    )}
+                    {course > 0 && (
+                      <button type="button" onClick={() => setForm({ ...form, tuitionFeeUsd: course })} className="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9.5px] font-bold border border-blue-200 cursor-pointer">
+                        Use ${course}/course
+                      </button>
+                    )}
+                    {semester > 0 && (
+                      <button type="button" onClick={() => setForm({ ...form, tuitionFeeUsd: semester })} className="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[9.5px] font-bold border border-indigo-200 cursor-pointer">
+                        Use ${semester}/sem
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            <input type="number" min="0" step="0.01" placeholder="0" value={form.tuitionFeeUsd} onChange={(e) => setForm({ ...form, tuitionFeeUsd: Number(e.target.value) || 0 })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Guardian Name <span className="text-rose-500">*</span></label>
@@ -847,6 +876,24 @@ export default function StudentsManagementPage() {
                         </td>
                         <td className="py-3 px-3 text-right">
                           <div className="inline-flex items-center gap-1">
+                            {s.boundDeviceId && (
+                              <button
+                                type="button"
+                                title={`Reset Bound Device (${s.boundDeviceLabel || 'Registered phone'})`}
+                                onClick={async () => {
+                                  try {
+                                    await adminFetch(`/admin/school/students/${s._id}/reset-device`, { method: 'POST' });
+                                    toast.success(`Device reset for ${s.fullNameEn}`);
+                                    load();
+                                  } catch (err) {
+                                    toast.error(err.message);
+                                  }
+                                }}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 transition cursor-pointer"
+                              >
+                                <Smartphone className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               title="Assign New Course (archives old course to history)"
