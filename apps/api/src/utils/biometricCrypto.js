@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
 
+let warnedDevFallback = false;
+
 function getEncryptionKey() {
-  const secret =
-    process.env.BIOMETRIC_ENCRYPTION_KEY ||
-    process.env.JWT_SECRET ||
-    'dev-only-biometric-fallback-key-change-in-production';
+  const secret = process.env.BIOMETRIC_ENCRYPTION_KEY || process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('BIOMETRIC_ENCRYPTION_KEY or JWT_SECRET must be set in production');
+    }
+    if (!warnedDevFallback) {
+      warnedDevFallback = true;
+      console.warn('[biometricCrypto] Using dev-only fallback key; set BIOMETRIC_ENCRYPTION_KEY in .env');
+    }
+    return crypto.createHash('sha256').update('dev-only-biometric-fallback-key-change-in-production').digest();
+  }
   return crypto.createHash('sha256').update(String(secret)).digest(); // 32 bytes for AES-256
 }
 

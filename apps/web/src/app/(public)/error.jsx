@@ -1,38 +1,40 @@
 'use client';
 
 import Link from 'next/link';
-import { RefreshCw, Home } from 'lucide-react';
+import { AlertTriangle, RotateCw, Home } from 'lucide-react';
 
-export default function PublicError({ reset }) {
+export default function PublicError({ error, reset }) {
   return (
-    <div className="min-h-[65vh] flex items-center justify-center bg-slate-50 px-4 py-16">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-sm space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1d6ef5] flex items-center justify-center mx-auto">
-          <RefreshCw className="w-6 h-6" />
+    <section className="min-h-[60vh] flex items-center justify-center px-4 py-16">
+      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-lg p-8 text-center space-y-5">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center">
+          <AlertTriangle className="w-8 h-8 text-rose-600" />
         </div>
-        <h1 className="text-xl font-extrabold text-[#0a2558]">Unable to load this page</h1>
-        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          We encountered a temporary connection issue. Please try again or return to the homepage.
-        </p>
-        <p className="text-xs text-slate-500 font-khmer">
-          មានបញ្ហាបច្ចេកទេសបណ្តោះអាសន្ន។ សូមព្យាយាមម្តងទៀត ឬត្រឡប់ទៅទំព័រដើម។
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
+        <div className="space-y-1.5">
+          <h1 className="text-xl font-extrabold text-[#0a2558]">Something went wrong</h1>
+          <p className="font-khmer text-sm text-slate-600">មានបញ្ហាបច្ចេកទេសបន្តិចបន្តួច។ សូមព្យាយាមម្តងទៀត។</p>
+          <p className="text-xs text-slate-500 pt-1">
+            {error?.message || 'Unable to load this page right now. Please try again.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => reset?.()}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Try Again
+            <RotateCw className="w-3.5 h-3.5" />
+            Try Again
           </button>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
           >
-            <Home className="w-3.5 h-3.5" /> Home
+            <Home className="w-3.5 h-3.5" />
+            Go Home
           </Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
