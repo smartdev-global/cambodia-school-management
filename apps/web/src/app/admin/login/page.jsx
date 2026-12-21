@@ -9,19 +9,12 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail } from '@/lib/validators';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Super Admin', email: 'admin@cambodiaschool.edu.kh', pass: 'Admin@123' },
-  { label: 'Website Manager', email: 'manager@cambodiaschool.edu.kh', pass: 'Manager@123' },
-  { label: 'Content Author', email: 'author@cambodiaschool.edu.kh', pass: 'Author@123' },
-  { label: 'Admission Officer', email: 'admissions@cambodiaschool.edu.kh', pass: 'Admission@123' },
-];
-
 export default function AdminLoginPage() {
   const { user, loading, login } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
-  const [email, setEmail] = useState('admin@cambodiaschool.edu.kh');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -110,10 +103,10 @@ export default function AdminLoginPage() {
         >
           <div className="mb-6">
             <h1 className="text-2xl font-extrabold text-[#0a2558]">Sign in to Admin CMS</h1>
-            <p className="text-xs text-slate-500 mt-1">Enter your staff credentials or choose a demo role below</p>
+            <p className="text-xs text-slate-500 mt-1">Enter your staff credentials to continue</p>
           </div>
 
-          <form noValidate onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate autoComplete="off" onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Email Address <span className="text-rose-500">*</span>
@@ -123,6 +116,8 @@ export default function AdminLoginPage() {
                 <input
                   type="email"
                   required
+                  autoComplete="off"
+                  placeholder="Enter your email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition ${
@@ -142,6 +137,8 @@ export default function AdminLoginPage() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="new-password"
+                  placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition ${
@@ -171,32 +168,6 @@ export default function AdminLoginPage() {
               <ArrowRight className="w-4 h-4" />
             </motion.button>
           </form>
-
-          <div className="mt-6 pt-5 border-t border-slate-200">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-              Quick Demo Role Switcher
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword(acc.pass);
-                  }}
-                  className={`text-left px-3 py-2 rounded-xl border text-xs transition ${
-                    email === acc.email
-                      ? 'border-[#1d6ef5] bg-[#1d6ef5]/8 ring-1 ring-[#1d6ef5]/30'
-                      : 'border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="font-bold text-[#0a2558]">{acc.label}</div>
-                  <div className="text-[10px] text-slate-500 truncate">{acc.email}</div>
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div className="mt-6 text-center">
             <Link href="/" className="text-xs font-semibold text-[#1d6ef5] hover:underline">
