@@ -102,6 +102,7 @@ export function requirePermission(...requiredPermissions) {
 }
 
 export function requireAnyPermission(...allowedPermissions) {
+  const flatPerms = allowedPermissions.flat();
   return (req, res, next) => {
     if (!req.user) {
       return sendError(res, 'Authentication required', 401);
@@ -110,7 +111,7 @@ export function requireAnyPermission(...allowedPermissions) {
       return next();
     }
     const userPerms = req.user.permissions || [];
-    const hasOne = allowedPermissions.some((p) => userPerms.includes(p));
+    const hasOne = flatPerms.some((p) => userPerms.includes(p));
     if (!hasOne) {
       return sendError(res, 'Forbidden: insufficient permissions', 403);
     }

@@ -32,4 +32,7 @@ const parentNotificationLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+parentNotificationLogSchema.index({ deletedAt: 1, createdAt: -1 });
+parentNotificationLogSchema.index({ deletedAt: 1, branchId: 1, createdAt: -1 });
+
 export const ParentNotificationLog = mongoose.model('ParentNotificationLog', parentNotificationLogSchema);

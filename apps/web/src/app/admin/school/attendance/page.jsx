@@ -15,6 +15,7 @@ import {
   RefreshCw,
   MapPin,
   X,
+  Search,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import {
@@ -54,6 +55,7 @@ export default function StudentAttendancePage() {
 
   const [rows, setRows] = useState([]);
   const [reportRows, setReportRows] = useState([]);
+  const [studentSearch, setStudentSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -263,6 +265,26 @@ export default function StudentAttendancePage() {
     URL.revokeObjectURL(url);
   };
 
+  const filteredRows = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      [r.student?.studentCode, r.student?.fullNameEn, r.student?.fullNameKm]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [rows, studentSearch]);
+
+  const filteredReportRows = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return reportRows;
+    return reportRows.filter((r) =>
+      [r.student?.studentCode, r.studentCode, r.student?.fullNameEn, r.student?.fullNameKm]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [reportRows, studentSearch]);
+
   return (
     <AdminShell
       title="Student Attendance"
@@ -328,7 +350,7 @@ export default function StudentAttendancePage() {
       <ErrorBanner message={errorMsg} onRetry={tab === 'daily' ? loadDaily : loadReport} />
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid grid-cols-2 md:grid-cols-6 gap-3">
         <div>
           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1">
             <Calendar className="w-3 h-3" /> {tab === 'daily' ? 'Date' : 'Month'}
@@ -375,6 +397,19 @@ export default function StudentAttendancePage() {
             ))}
           </select>
         </div>
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Search Student</label>
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              placeholder="Student ID or name..."
+              className="w-full rounded-lg border border-slate-300 pl-8 pr-2.5 py-2 text-xs font-semibold"
+            />
+          </div>
+        </div>
       </div>
 
       {tab === 'daily' ? (
@@ -417,7 +452,7 @@ export default function StudentAttendancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {rows.map((r) => (
+                  {filteredRows.map((r) => (
                     <tr key={r.student._id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2.5">
@@ -539,7 +574,7 @@ export default function StudentAttendancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {reportRows.map((r) => {
+                  {filteredReportRows.map((r) => {
                     const barCls = r.attendanceRate >= 90 ? 'bg-emerald-500' : r.attendanceRate >= 75 ? 'bg-amber-500' : 'bg-rose-500';
                     return (
                       <tr key={r.studentId} className="hover:bg-slate-50/70">

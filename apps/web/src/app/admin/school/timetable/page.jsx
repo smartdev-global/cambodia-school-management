@@ -203,13 +203,22 @@ export default function ClassTimetablePage() {
       shiftFilter ? `Shift: ${options.shifts.find((s) => s._id === shiftFilter)?.name?.en || ''}` : '',
       branchFilter ? `Branch: ${branches.find((b) => b._id === branchFilter)?.name?.en || ''}` : '',
     ].filter(Boolean).join(' • ') || 'All Classes';
-    header.innerHTML = `
-      <div>
-        <div style="font-size:18px;font-weight:900;color:#0a2558;">Class Timetable</div>
-        <div style="font-size:11px;color:#475569;margin-top:2px;">${activeFilters}</div>
-      </div>
-      <div style="font-size:10px;color:#64748b;">Printed ${new Date().toLocaleDateString()}</div>
-    `;
+    const leftCol = document.createElement('div');
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font-size:18px;font-weight:900;color:#0a2558;';
+    titleEl.textContent = 'Class Timetable';
+    const subEl = document.createElement('div');
+    subEl.style.cssText = 'font-size:11px;color:#475569;margin-top:2px;';
+    subEl.textContent = activeFilters;
+    leftCol.appendChild(titleEl);
+    leftCol.appendChild(subEl);
+
+    const rightCol = document.createElement('div');
+    rightCol.style.cssText = 'font-size:10px;color:#64748b;';
+    rightCol.textContent = `Printed ${new Date().toLocaleDateString()}`;
+
+    header.appendChild(leftCol);
+    header.appendChild(rightCol);
     portal.appendChild(header);
     portal.appendChild(src.cloneNode(true));
     document.body.appendChild(portal);

@@ -38,5 +38,7 @@ studentAttendanceSchema.index(
   { studentId: 1, date: 1, classroomId: 1, subjectId: 1 },
   { unique: true }
 );
+studentAttendanceSchema.index({ deletedAt: 1, branchId: 1, date: 1 });
+studentAttendanceSchema.index({ deletedAt: 1, date: -1 });
 
 export const StudentAttendance = mongoose.model('StudentAttendance', studentAttendanceSchema);

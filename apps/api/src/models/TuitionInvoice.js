@@ -60,4 +60,8 @@ const tuitionInvoiceSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+tuitionInvoiceSchema.index({ deletedAt: 1, billingMonth: -1, createdAt: -1 });
+tuitionInvoiceSchema.index({ deletedAt: 1, billingMonth: 1, status: 1 });
+tuitionInvoiceSchema.index({ deletedAt: 1, studentId: 1, billingMonth: 1 });
+
 export const TuitionInvoice = mongoose.model('TuitionInvoice', tuitionInvoiceSchema);

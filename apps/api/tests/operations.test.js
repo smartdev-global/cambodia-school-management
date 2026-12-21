@@ -1,8 +1,10 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { app } from '../src/app.js';
+import { createApp } from '../src/app.js';
 import { seedDatabase } from '../src/seeds/seedData.js';
+
+const app = createApp();
 
 let mongod;
 let adminToken;

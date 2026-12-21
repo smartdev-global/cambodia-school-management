@@ -72,6 +72,7 @@ async function dispatchParentNotification({ student, branchId, eventType, messag
       const resp = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(5000),
         body: JSON.stringify({
           chat_id: telegramChatId,
           text: message,
@@ -442,6 +443,7 @@ export async function getFaceAttendanceAnalytics(req, res, next) {
       notifFilter.branchId = branchId;
     }
 
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const [totalStudents, enrolledCount, todayRows, trendAgg, recentNotifications] = await Promise.all([
       Student.countDocuments(studentFilter),
       StudentFaceBiometric.countDocuments(bioFilter),
@@ -450,7 +452,7 @@ export async function getFaceAttendanceAnalytics(req, res, next) {
         .populate({ path: 'studentId', match: { deletedAt: null }, select: 'studentCode fullNameEn gradeLevel photoUrl' })
         .lean(),
       StudentAttendance.aggregate([
-        { $match: attBase },
+        { $match: { ...attBase, date: { $gte: thirtyDaysAgo } } },
         {
           $group: {
             _id: '$date',

@@ -430,6 +430,15 @@ export const certificateCrud = createCrudHandlers({
   Model: Certificate,
   resourceName: 'certificate',
   searchFields: ['certificateCode', 'verificationCode', 'title.en', 'title.km', 'signatoryName'],
+  extraSearchFilter: async (_search, regex) => {
+    const matchedStudents = await Student.find({
+      deletedAt: null,
+      $or: [{ studentCode: regex }, { fullNameEn: regex }, { fullNameKm: regex }],
+    })
+      .select('_id')
+      .lean();
+    return matchedStudents.length > 0 ? [{ studentId: { $in: matchedStudents.map((s) => s._id) } }] : [];
+  },
   defaultSort: { issueDate: -1, createdAt: -1 },
   populate: [
     { path: 'studentId', match: { deletedAt: null }, select: 'studentCode fullNameEn fullNameKm photoUrl gradeLevel' },

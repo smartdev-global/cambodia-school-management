@@ -1,13 +1,15 @@
 /** @type {import('next').NextConfig} */
+const isDev = process.env.NODE_ENV !== 'production';
+
 const cspDirectives = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https: http:",
   "media-src 'self' data: blob: https: http:",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 https:",
-  "frame-src 'self' blob: http://localhost:5000 http://127.0.0.1:5000 https://*.onrender.com https://res.cloudinary.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://maps.google.com https://www.google.com https://*.openstreetmap.org",
+  `connect-src 'self'${isDev ? ' http://localhost:5000 http://127.0.0.1:5000' : ''} https:`,
+  `frame-src 'self' blob:${isDev ? ' http://localhost:5000 http://127.0.0.1:5000' : ''} https://res.cloudinary.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://maps.google.com https://www.google.com https://*.openstreetmap.org`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

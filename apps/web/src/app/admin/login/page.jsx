@@ -53,11 +53,11 @@ export default function AdminLoginPage() {
         <div className="flex items-center gap-3">
           <img
             src="/images/school-logo.jpg"
-            alt="SmartEdu School"
+            alt="RoboTech Academy Siem Reap"
             className="w-12 h-12 rounded-xl object-cover border-2 border-[#facc15]/80 shadow"
           />
           <div>
-            <div className="font-bold text-base">SmartEdu International School</div>
+            <div className="font-bold text-base">RoboTech Academy Siem Reap</div>
             <div className="text-xs text-[#facc15]">Integrated CMS &amp; Management</div>
           </div>
         </div>
@@ -102,7 +102,7 @@ export default function AdminLoginPage() {
           className="bg-white rounded-3xl shadow-xl max-w-md w-full p-8 border border-slate-200/80"
         >
           <div className="mb-6">
-            <h1 className="text-2xl font-extrabold text-[#0a2558]">Sign in to Admin CMS</h1>
+            <h1 className="text-2xl font-extrabold text-[#0a2558]">Sign in to admin CMS</h1>
             <p className="text-xs text-slate-500 mt-1">Enter your staff credentials to continue</p>
           </div>
 
@@ -164,7 +164,7 @@ export default function AdminLoginPage() {
               disabled={submitting}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-[#0a2558] to-[#1d6ef5] hover:opacity-95 text-white text-sm font-bold flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-60"
             >
-              {submitting ? 'Signing in...' : 'Sign In to Dashboard'}
+              {submitting ? 'Signing in...' : 'Sign In'}
               <ArrowRight className="w-4 h-4" />
             </motion.button>
           </form>

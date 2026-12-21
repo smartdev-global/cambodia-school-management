@@ -403,7 +403,7 @@ export default function TuitionInvoicesPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search invoice code or note..."
+              placeholder="Search Student ID, name, invoice code, note..."
               className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
             />
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-white">

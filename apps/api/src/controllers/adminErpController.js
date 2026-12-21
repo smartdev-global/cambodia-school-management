@@ -5,6 +5,7 @@ import {
   FinanceTransaction,
   ClassTimetableSlot,
   TeacherStaff,
+  Student,
 } from '../models/index.js';
 import { createCrudHandlers } from '../utils/crudFactory.js';
 import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
@@ -176,7 +177,17 @@ export const financeCrud = {
       }
       if (search) {
         const regex = new RegExp(escapeRegex(search), 'i');
-        filter.$or = ['transactionCode', 'title', 'category', 'referenceNo', 'description'].map((f) => ({ [f]: regex }));
+        const matchedStudents = await Student.find({
+          deletedAt: null,
+          $or: [{ studentCode: regex }, { fullNameEn: regex }, { fullNameKm: regex }],
+        })
+          .select('_id')
+          .lean();
+        const orClauses = ['transactionCode', 'title', 'category', 'referenceNo', 'description'].map((f) => ({ [f]: regex }));
+        if (matchedStudents.length > 0) {
+          orClauses.push({ studentId: { $in: matchedStudents.map((s) => s._id) } });
+        }
+        filter.$or = orClauses;
       }
 
       const [items, total] = await Promise.all([

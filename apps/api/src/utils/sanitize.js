@@ -18,7 +18,10 @@ export function sanitizeRichHtml(dirty) {
       img: ['src', 'alt', 'title', 'width', 'height'],
       '*': ['class'],
     },
-    allowedSchemes: ['http', 'https', 'mailto', 'tel', 'data'],
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    allowedSchemesByTag: {
+      img: ['http', 'https', 'data'],
+    },
   });
 }
 

@@ -65,7 +65,17 @@ export async function listInvoices(req, res, next) {
     if (req.query.studentId && isValidObjectId(req.query.studentId)) filter.studentId = req.query.studentId;
     if (search) {
       const regex = new RegExp(escapeRegex(search), 'i');
-      filter.$or = [{ invoiceCode: regex }, { notes: regex }];
+      const matchedStudents = await Student.find({
+        deletedAt: null,
+        $or: [{ studentCode: regex }, { fullNameEn: regex }, { fullNameKm: regex }],
+      })
+        .select('_id')
+        .lean();
+      const orClauses = [{ invoiceCode: regex }, { notes: regex }];
+      if (matchedStudents.length > 0) {
+        orClauses.push({ studentId: { $in: matchedStudents.map((s) => s._id) } });
+      }
+      filter.$or = orClauses;
     }
 
     const [items, total] = await Promise.all([
@@ -190,7 +200,7 @@ export async function bulkGenerateInvoices(req, res, next) {
       ? String(req.body.dueDate)
       : `${safeMonth}-10`;
 
-    const studentFilter = { deletedAt: null, status: { $in: ['active', 'enrolled', 'registered'] } };
+    const studentFilter = { deletedAt: null, enrollmentStatus: 'active' };
     if (req.body.branchId && isValidObjectId(req.body.branchId)) {
       studentFilter.branchId = req.body.branchId;
     }
@@ -209,7 +219,7 @@ export async function bulkGenerateInvoices(req, res, next) {
       .lean();
     const existingSet = new Set(existing.map((e) => String(e.studentId)));
 
-    let created = 0;
+    const docsToInsert = [];
     let skipped = 0;
     for (const st of students) {
       if (existingSet.has(String(st._id))) {
@@ -223,7 +233,7 @@ export async function bulkGenerateInvoices(req, res, next) {
       }
       const discount = roundMoney(st.discountAmountUsd || 0);
       const subtotal = roundMoney(fee + discount);
-      await TuitionInvoice.create({
+      docsToInsert.push({
         invoiceCode: generateCode('INV', 5),
         studentId: st._id,
         branchId: st.branchId || null,
@@ -241,8 +251,12 @@ export async function bulkGenerateInvoices(req, res, next) {
         status: computeInvoiceStatus(fee, 0, safeDueDate, 'unpaid'),
         createdBy: req.user?.id || null,
       });
-      created += 1;
     }
+
+    if (docsToInsert.length > 0) {
+      await TuitionInvoice.insertMany(docsToInsert);
+    }
+    const created = docsToInsert.length;
 
     await logAudit(req, 'BULK_CREATE', 'tuitionInvoice', null, { billingMonth: safeMonth, created, skipped });
     return sendSuccess(res, { created, skipped }, `Generated ${created} invoice(s), skipped ${skipped}`);
@@ -498,8 +512,10 @@ export async function listPayrolls(req, res, next) {
     if (req.query.status) filter.status = String(req.query.status).trim();
     if (req.query.branchId && isValidObjectId(req.query.branchId)) filter.branchId = req.query.branchId;
 
+    const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
     const items = await TeacherPayroll.find(filter)
       .sort({ month: -1, createdAt: -1 })
+      .limit(limit)
       .populate({ path: 'teacherId', match: { deletedAt: null }, select: 'staffCode fullName position department phone email photoUrl salaryUsd' })
       .populate({ path: 'branchId', match: { deletedAt: null }, select: 'code name phone email address logoUrl' })
       .lean();
@@ -516,7 +532,7 @@ export async function generateMonthlyPayroll(req, res, next) {
       ? String(req.body.month)
       : new Date().toISOString().slice(0, 7);
 
-    const teacherFilter = { deletedAt: null };
+    const teacherFilter = { deletedAt: null, isActive: { $ne: false } };
     if (req.body.branchId && isValidObjectId(req.body.branchId)) {
       teacherFilter.branchId = req.body.branchId;
     }
@@ -525,7 +541,7 @@ export async function generateMonthlyPayroll(req, res, next) {
     const existing = await TeacherPayroll.find({ deletedAt: null, month }).select('teacherId').lean();
     const existingSet = new Set(existing.map((e) => String(e.teacherId)));
 
-    let created = 0;
+    const payrollDocs = [];
     let skipped = 0;
     for (const tc of teachers) {
       if (existingSet.has(String(tc._id))) {
@@ -533,7 +549,7 @@ export async function generateMonthlyPayroll(req, res, next) {
         continue;
       }
       const base = roundMoney(tc.salaryUsd || 0);
-      await TeacherPayroll.create({
+      payrollDocs.push({
         payrollCode: generateCode('PAY', 5),
         teacherId: tc._id,
         branchId: tc.branchId || null,
@@ -545,8 +561,12 @@ export async function generateMonthlyPayroll(req, res, next) {
         status: 'draft',
         createdBy: req.user?.id || null,
       });
-      created += 1;
     }
+
+    if (payrollDocs.length > 0) {
+      await TeacherPayroll.insertMany(payrollDocs);
+    }
+    const created = payrollDocs.length;
 
     await logAudit(req, 'GENERATE_PAYROLL', 'teacherPayroll', null, { month, created, skipped });
     return sendSuccess(res, { created, skipped }, `Generated ${created} payroll slip(s), skipped ${skipped}`);

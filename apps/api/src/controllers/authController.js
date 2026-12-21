@@ -231,6 +231,7 @@ export async function updateProfile(req, res, next) {
     ).populate('role');
 
     if (!user) return sendError(res, 'User not found', 404);
+    invalidateCacheByPrefix(`auth:user:${req.user.id}`);
     await logAudit(req, 'UPDATE_PROFILE', 'auth', user._id);
 
     const permissions = Array.from(

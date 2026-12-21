@@ -97,7 +97,17 @@ export async function listShiftTransfers(req, res, next) {
     }
     if (search) {
       const regex = new RegExp(escapeRegex(search), 'i');
-      filter.$or = [{ transferCode: regex }, { reason: regex }, { fromShiftLabel: regex }, { toShiftLabel: regex }];
+      const matchedStudents = await Student.find({
+        deletedAt: null,
+        $or: [{ studentCode: regex }, { fullNameEn: regex }, { fullNameKm: regex }],
+      })
+        .select('_id')
+        .lean();
+      const orClauses = [{ transferCode: regex }, { reason: regex }, { fromShiftLabel: regex }, { toShiftLabel: regex }];
+      if (matchedStudents.length > 0) {
+        orClauses.push({ studentId: { $in: matchedStudents.map((s) => s._id) } });
+      }
+      filter.$or = orClauses;
     }
 
     const [items, total] = await Promise.all([

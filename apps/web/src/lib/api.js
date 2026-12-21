@@ -142,6 +142,11 @@ const LONG_CACHE_PREFIXES = [
   '/admin/website/overview',
   '/admin/rbac/roles',
   '/admin/rbac/permissions',
+  '/admin/school/branches',
+  '/admin/school/careers/overview',
+  '/admin/school/academics/options',
+  '/admin/school/certificate-templates',
+  '/admin/themes/active',
 ];
 
 function getClientCacheTtl(path) {
@@ -224,6 +229,7 @@ async function executeAdminFetch(path, options = {}, _retried = false) {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('cms_access_token');
       localStorage.removeItem('cms_refresh_token');
+      window.dispatchEvent(new Event('auth:expired'));
     }
   }
 

@@ -23,6 +23,7 @@ import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/compon
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { downloadWorkConfirmationPdf } from '@/lib/workConfirmationPdf';
 import { useToast } from '@/context/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
 
 const PURPOSE_LABELS = {
   bank_loan: 'Bank Loan / Finance',
@@ -69,6 +70,7 @@ export default function WorkConfirmationsPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState(() => {
     if (typeof window !== 'undefined') return localStorage.getItem('admin_branch_id') || '';
@@ -109,7 +111,7 @@ export default function WorkConfirmationsPage() {
     setErrorMsg('');
     try {
       const qs = new URLSearchParams({ limit: '100' });
-      if (search.trim()) qs.set('search', search.trim());
+      if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       if (statusFilter) qs.set('status', statusFilter);
       if (branchFilter) qs.set('branchId', branchFilter);
       const [wcRes, tRes, bRes] = await Promise.all([
@@ -139,7 +141,7 @@ export default function WorkConfirmationsPage() {
 
   useEffect(() => {
     load();
-  }, [statusFilter, branchFilter]);
+  }, [statusFilter, branchFilter, debouncedSearch]);
 
   const handleTeacherChange = (teacherId) => {
     const t = teachers.find((x) => x._id === teacherId);

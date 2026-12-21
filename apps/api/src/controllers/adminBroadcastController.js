@@ -103,6 +103,7 @@ export async function sendBroadcast(req, res, next) {
         const resp = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(5000),
           body: JSON.stringify({
             chat_id: telegramChatId,
             text: `${fullMessage}\n\n(Audience: ${audience} • ${recipients.length} recipient(s))`,

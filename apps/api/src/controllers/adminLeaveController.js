@@ -161,49 +161,53 @@ export async function approveLeaveRequest(req, res, next) {
     const dates = expandDateRange(reqDoc.startDate, reqDoc.endDate);
     if (reqDoc.personType === 'student' && reqDoc.studentId) {
       const st = await Student.findById(reqDoc.studentId).lean();
-      if (st) {
-        for (const d of dates) {
-          await StudentAttendance.findOneAndUpdate(
-            {
-              studentId: st._id,
-              date: d,
-              classroomId: st.classroomId || null,
-              subjectId: st.subjectIds?.[0] || null,
-            },
-            {
-              $set: {
-                branchId: st.branchId || null,
-                academicYearId: st.academicYearId || null,
-                shiftId: st.shiftId || null,
-                status: 'excused',
-                source: 'manual',
-                note: `Approved ${reqDoc.leaveType} leave: ${reqDoc.reason}`,
-                deletedAt: null,
+      if (st && dates.length > 0) {
+        await StudentAttendance.bulkWrite(
+          dates.map((d) => ({
+            updateOne: {
+              filter: {
+                studentId: st._id,
+                date: d,
+                classroomId: st.classroomId || null,
+                subjectId: st.subjectIds?.[0] || null,
               },
+              update: {
+                $set: {
+                  branchId: st.branchId || null,
+                  academicYearId: st.academicYearId || null,
+                  shiftId: st.shiftId || null,
+                  status: 'excused',
+                  source: 'manual',
+                  note: `Approved ${reqDoc.leaveType} leave: ${reqDoc.reason}`,
+                  deletedAt: null,
+                },
+              },
+              upsert: true,
             },
-            { upsert: true, new: true }
-          );
-        }
+          }))
+        );
       }
     } else if (reqDoc.personType === 'teacher' && reqDoc.teacherId) {
       const tc = await TeacherStaff.findById(reqDoc.teacherId).lean();
-      if (tc) {
-        for (const d of dates) {
-          await TeacherAttendance.findOneAndUpdate(
-            { teacherId: tc._id, date: d },
-            {
-              $set: {
-                branchId: tc.branchId || null,
-                status: 'leave',
-                source: 'manual',
-                note: `Approved ${reqDoc.leaveType} leave: ${reqDoc.reason}`,
-                markedBy: req.user?.id || null,
-                deletedAt: null,
+      if (tc && dates.length > 0) {
+        await TeacherAttendance.bulkWrite(
+          dates.map((d) => ({
+            updateOne: {
+              filter: { teacherId: tc._id, date: d },
+              update: {
+                $set: {
+                  branchId: tc.branchId || null,
+                  status: 'leave',
+                  source: 'manual',
+                  note: `Approved ${reqDoc.leaveType} leave: ${reqDoc.reason}`,
+                  markedBy: req.user?.id || null,
+                  deletedAt: null,
+                },
               },
+              upsert: true,
             },
-            { upsert: true, new: true }
-          );
-        }
+          }))
+        );
       }
     }
 

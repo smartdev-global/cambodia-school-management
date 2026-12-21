@@ -748,7 +748,7 @@ export const inquiryUpdateSchema = z.object({
 export const inquiryCrud = createCrudHandlers({
   Model: WebsiteInquiry,
   resourceName: 'inquiry',
-  searchFields: ['fullName', 'email', 'phone', 'subject', 'studentName', 'applicationCode'],
+  searchFields: ['fullName', 'email', 'phone', 'subject', 'studentName', 'applicationCode', 'convertedStudentCode'],
 });
 
 export async function getContentRevisions(req, res, next) {

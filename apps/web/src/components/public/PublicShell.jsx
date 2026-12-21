@@ -142,9 +142,9 @@ export function PublicHeader({ settings, menus = [] }) {
 
             <Link
               href="/admin/login"
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[#facc15] font-semibold transition"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[#facc15] font-semibold transition whitespace-nowrap"
             >
-              <Lock className="w-3 h-3" /> {lang === 'km' ? 'ផ្ទាំងគ្រប់គ្រង' : 'Admin Portal'}
+              <Lock className="w-3 h-3" /> {lang === 'km' ? 'ចូលគណនី' : 'Sign In'}
             </Link>
           </div>
         </div>
@@ -360,7 +360,7 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
     { _id: 'exp-events', resolvedUrl: '/events', label: { km: 'ព្រឹត្តិការណ៍សាលា', en: 'School Events' }, icon: CalendarDays },
     { _id: 'exp-teachers', resolvedUrl: '/teachers', label: { km: 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន', en: 'Teachers & Staff' }, icon: Users },
     { _id: 'exp-photos', resolvedUrl: '/gallery/photos', label: { km: 'កម្រងរូបភាព', en: 'Photo Gallery' }, icon: Images },
-    { _id: 'exp-admin', resolvedUrl: '/admin/login', label: { km: 'ចូលផ្ទាំងគ្រប់គ្រង', en: 'Admin Portal' }, icon: ShieldCheck },
+    { _id: 'exp-admin', resolvedUrl: '/admin/login', label: { km: 'ចូលគណនី', en: 'Sign In' }, icon: ShieldCheck },
   ];
   const exploreItems = exploreMenus.length > 0 ? exploreMenus : fallbackExploreLinks;
 
@@ -647,7 +647,7 @@ export function FloatingContactBar({ settings }) {
           <span>{lang === 'km' ? 'សួរតាម Telegram' : 'Telegram'}</span>
         </a>
       )}
-      {phone && (
+      {/* {phone && (
         <a
           href={`tel:${phone}`}
           className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-[#facc15] text-xs font-bold shadow-xl border border-white/15 transition-transform hover:-translate-y-0.5"
@@ -656,7 +656,7 @@ export function FloatingContactBar({ settings }) {
           <Phone className="w-3.5 h-3.5" />
           <span>{lang === 'km' ? 'ហៅទូរស័ព្ទ' : 'Call'}</span>
         </a>
-      )}
+      )} */}
       {hasAdminToken && (
         <Link
           href={editHref}

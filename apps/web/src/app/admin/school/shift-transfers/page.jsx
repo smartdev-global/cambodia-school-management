@@ -15,6 +15,7 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
 
 const DAY_OPTIONS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -38,6 +39,7 @@ export default function ShiftTransfersPage() {
   );
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
 
   const [transfers, setTransfers] = useState([]);
   const [students, setStudents] = useState([]);
@@ -64,7 +66,7 @@ export default function ShiftTransfersPage() {
         sQs.set('branchId', branchFilter);
       }
       if (statusFilter) tQs.set('status', statusFilter);
-      if (search.trim()) tQs.set('search', search.trim());
+      if (debouncedSearch.trim()) tQs.set('search', debouncedSearch.trim());
 
       const [tRes, sRes, oRes] = await Promise.all([
         adminFetch(`/admin/school/shift-transfers?${tQs.toString()}`),
@@ -92,7 +94,7 @@ export default function ShiftTransfersPage() {
     return () => window.removeEventListener('admin-branch-change', onBranch);
   }, []);
 
-  useEffect(() => { load(); }, [branchFilter, statusFilter]);
+  useEffect(() => { load(); }, [branchFilter, statusFilter, debouncedSearch]);
 
   const selectedStudent = useMemo(
     () => students.find((s) => s._id === form.studentId) || null,
@@ -375,7 +377,7 @@ export default function ShiftTransfersPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') load(); }}
-                placeholder="Search code, shift, reason..."
+                placeholder="Search Student ID, name, code, shift..."
                 className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
               />
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white">

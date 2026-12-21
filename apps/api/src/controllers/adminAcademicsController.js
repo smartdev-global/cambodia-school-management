@@ -542,49 +542,71 @@ export async function bulkAssignStudentsAcademics(req, res, next) {
       }
     }
 
-    const students = await Student.find({ _id: { $in: validIds }, deletedAt: null });
-    let updatedCount = 0;
+    const students = await Student.find({ _id: { $in: validIds }, deletedAt: null }).lean();
+    const bulkOps = [];
+    const now = new Date();
+    const noteText = String(note || 'Bulk assignment').trim();
 
     for (const student of students) {
+      const $set = { updatedBy: req.user?.id || null };
+      const nextAcademicYear = synced.academicYearId ? synced.academicYear : student.academicYear || '';
+      const nextGradeLevel = synced.gradeId ? synced.gradeLevel : student.gradeLevel || '';
+      const nextStudyShift = synced.shiftId ? synced.studyShift : student.studyShift || '';
+      const nextClassroom = synced.classroomId ? synced.classroom : student.classroom || '';
+
       if (synced.academicYearId) {
-        student.academicYearId = synced.academicYearId;
-        student.academicYear = synced.academicYear;
+        $set.academicYearId = synced.academicYearId;
+        $set.academicYear = synced.academicYear;
       }
       if (synced.gradeId) {
-        student.gradeId = synced.gradeId;
-        student.gradeLevel = synced.gradeLevel;
+        $set.gradeId = synced.gradeId;
+        $set.gradeLevel = synced.gradeLevel;
       }
       if (synced.shiftId) {
-        student.shiftId = synced.shiftId;
-        student.studyShift = synced.studyShift;
+        $set.shiftId = synced.shiftId;
+        $set.studyShift = synced.studyShift;
       }
       if (synced.classroomId) {
-        student.classroomId = synced.classroomId;
-        student.classroom = synced.classroom;
+        $set.classroomId = synced.classroomId;
+        $set.classroom = synced.classroom;
       }
+      let nextSubjectIds = Array.isArray(student.subjectIds) ? student.subjectIds : [];
       if (Array.isArray(synced.subjectIds)) {
         if (subjectMode === 'add') {
-          const existing = (student.subjectIds || []).map((id) => String(id));
-          student.subjectIds = [...new Set([...existing, ...synced.subjectIds.map(String)])];
+          const existing = nextSubjectIds.map((id) => String(id));
+          nextSubjectIds = [...new Set([...existing, ...synced.subjectIds.map(String)])];
         } else {
-          student.subjectIds = synced.subjectIds;
+          nextSubjectIds = synced.subjectIds;
         }
+        $set.subjectIds = nextSubjectIds;
       }
 
-      student.updatedBy = req.user?.id || null;
-      student.assignmentHistory.push({
-        academicYear: student.academicYear || '',
-        gradeLevel: student.gradeLevel || '',
-        shiftLabel: student.studyShift || '',
-        classroom: student.classroom || '',
-        subjectCount: Array.isArray(student.subjectIds) ? student.subjectIds.length : 0,
-        assignedAt: new Date(),
-        assignedBy: req.user?.id || null,
-        note: String(note || 'Bulk assignment').trim(),
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: student._id },
+          update: {
+            $set,
+            $push: {
+              assignmentHistory: {
+                academicYear: nextAcademicYear,
+                gradeLevel: nextGradeLevel,
+                shiftLabel: nextStudyShift,
+                classroom: nextClassroom,
+                subjectCount: nextSubjectIds.length,
+                assignedAt: now,
+                assignedBy: req.user?.id || null,
+                note: noteText,
+              },
+            },
+          },
+        },
       });
-      await student.save();
-      updatedCount += 1;
     }
+
+    if (bulkOps.length > 0) {
+      await Student.bulkWrite(bulkOps);
+    }
+    const updatedCount = bulkOps.length;
 
     invalidateCacheByPrefix('admin:');
     await logAudit(req, 'BULK_ASSIGN_ACADEMICS', 'student', null, {

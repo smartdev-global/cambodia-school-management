@@ -25,10 +25,12 @@ export function AuthProvider({ children }) {
     try {
       const res = await adminFetch('/auth/me');
       setUser(res.data.user);
-    } catch {
-      localStorage.removeItem('cms_access_token');
-      localStorage.removeItem('cms_refresh_token');
-      setUser(null);
+    } catch (err) {
+      if (err?.status === 401) {
+        localStorage.removeItem('cms_access_token');
+        localStorage.removeItem('cms_refresh_token');
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -36,6 +38,12 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     loadMe();
+    const onExpired = () => {
+      clearAdminFetchCache();
+      setUser(null);
+    };
+    window.addEventListener('auth:expired', onExpired);
+    return () => window.removeEventListener('auth:expired', onExpired);
   }, [loadMe]);
 
   const login = useCallback(async (email, password) => {
