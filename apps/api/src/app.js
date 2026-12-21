@@ -2,7 +2,9 @@ import express from 'express';
 import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
+import compression from 'compression';
 import morgan from 'morgan';
+import mongoose from 'mongoose';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
 import { swaggerSpec } from './config/swagger.js';
@@ -17,6 +19,7 @@ export function createApp() {
   app.set('trust proxy', 1);
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(compression());
   app.use(
     cors({
       origin: env.corsOrigin.split(',').map((s) => s.trim().replace(/\/+$/, '')),
@@ -61,7 +64,8 @@ export function createApp() {
         res.removeHeader('X-Frame-Options');
         res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors *");
         const disposition = req.query.download === '1' ? 'attachment' : 'inline';
-        res.setHeader('Content-Disposition', `${disposition}; filename="${file.filename}"`);
+        const safeName = path.basename(String(file.filename || 'file.pdf')).replace(/["\r\n]/g, '_');
+        res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
       }
 
       const range = req.headers.range;
@@ -89,8 +93,21 @@ export function createApp() {
       return next(err);
     }
   });
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-  app.get('/api/docs.json', (_req, res) => res.json(swaggerSpec));
+  // Root health probe alias for cloud platforms (mirrors /api/v1/health)
+  app.get('/health', (_req, res) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    return res.status(dbConnected ? 200 : 503).json({
+      success: dbConnected,
+      dbConnected,
+      message: dbConnected ? 'API healthy' : 'Database disconnected',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  if (env.nodeEnv !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+    app.get('/api/docs.json', (_req, res) => res.json(swaggerSpec));
+  }
 
   app.use('/api/v1', v1Routes);
 

@@ -24,6 +24,7 @@ import {
 } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { downloadWallQrPosterPng } from '@/lib/qrPosterDownload';
+import { downloadCsv } from '@/lib/csvExport';
 import { useToast } from '@/context/ToastContext';
 
 const STATUS_OPTS = [
@@ -284,6 +285,36 @@ export default function StudentAttendancePage() {
               <BarChart3 className="w-3.5 h-3.5" /> Monthly Summary
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const isDaily = tab === 'daily';
+              downloadCsv({
+                filename: isDaily ? `student-attendance-${date}.csv` : `student-attendance-summary-${month}.csv`,
+                columns: isDaily
+                  ? [
+                      { label: 'Code', value: (r) => r.student?.studentCode || r.studentCode || '' },
+                      { label: 'Name (EN)', value: (r) => r.student?.fullNameEn || r.fullNameEn || '' },
+                      { label: 'Name (KM)', value: (r) => r.student?.fullNameKm || r.fullNameKm || '' },
+                      { label: 'Status', key: 'status' },
+                      { label: 'Note', key: 'note' },
+                    ]
+                  : [
+                      { label: 'Code', value: (r) => r.student?.studentCode || r.studentCode || '' },
+                      { label: 'Name (EN)', value: (r) => r.student?.fullNameEn || r.fullNameEn || '' },
+                      { label: 'Present', key: 'present' },
+                      { label: 'Absent', key: 'absent' },
+                      { label: 'Late', key: 'late' },
+                      { label: 'Excused', key: 'excused' },
+                    ],
+                rows: isDaily ? rows : reportRows,
+              });
+            }}
+            disabled={(tab === 'daily' ? rows : reportRows).length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
           <button
             type="button"
             onClick={openPosterModal}

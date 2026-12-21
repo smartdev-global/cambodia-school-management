@@ -20,6 +20,7 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { downloadWallQrPosterPng } from '@/lib/qrPosterDownload';
+import { downloadCsv } from '@/lib/csvExport';
 import { useToast } from '@/context/ToastContext';
 
 const STATUS_OPTS = [
@@ -205,6 +206,38 @@ export default function TeacherAttendancePage() {
               <BarChart3 className="w-3.5 h-3.5" /> Report
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const isDaily = tab === 'daily';
+              downloadCsv({
+                filename: isDaily ? `teacher-attendance-${date}.csv` : `teacher-attendance-summary-${month}.csv`,
+                columns: isDaily
+                  ? [
+                      { label: 'Code', value: (r) => r.teacher?.staffCode || r.staffCode || '' },
+                      { label: 'Name (EN)', value: (r) => r.teacher?.fullName?.en || r.fullName?.en || '' },
+                      { label: 'Name (KM)', value: (r) => r.teacher?.fullName?.km || r.fullName?.km || '' },
+                      { label: 'Status', key: 'status' },
+                      { label: 'Check-In', key: 'checkInTime' },
+                      { label: 'Check-Out', key: 'checkOutTime' },
+                      { label: 'Note', key: 'note' },
+                    ]
+                  : [
+                      { label: 'Code', value: (r) => r.teacher?.staffCode || r.staffCode || '' },
+                      { label: 'Name (EN)', value: (r) => r.teacher?.fullName?.en || r.fullName?.en || '' },
+                      { label: 'Present', key: 'present' },
+                      { label: 'Late', key: 'late' },
+                      { label: 'Absent', key: 'absent' },
+                      { label: 'Leave', key: 'leave' },
+                    ],
+                rows: isDaily ? rows : reportRows,
+              });
+            }}
+            disabled={(tab === 'daily' ? rows : reportRows).length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
           <Link
             href="/admin/school/face-attendance?role=teacher"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
