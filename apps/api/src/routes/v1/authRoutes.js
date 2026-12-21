@@ -24,7 +24,15 @@ router.post('/refresh', authLimiter, validateBody(refreshSchema), refresh);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, me);
 router.put('/profile', authenticate, validateBody(updateProfileSchema), updateProfile);
-router.post('/avatar', authenticate, uploadMiddleware.single('file'), uploadMedia);
+function requireImageUpload(req, res, next) {
+  if (!req.file) return next();
+  if (!String(req.file.mimetype || '').startsWith('image/')) {
+    return res.status(400).json({ success: false, message: 'Avatar must be an image file' });
+  }
+  return next();
+}
+
+router.post('/avatar', authenticate, uploadMiddleware.single('file'), requireImageUpload, uploadMedia);
 router.put('/password', authenticate, validateBody(changePasswordSchema), changePassword);
 
 export default router;

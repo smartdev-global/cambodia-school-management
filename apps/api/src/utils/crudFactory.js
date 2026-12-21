@@ -35,6 +35,7 @@ export function createCrudHandlers({
   Model,
   resourceName,
   searchFields = [],
+  extraSearchFilter = null,
   defaultSort = { createdAt: -1 },
   populate = '',
   beforeCreate = null,
@@ -48,6 +49,7 @@ export function createCrudHandlers({
         const filter = { deletedAt: null };
 
         const status = safeQueryString(req.query.status);
+        const reviewStatus = safeQueryString(req.query.reviewStatus);
         const location = safeQueryString(req.query.location);
         const type = safeQueryString(req.query.type);
         const approvalStatus = safeQueryString(req.query.approvalStatus);
@@ -108,9 +110,40 @@ export function createCrudHandlers({
           filter.isPublicApproved = req.query.isPublicApproved === 'true';
         }
 
-        if (search && searchFields.length > 0) {
+        const andConditions = [];
+        if (reviewStatus) {
+          if (reviewStatus === 'submitted') {
+            andConditions.push({
+              $or: [
+                { reviewStatus: 'submitted' },
+                { reviewStatus: { $exists: false } },
+                { reviewStatus: null },
+                { reviewStatus: '' },
+              ],
+            });
+          } else {
+            filter.reviewStatus = reviewStatus;
+          }
+        }
+
+        if (search && (searchFields.length > 0 || extraSearchFilter)) {
           const regex = new RegExp(escapeRegex(search), 'i');
-          filter.$or = searchFields.map((f) => ({ [f]: regex }));
+          const orClauses = searchFields.map((f) => ({ [f]: regex }));
+          if (extraSearchFilter) {
+            const extra = await extraSearchFilter(search, regex, req);
+            if (Array.isArray(extra) && extra.length > 0) {
+              orClauses.push(...extra);
+            }
+          }
+          if (orClauses.length > 0) {
+            andConditions.push({ $or: orClauses });
+          }
+        }
+
+        if (andConditions.length === 1 && andConditions[0].$or) {
+          filter.$or = andConditions[0].$or;
+        } else if (andConditions.length > 0) {
+          filter.$and = andConditions;
         }
 
         let query = Model.find(filter).sort(defaultSort).skip(skip).limit(limit);

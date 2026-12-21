@@ -720,7 +720,7 @@ export default function StudentCardsPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name or student code..."
+                placeholder="Search Student ID or name..."
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#0a2558] outline-none pl-8 pr-3 py-2 text-xs transition"
               />
             </div>

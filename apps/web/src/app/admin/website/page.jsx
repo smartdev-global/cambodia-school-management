@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import gsap from 'gsap';
 import { motion } from 'framer-motion';
 
 const OverviewAreaChart = dynamic(
@@ -90,6 +89,8 @@ import { adminFetch } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 import { useAdminTheme } from '@/context/AdminThemeContext';
+import { useAdminLayout } from '@/context/AdminLayoutContext';
+import { ErrorBanner } from '@/components/admin/AdminUi';
 
 function formatAuditAction(action = '', resource = '') {
   const clean = String(action)
@@ -119,7 +120,10 @@ function MiniSparkline({ color = '#1d6ef5', points = '0,22 18,16 34,20 52,10 70,
 export default function WebsiteOverviewPage() {
   const { hasPermission } = useAuth();
   const { activeTheme } = useAdminTheme();
+  const { schoolSettings } = useAdminLayout();
+  const schoolName = schoolSettings?.schoolName?.en || 'RoboTech Academy';
   const [data, setData] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
   const [finance, setFinance] = useState(null);
   const [invoiceSummary, setInvoiceSummary] = useState(null);
   const [draftPayrollCount, setDraftPayrollCount] = useState(0);
@@ -129,15 +133,19 @@ export default function WebsiteOverviewPage() {
     return '';
   });
   const [loading, setLoading] = useState(true);
-  const heroRef = useRef(null);
 
-  useEffect(() => {
+  const loadOverview = () => {
     const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
     setLoading(true);
+    setErrorMsg('');
     adminFetch(`/admin/website/overview${qs}`)
       .then((res) => setData(res.data))
-      .catch(() => {})
+      .catch((err) => setErrorMsg(err?.message || 'Failed to load dashboard overview'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadOverview();
   }, [branchId]);
 
   useEffect(() => {
@@ -188,21 +196,6 @@ export default function WebsiteOverviewPage() {
       });
     }
   }, [branchId, hasPermission]);
-
-  useEffect(() => {
-    if (loading || !heroRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.from('.dash-hero-item', {
-        y: 18,
-        opacity: 0,
-        duration: 0.55,
-        stagger: 0.08,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-    }, heroRef);
-    return () => ctx.revert();
-  }, [loading]);
 
   const stats = data?.stats || {};
   const upcomingEvents = data?.upcomingEvents || [];
@@ -351,8 +344,9 @@ export default function WebsiteOverviewPage() {
   return (
     <AdminShell
       title="Dashboard"
-      subtitle="SmartEdu School Management & Dynamic Website CMS"
+      subtitle={`${schoolName} — School Management & Dynamic Website CMS`}
     >
+      {errorMsg && <ErrorBanner message={errorMsg} onRetry={loadOverview} />}
       {loading ? (
         <div className="space-y-5">
           <div className="h-44 rounded-3xl bg-white border border-slate-200 animate-pulse" />
@@ -370,8 +364,10 @@ export default function WebsiteOverviewPage() {
       ) : (
         <div className="space-y-6">
           {/* HERO WELCOME BANNER */}
-          <div
-            ref={heroRef}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-7 lg:p-9 shadow-lg"
           >
             <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
@@ -382,7 +378,7 @@ export default function WebsiteOverviewPage() {
                   <Sparkles className="w-3.5 h-3.5" /> Integrated School &amp; CMS Console
                 </span>
                 <h1 className="dash-hero-item text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
-                  Welcome to <span className="text-[#facc15]">SmartEdu</span> School Management System
+                  Welcome to <span className="text-[#facc15]">{schoolName}</span> Management System
                 </h1>
                 <p className="dash-hero-item text-sm text-blue-100/90 mt-2 max-w-xl">
                   Manage your dynamic bilingual school website, academic events, admissions inquiries, and private student records in one unified workspace.
@@ -454,7 +450,7 @@ export default function WebsiteOverviewPage() {
                 </Link>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* TODAY'S LIVE OPERATIONS STRIP */}
           {opsToday && (
@@ -826,7 +822,7 @@ export default function WebsiteOverviewPage() {
             <AdminCard delay={320} className="lg:col-span-4 rounded-2xl bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-6 flex flex-col justify-between shadow-md">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#facc15]">
-                  SmartEdu International CMS
+                  {schoolName} CMS
                 </div>
                 <h3 className="text-xl font-extrabold mt-1 leading-snug">
                   Building a Brighter Future Together

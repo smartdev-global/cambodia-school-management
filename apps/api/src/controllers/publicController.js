@@ -992,7 +992,7 @@ export async function getPublicCareers(req, res, next) {
 
     const cacheKey = `public:careers:${page}:${limit}:${department}:${employmentType}:${q}`;
     const cached = getCache(cacheKey);
-    if (cached) return sendPaginated(res, cached.items, cached.meta);
+    if (cached) return sendPaginated(res, cached.items, cached.meta.total, cached.meta.page, cached.meta.limit);
 
     const filter = { deletedAt: null, status: 'published' };
     if (department) filter.department = department;
@@ -1021,7 +1021,7 @@ export async function getPublicCareers(req, res, next) {
 
     const meta = { page, limit, total };
     setCache(cacheKey, { items, meta }, 60);
-    return sendPaginated(res, items, meta);
+    return sendPaginated(res, items, total, page, limit);
   } catch (err) {
     return next(err);
   }

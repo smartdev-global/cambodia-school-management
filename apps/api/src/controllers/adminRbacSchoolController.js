@@ -19,12 +19,33 @@ export function listAllPermissions(_req, res) {
   return sendSuccess(res, PERMISSIONS);
 }
 
+const VALID_PERMISSION_SET = new Set(PERMISSIONS);
+
+function sanitizePermissions(perms) {
+  if (!Array.isArray(perms)) return [];
+  return Array.from(new Set(perms.filter((p) => typeof p === 'string' && VALID_PERMISSION_SET.has(p))));
+}
+
+function isSuperAdminRoleDoc(role) {
+  if (!role) return false;
+  const normalizedName = String(role.name || '').toLowerCase().replace(/\s+/g, '');
+  return role.slug === 'super-admin' || role.slug === 'superadmin' || normalizedName === 'superadmin';
+}
+
 export const roleCrud = createCrudHandlers({
   Model: Role,
   resourceName: 'role',
   searchFields: ['name', 'slug'],
   beforeCreate: async (payload) => {
     if (!payload.slug) payload.slug = makeSlug(payload.name);
+    if (isSuperAdminRoleDoc(payload)) {
+      const err = new Error('Cannot create a duplicate SuperAdmin role');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (Array.isArray(payload.permissions)) {
+      payload.permissions = sanitizePermissions(payload.permissions);
+    }
     return payload;
   },
 });
@@ -33,15 +54,12 @@ export async function updateRoleSafe(req, res, next) {
   try {
     const role = await Role.findOne({ _id: req.params.id, deletedAt: null });
     if (!role) return sendError(res, 'Role not found', 404);
-    const normalizedName = String(role.name || '').toLowerCase().replace(/\s+/g, '');
-    const isSuperAdmin =
-      role.slug === 'super-admin' || role.slug === 'superadmin' || normalizedName === 'superadmin';
-    if (isSuperAdmin) {
+    if (isSuperAdminRoleDoc(role)) {
       return sendError(res, 'SuperAdmin role has full permissions and cannot be edited', 403);
     }
     if (req.body.name !== undefined) role.name = req.body.name;
     if (req.body.description !== undefined) role.description = req.body.description;
-    if (Array.isArray(req.body.permissions)) role.permissions = req.body.permissions;
+    if (Array.isArray(req.body.permissions)) role.permissions = sanitizePermissions(req.body.permissions);
     await role.save();
     invalidateCacheByPrefix('auth:');
     await logAudit(req, 'UPDATE', 'role', role._id);
@@ -71,8 +89,16 @@ export const userCrud = createCrudHandlers({
   resourceName: 'user',
   searchFields: ['fullName', 'email'],
   populate: 'role',
-  beforeCreate: async (payload) => {
+  beforeCreate: async (payload, req) => {
     if (!isValidEmail(payload.email || '')) throw badRequest('Please enter a valid email address');
+    if (payload.role && req?.user?.role?.slug !== 'super-admin') {
+      const targetRole = await Role.findById(payload.role).select('name slug').lean();
+      if (isSuperAdminRoleDoc(targetRole)) {
+        const err = new Error('Only SuperAdmin can assign the SuperAdmin role');
+        err.statusCode = 403;
+        throw err;
+      }
+    }
     const rawPassword = String(payload.password || '');
     if (!isStrongPassword(rawPassword)) {
       throw badRequest(
@@ -84,9 +110,27 @@ export const userCrud = createCrudHandlers({
     delete payload.password;
     return payload;
   },
-  beforeUpdate: async (payload, _existing, req) => {
+  beforeUpdate: async (payload, existing, req) => {
     if (payload.email !== undefined && !isValidEmail(payload.email)) {
       throw badRequest('Please enter a valid email address');
+    }
+    if (req?.user?.role?.slug !== 'super-admin') {
+      if (existing?.role) {
+        const currentRole = await Role.findById(existing.role).select('name slug').lean();
+        if (isSuperAdminRoleDoc(currentRole)) {
+          const err = new Error('Only SuperAdmin can modify a SuperAdmin account');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
+      if (payload.role) {
+        const targetRole = await Role.findById(payload.role).select('name slug').lean();
+        if (isSuperAdminRoleDoc(targetRole)) {
+          const err = new Error('Only SuperAdmin can assign the SuperAdmin role');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
     }
     let bumpToken = false;
     if (payload.password) {
@@ -103,8 +147,7 @@ export const userCrud = createCrudHandlers({
     if (payload.isActive === false || payload.role !== undefined) {
       bumpToken = true;
     }
-    if (bumpToken && req?.params?.id) {
-      const existing = await User.findById(req.params.id).select('tokenVersion').lean();
+    if (bumpToken) {
       payload.tokenVersion = Number(existing?.tokenVersion || 0) + 1;
     }
     return payload;

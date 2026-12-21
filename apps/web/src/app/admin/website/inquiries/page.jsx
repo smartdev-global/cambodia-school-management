@@ -20,6 +20,7 @@ export default function InquiriesPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [reviewStatusFilter, setReviewStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [notesDraft, setNotesDraft] = useState({});
@@ -32,6 +33,7 @@ export default function InquiriesPage() {
       const qs = new URLSearchParams({ limit: '20', page: String(page) });
       if (typeFilter) qs.set('type', typeFilter);
       if (statusFilter) qs.set('status', statusFilter);
+      if (reviewStatusFilter) qs.set('reviewStatus', reviewStatusFilter);
       if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       const res = await adminFetch(`/admin/website/inquiries?${qs.toString()}`);
       setInquiries(res.data || []);
@@ -42,13 +44,13 @@ export default function InquiriesPage() {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load(); }, [page, typeFilter, statusFilter, debouncedSearch]);
+  useEffect(() => { load(); }, [page, typeFilter, statusFilter, reviewStatusFilter, debouncedSearch]);
 
   const filteredInquiries = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return inquiries;
     return inquiries.filter((inq) =>
-      [inq.fullName, inq.email, inq.phone, inq.studentName, inq.message, inq.formTitle, inq.applicationCode]
+      [inq.fullName, inq.email, inq.phone, inq.studentName, inq.message, inq.formTitle, inq.applicationCode, inq.convertedStudentCode]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(q))
     );
@@ -143,7 +145,7 @@ export default function InquiriesPage() {
     >
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         {/* Admissions Pipeline Summary */}
-        {inquiries.some((i) => i.type === 'admission') && (
+        {(typeFilter === '' || typeFilter === 'admission') && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
             {[
               { key: 'submitted', label: 'Submitted', tone: 'bg-slate-50 border-slate-200 text-slate-800' },
@@ -155,15 +157,13 @@ export default function InquiriesPage() {
                 (i) => i.type === 'admission' && (i.reviewStatus || 'submitted') === stage.key
               ).length;
               return (
-                <button
+                <div
                   key={stage.key}
-                  type="button"
-                  onClick={() => setTypeFilter('admission')}
-                  className={`p-3 rounded-xl border text-left transition hover:shadow-xs cursor-pointer ${stage.tone}`}
+                  className={`p-3 rounded-xl border text-left ${stage.tone}`}
                 >
                   <div className="text-[11px] font-bold uppercase opacity-75">{stage.label}</div>
                   <div className="text-xl font-extrabold mt-0.5">{count}</div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -173,7 +173,11 @@ export default function InquiriesPage() {
             {['', 'contact', 'admission', 'custom'].map((t) => (
               <button
                 key={t || 'all'}
-                onClick={() => setTypeFilter(t)}
+                onClick={() => {
+                  setPage(1);
+                  setTypeFilter(t);
+                  if (t && t !== 'admission') setReviewStatusFilter('');
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
                   typeFilter === t ? 'bg-[#0a2558] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
@@ -187,7 +191,7 @@ export default function InquiriesPage() {
               {['', 'new', 'in_progress', 'resolved'].map((st) => (
                 <button
                   key={st || 'all-status'}
-                  onClick={() => setStatusFilter(st)}
+                  onClick={() => { setPage(1); setStatusFilter(st); }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
                     statusFilter === st ? 'bg-[#1d6ef5] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
@@ -196,13 +200,34 @@ export default function InquiriesPage() {
                 </button>
               ))}
             </div>
-            <div className="relative w-full sm:w-56">
+            {(typeFilter === '' || typeFilter === 'admission') && (
+              <select
+                value={reviewStatusFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPage(1);
+                  setReviewStatusFilter(val);
+                  if (val) setTypeFilter('admission');
+                }}
+                aria-label="Filter by review stage"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] cursor-pointer"
+              >
+                <option value="">All Review Stages</option>
+                <option value="submitted">Submitted</option>
+                <option value="under_review">Under Review</option>
+                <option value="interview_scheduled">Interview</option>
+                <option value="approved">Approved / Enrolled</option>
+                <option value="waitlisted">Waitlisted</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            )}
+            <div className="relative w-full sm:w-64">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, phone, email..."
+                onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+                placeholder="Search name, phone, email, Student ID..."
                 className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
               />
             </div>

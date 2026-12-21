@@ -33,4 +33,7 @@ const studentShiftTransferSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+studentShiftTransferSchema.index({ deletedAt: 1, createdAt: -1 });
+studentShiftTransferSchema.index({ deletedAt: 1, studentId: 1, createdAt: -1 });
+
 export const StudentShiftTransfer = mongoose.model('StudentShiftTransfer', studentShiftTransferSchema);

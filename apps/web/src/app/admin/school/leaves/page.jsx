@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   CalendarOff,
   Plus,
@@ -12,6 +12,7 @@ import {
   Users,
   X,
   Loader2,
+  Search,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
@@ -39,6 +40,7 @@ export default function LeaveRequestsPage() {
   );
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({ pending: 0, approved: 0, rejected: 0, onLeaveToday: 0 });
   const [students, setStudents] = useState([]);
@@ -174,6 +176,25 @@ export default function LeaveRequestsPage() {
     });
   };
 
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) =>
+      [
+        item.studentId?.studentCode,
+        item.studentId?.fullNameEn,
+        item.studentId?.fullNameKm,
+        item.teacherId?.staffCode,
+        item.teacherId?.fullName?.en,
+        item.teacherId?.fullName?.km,
+        item.reason,
+        item.leaveType,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [items, search]);
+
   return (
     <AdminShell
       title="Leave Requests"
@@ -241,7 +262,17 @@ export default function LeaveRequestsPage() {
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
         </select>
-        <span className="text-xs text-slate-500 ml-auto">{items.length} request(s)</span>
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search Student ID, name, reason..."
+            className="w-full rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
+          />
+        </div>
+        <span className="text-xs text-slate-500 ml-auto">{filteredItems.length} request(s)</span>
       </div>
 
       {errorMsg && <ErrorBanner message={errorMsg} onRetry={loadData} />}
@@ -249,7 +280,7 @@ export default function LeaveRequestsPage() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-5"><LoadingSkeleton rows={5} /></div>
-        ) : items.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           <div className="p-8">
             <EmptyState
               title="No leave requests yet"
@@ -271,7 +302,7 @@ export default function LeaveRequestsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {items.map((item) => {
+                {filteredItems.map((item) => {
                   const isStu = item.personType === 'student';
                   const name = isStu
                     ? item.studentId?.fullNameEn || '—'

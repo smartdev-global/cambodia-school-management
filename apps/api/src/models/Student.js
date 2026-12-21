@@ -94,4 +94,9 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+studentSchema.index({ deletedAt: 1, createdAt: -1 });
+studentSchema.index({ deletedAt: 1, branchId: 1, enrollmentStatus: 1 });
+studentSchema.index({ deletedAt: 1, tuitionStatus: 1 });
+studentSchema.index({ boundDeviceId: 1 });
+
 export const Student = mongoose.model('Student', studentSchema);

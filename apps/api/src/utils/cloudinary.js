@@ -97,7 +97,7 @@ export async function fetchSignedCloudinaryPdf(secureUrl = '') {
   });
 
   const endpoint = `https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/${resourceType}/download?${params.toString()}`;
-  const res = await fetch(endpoint);
+  const res = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) return null;
 
   const buffer = Buffer.from(await res.arrayBuffer());

@@ -35,4 +35,7 @@ const leaveRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+leaveRequestSchema.index({ deletedAt: 1, createdAt: -1 });
+leaveRequestSchema.index({ deletedAt: 1, branchId: 1, status: 1 });
+
 export const LeaveRequest = mongoose.model('LeaveRequest', leaveRequestSchema);

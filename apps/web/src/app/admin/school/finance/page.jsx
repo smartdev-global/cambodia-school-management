@@ -690,7 +690,7 @@ export default function FinancePage() {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex flex-wrap gap-2 flex-1">
               <input
-                placeholder="Search title, code, ref..."
+                placeholder="Search Student ID, title, code, ref..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-1.5 text-xs"

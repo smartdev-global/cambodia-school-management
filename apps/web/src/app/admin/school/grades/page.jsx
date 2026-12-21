@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ClipboardList, Save, Printer, FileText, X } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { ClipboardList, Save, Printer, FileText, X, Search } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase } from '@/lib/api';
@@ -50,6 +50,7 @@ export default function GradesPage() {
   );
 
   const [rows, setRows] = useState([]);
+  const [studentSearch, setStudentSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -172,6 +173,17 @@ export default function GradesPage() {
     setTimeout(() => window.print(), 80);
   };
 
+  const filteredRows = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    const indexed = rows.map((r, idx) => ({ r, idx }));
+    if (!q) return indexed;
+    return indexed.filter(({ r }) =>
+      [r.student?.studentCode, r.student?.fullNameEn, r.student?.fullNameKm]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [rows, studentSearch]);
+
   return (
     <AdminShell
       title="Grades & Report Cards"
@@ -184,7 +196,7 @@ export default function GradesPage() {
     >
       <ErrorBanner message={errorMsg} onRetry={loadSheet} />
 
-      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid grid-cols-2 lg:grid-cols-6 gap-3">
         <select value={academicYearId} onChange={(e) => setAcademicYearId(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
           <option value="">Academic Year</option>
           {options.academicYears.map((y) => <option key={y._id} value={y._id}>{y.name?.en || y.code}</option>)}
@@ -201,6 +213,16 @@ export default function GradesPage() {
           {TERMS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <input type="number" min="1" value={maxScore} onChange={(e) => setMaxScore(Number(e.target.value) || 100)} placeholder="Max Score" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold" />
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={studentSearch}
+            onChange={(e) => setStudentSearch(e.target.value)}
+            placeholder="Search Student ID or name..."
+            className="w-full rounded-lg border border-slate-300 pl-8 pr-2.5 py-2 text-xs font-semibold"
+          />
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-5">
@@ -223,7 +245,7 @@ export default function GradesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((r, idx) => {
+                {filteredRows.map(({ r, idx }) => {
                   const lg = calcGrade(r.score, maxScore);
                   return (
                     <tr key={r.student._id} className="hover:bg-slate-50/70">

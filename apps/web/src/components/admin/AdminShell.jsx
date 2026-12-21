@@ -70,6 +70,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { useAdminTheme } from '@/context/AdminThemeContext';
+import { useAdminLayout } from '@/context/AdminLayoutContext';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { isValidEmail } from '@/lib/validators';
@@ -192,15 +193,20 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const { lang, toggleLang } = useLanguage();
   const { toast } = useToast();
   const { activeTheme } = useAdminTheme();
+  const {
+    sidebarCollapsed,
+    toggleSidebarCollapsed,
+    branches,
+    newInquiriesCount,
+    recentInquiries,
+    newCareersCount,
+    schoolSettings,
+  } = useAdminLayout();
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(() => findActiveParentId(pathname));
-  const [newInquiriesCount, setNewInquiriesCount] = useState(0);
-  const [recentInquiries, setRecentInquiries] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [newCareersCount, setNewCareersCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -214,26 +220,11 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
   const [savingPassword, setSavingPassword] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [quickOpen, setQuickOpen] = useState(false);
-  const [branches, setBranches] = useState([]);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState(() => {
     if (typeof window !== 'undefined') return localStorage.getItem('admin_branch_id') || '';
     return '';
   });
-
-  useEffect(() => {
-    if (!user) return;
-    if (
-      hasPermission('school.branches.manage') ||
-      hasPermission('school.academics.manage') ||
-      hasPermission('school.students.manage') ||
-      hasPermission('school.attendance.manage')
-    ) {
-      adminFetch('/admin/school/branches?isActive=true&limit=50')
-        .then((res) => setBranches(res.data || []))
-        .catch(() => {});
-    }
-  }, [user]);
 
   const handleBranchSwitch = (branchId) => {
     setSelectedBranchId(branchId);
@@ -243,32 +234,6 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
       window.dispatchEvent(new CustomEvent('admin-branch-change', { detail: branchId }));
     }
   };
-
-  useEffect(() => {
-    if (!user) return;
-    const fetchNotifs = () => {
-      if (hasPermission('website.inquiries.manage')) {
-        adminFetch('/admin/website/inquiries?status=new&limit=8')
-          .then((res) => {
-            const list = res.data || [];
-            const total = res.meta?.total ?? list.length;
-            setNewInquiriesCount(total);
-            setRecentInquiries(list);
-          })
-          .catch(() => {});
-      }
-      if (hasPermission('school.careers.manage')) {
-        adminFetch('/admin/school/careers/overview')
-          .then((res) => {
-            setNewCareersCount(res.data?.newApplications || 0);
-          })
-          .catch(() => {});
-      }
-    };
-    fetchNotifs();
-    const timer = setInterval(fetchNotifs, 30000);
-    return () => clearInterval(timer);
-  }, [user]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -386,20 +351,22 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
         <div className={`h-16 px-4 flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} border-b border-white/10 shrink-0 relative`}>
           <Link href="/admin/website" className="flex items-center gap-3 min-w-0">
             <img
-              src="/images/school-logo.jpg"
-              alt="SmartEdu School"
+              src={resolveMediaUrl(schoolSettings?.logoUrl) || '/images/school-logo.jpg'}
+              alt={schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap'}
               className="w-9 h-9 rounded-xl object-cover border-2 border-[#facc15]/75 shadow-sm shrink-0"
             />
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <div className="text-sm font-extrabold text-white leading-tight tracking-tight">SmartEdu</div>
+                <div className="text-sm font-extrabold text-white leading-tight tracking-tight truncate">
+                  {schoolSettings?.schoolName?.en || 'RoboTech Academy'}
+                </div>
                 <div className="text-[11px] text-[#facc15] font-medium truncate">School Management</div>
               </div>
             )}
           </Link>
           <button
             type="button"
-            onClick={() => setSidebarCollapsed((v) => !v)}
+            onClick={toggleSidebarCollapsed}
             className={`hidden lg:inline-flex items-center justify-center transition cursor-pointer ${
               sidebarCollapsed
                 ? 'absolute -right-3 top-5 w-6 h-6 rounded-full bg-white text-[#0a2558] border border-slate-200 shadow-md hover:bg-[#facc15]'

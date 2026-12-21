@@ -37,4 +37,7 @@ const financeTransactionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+financeTransactionSchema.index({ deletedAt: 1, transactionDate: -1, createdAt: -1 });
+financeTransactionSchema.index({ deletedAt: 1, branchId: 1, type: 1, status: 1 });
+
 export const FinanceTransaction = mongoose.model('FinanceTransaction', financeTransactionSchema);

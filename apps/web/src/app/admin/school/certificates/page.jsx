@@ -23,6 +23,7 @@ import {
 import { adminFetch, getApiBase } from '@/lib/api';
 import { downloadCertificatePdf } from '@/lib/certificatePdf';
 import { useToast } from '@/context/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
 
 const TYPE_LABELS = {
   completion: 'Completion',
@@ -63,6 +64,7 @@ export default function CertificatesPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [typeFilter, setTypeFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState(() =>
     typeof window !== 'undefined' ? localStorage.getItem('admin_branch_id') || '' : ''
@@ -88,7 +90,7 @@ export default function CertificatesPage() {
     setErrorMsg('');
     try {
       const qs = new URLSearchParams({ limit: '100' });
-      if (search.trim()) qs.set('search', search.trim());
+      if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       if (typeFilter) qs.set('type', typeFilter);
       if (branchFilter) qs.set('branchId', branchFilter);
       const stQs = new URLSearchParams({ limit: '200' });
@@ -122,7 +124,7 @@ export default function CertificatesPage() {
 
   useEffect(() => {
     load();
-  }, [typeFilter, branchFilter]);
+  }, [typeFilter, branchFilter, debouncedSearch]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || templates.length === 0) return;
@@ -541,7 +543,7 @@ export default function CertificatesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex gap-2 flex-1">
               <input
-                placeholder="Search code, title, signatory..."
+                placeholder="Search Student ID, name, cert code, title..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') load(); }}

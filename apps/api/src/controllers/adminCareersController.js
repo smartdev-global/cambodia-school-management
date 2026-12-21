@@ -132,7 +132,7 @@ export async function listCareerJobs(req, res, next) {
     const countMap = new Map(counts.map((c) => [String(c._id), c.count]));
     const items = jobs.map((j) => ({ ...j, applicationCount: countMap.get(String(j._id)) || 0 }));
 
-    return sendPaginated(res, items, { page, limit, total });
+    return sendPaginated(res, items, total, page, limit);
   } catch (err) {
     return next(err);
   }
@@ -253,7 +253,7 @@ export async function listCareerApplications(req, res, next) {
       CareerApplication.countDocuments(filter),
     ]);
 
-    return sendPaginated(res, items, { page, limit, total });
+    return sendPaginated(res, items, total, page, limit);
   } catch (err) {
     return next(err);
   }
