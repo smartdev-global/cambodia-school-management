@@ -93,34 +93,43 @@ export default function CertificatesPage() {
       if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       if (typeFilter) qs.set('type', typeFilter);
       if (branchFilter) qs.set('branchId', branchFilter);
-      const stQs = new URLSearchParams({ limit: '200' });
-      if (branchFilter) stQs.set('branchId', branchFilter);
-      const [cRes, tRes, sRes, bRes, oRes] = await Promise.all([
-        adminFetch(`/admin/school/certificates?${qs.toString()}`),
-        adminFetch('/admin/school/certificate-templates?isActive=true&limit=50'),
-        adminFetch(`/admin/school/students?${stQs.toString()}`),
-        adminFetch('/admin/school/branches?limit=100'),
-        adminFetch('/admin/school/academics/options'),
-      ]);
+      const cRes = await adminFetch(`/admin/school/certificates?${qs.toString()}`);
       setCerts(cRes.data || []);
-      setTemplates(tRes.data || []);
-      setStudents(sRes.data || []);
-      setBranches(bRes.data || []);
-      setOptions({
-        academicYears: oRes.data?.academicYears || [],
-        grades: oRes.data?.grades || [],
-        subjects: oRes.data?.subjects || [],
-      });
-      fetch(`${getApiBase()}/public/settings`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((res) => { if (res?.data) setSchoolSettings(res.data); })
-        .catch(() => {});
     } catch (err) {
       setErrorMsg(err.message || 'Failed to load certificates');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const stQs = new URLSearchParams({ limit: '200' });
+    if (branchFilter) stQs.set('branchId', branchFilter);
+    Promise.all([
+      adminFetch('/admin/school/certificate-templates?isActive=true&limit=50'),
+      adminFetch(`/admin/school/students?${stQs.toString()}`),
+      adminFetch('/admin/school/branches?limit=100'),
+      adminFetch('/admin/school/academics/options'),
+    ])
+      .then(([tRes, sRes, bRes, oRes]) => {
+        setTemplates(tRes.data || []);
+        setStudents(sRes.data || []);
+        setBranches(bRes.data || []);
+        setOptions({
+          academicYears: oRes.data?.academicYears || [],
+          grades: oRes.data?.grades || [],
+          subjects: oRes.data?.subjects || [],
+        });
+      })
+      .catch(() => {});
+  }, [branchFilter]);
+
+  useEffect(() => {
+    fetch(`${getApiBase()}/public/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => { if (res?.data) setSchoolSettings(res.data); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     load();
@@ -187,7 +196,7 @@ export default function CertificatesPage() {
         framePadding: activeTpl?.framePadding || null,
         contentScale: activeTpl?.contentScale ?? 100,
         verifyPosition: activeTpl?.verifyPosition || 'top-right',
-        schoolNameEn: cert.branchId?.name?.en || schoolSettings?.schoolName?.en || 'SmartEdu Academy',
+        schoolNameEn: cert.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap',
         schoolNameKm: cert.branchId?.name?.km || schoolSettings?.schoolName?.km || '',
         logoUrl: cert.branchId?.logoUrl || schoolSettings?.logoUrl || '',
         tagline: activeTpl?.tagline?.en || schoolSettings?.tagline?.en || 'Learn • Code • Innovate',
@@ -677,7 +686,7 @@ export default function CertificatesPage() {
             <div className="p-5 bg-slate-200/80 print:p-0 print:bg-white overflow-x-auto">
               {(() => {
                 const activeTpl = previewCert.templateId || templates.find((t) => t.isDefault) || null;
-                const schoolNameEn = previewCert.branchId?.name?.en || schoolSettings?.schoolName?.en || 'SmartEdu Academy';
+                const schoolNameEn = previewCert.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap';
                 const schoolNameKm = previewCert.branchId?.name?.km || schoolSettings?.schoolName?.km || '';
                 const logoUrl = previewCert.branchId?.logoUrl || schoolSettings?.logoUrl || '';
                 const issueDateText = previewCert.issueDate ? new Date(previewCert.issueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';

@@ -97,10 +97,10 @@ export function t(bilingualObj, lang = 'en', fallback = '') {
 export function stripDangerousHtml(rawHtml = '') {
   if (!rawHtml) return '';
   return String(rawHtml)
-    .replace(/<\s*(script|style|object|embed|form)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-    .replace(/<\s*(script|style|object|embed|meta|link)[^>]*\/?\s*>/gi, '')
+    .replace(/<\s*(script|style|iframe|object|embed|form|svg|math|base)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|iframe|object|embed|meta|link|base|svg)[^>]*\/?\s*>/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html):[^"']*\2/gi, '$1="#"');
+    .replace(/(href|src|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text\/html|&#[x0-9a-f]+;)[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*text\/html|&#[x0-9a-f]+;)[^']*'|(?:javascript|vbscript|data\s*:\s*text\/html):[^\s>]*)/gi, '$1="#"');
 }
 
 async function rawFetchPublicApi(path, tagsKey, revalidate) {

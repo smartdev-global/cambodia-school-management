@@ -4,15 +4,20 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Lock, Mail, ArrowRight, Eye, EyeOff, ShieldCheck, Globe, LayoutTemplate } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useAdminLayout } from '@/context/AdminLayoutContext';
 import { useToast } from '@/context/ToastContext';
+import { resolveMediaUrl } from '@/lib/api';
 import { isValidEmail } from '@/lib/validators';
 
 export default function AdminLoginPage() {
   const { user, loading, login } = useAuth();
+  const { schoolSettings } = useAdminLayout();
   const { toast } = useToast();
   const router = useRouter();
+  const schoolName = schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap';
+  const schoolLogo = resolveMediaUrl(schoolSettings?.logoUrl) || '/images/school-logo.jpg';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -38,7 +43,7 @@ export default function AdminLoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
-      toast.success('Welcome back to School Admin CMS');
+      toast.success(`Welcome back to ${schoolName}`);
       router.push('/admin/website');
     } catch (err) {
       toast.error(err.message || 'Login failed');
@@ -48,63 +53,29 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 grid grid-cols-1 lg:grid-cols-12">
-      <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white p-12 flex-col justify-between">
-        <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-slate-100 flex items-center justify-center p-6">
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="bg-white rounded-3xl shadow-xl max-w-md w-full p-8 border border-slate-200/80"
+      >
+        <div className="flex items-center gap-3.5 pb-6 mb-6 border-b border-slate-100">
           <img
-            src="/images/school-logo.jpg"
-            alt="RoboTech Academy Siem Reap"
-            className="w-12 h-12 rounded-xl object-cover border-2 border-[#facc15]/80 shadow"
+            src={schoolLogo}
+            alt={schoolName}
+            className="w-12 h-12 rounded-2xl object-cover border-2 border-[#1d6ef5]/25 shadow-sm shrink-0"
           />
-          <div>
-            <div className="font-bold text-base">RoboTech Academy Siem Reap</div>
-            <div className="text-xs text-[#facc15]">Integrated CMS &amp; Management</div>
+          <div className="min-w-0">
+            <div className="font-extrabold text-base text-[#0a2558] leading-tight truncate">{schoolName}</div>
+            <div className="text-xs font-medium text-slate-500 mt-0.5">School Portal</div>
           </div>
         </div>
 
-        <div className="space-y-6">
-          <h2 className="text-3xl font-extrabold leading-tight">
-            Manage your dynamic school website & operations in one place.
-          </h2>
-          <div className="space-y-4 text-sm text-slate-200">
-            {[
-              { icon: Globe, color: 'text-[#facc15]', text: 'Bilingual Khmer & English publishing with instant cache revalidation' },
-              { icon: LayoutTemplate, color: 'text-sky-300', text: '14 CMS modules including Menu Builder, Pages, Homepage & Media' },
-              { icon: ShieldCheck, color: 'text-[#facc15]', text: 'Granular Role & Permission Access Control (RBAC)' },
-            ].map((feat, idx) => {
-              const FeatIcon = feat.icon;
-              return (
-                <motion.div
-                  key={feat.text}
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.4, delay: 0.12 * idx, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex items-center gap-3"
-                >
-                  <FeatIcon className={`w-5 h-5 ${feat.color} shrink-0`} />
-                  <span>{feat.text}</span>
-                </motion.div>
-              );
-            })}
-          </div>
+        <div className="mb-6">
+          <h1 className="text-2xl font-extrabold text-[#0a2558]">Welcome Back</h1>
+          <p className="text-xs text-slate-500 mt-1">Sign in with your account credentials to continue</p>
         </div>
-
-        <div className="text-xs text-slate-300/70">
-          © 2026 Cambodian Private School Management Platform
-        </div>
-      </div>
-
-      <div className="lg:col-span-7 flex items-center justify-center p-6">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="bg-white rounded-3xl shadow-xl max-w-md w-full p-8 border border-slate-200/80"
-        >
-          <div className="mb-6">
-            <h1 className="text-2xl font-extrabold text-[#0a2558]">Sign in to admin CMS</h1>
-            <p className="text-xs text-slate-500 mt-1">Enter your staff credentials to continue</p>
-          </div>
 
           <form noValidate autoComplete="off" onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -169,13 +140,12 @@ export default function AdminLoginPage() {
             </motion.button>
           </form>
 
-          <div className="mt-6 text-center">
-            <Link href="/" className="text-xs font-semibold text-[#1d6ef5] hover:underline">
-              ← Back to Public School Website
-            </Link>
-          </div>
-        </motion.div>
-      </div>
+        <div className="mt-6 text-center">
+          <Link href="/" className="text-xs font-semibold text-[#1d6ef5] hover:underline">
+            ← Back to Public School Website
+          </Link>
+        </div>
+      </motion.div>
     </div>
   );
 }

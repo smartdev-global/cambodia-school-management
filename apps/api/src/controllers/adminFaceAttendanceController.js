@@ -505,7 +505,9 @@ export async function markUnscannedAbsentAndNotify(req, res, next) {
       studentFilter.branchId = req.body.branchId;
     }
 
-    const students = await Student.find(studentFilter).lean();
+    const students = await Student.find(studentFilter)
+      .select('_id studentCode fullNameEn branchId academicYearId classroomId shiftId subjectIds guardianPhone guardianName')
+      .lean();
     const markedToday = await StudentAttendance.find({
       deletedAt: null,
       date: today,
@@ -515,31 +517,72 @@ export async function markUnscannedAbsentAndNotify(req, res, next) {
       .lean();
     const markedSet = new Set(markedToday.map((m) => String(m.studentId)));
 
-    let absentCount = 0;
-    for (const st of students) {
-      if (markedSet.has(String(st._id))) continue;
-      await StudentAttendance.create({
-        studentId: st._id,
-        branchId: st.branchId || null,
-        academicYearId: st.academicYearId || null,
-        classroomId: st.classroomId || null,
-        shiftId: st.shiftId || null,
-        subjectId: st.subjectIds?.[0] || null,
-        date: today,
-        status: 'absent',
-        source: 'face_ai',
-        note: 'Auto-marked absent (no check-in recorded)',
-        createdBy: req.user?.id || null,
-      });
-      await dispatchParentNotification({
-        student: st,
-        branchId: st.branchId,
-        eventType: 'absent',
-        message: `[Absence Alert] ${st.fullNameEn} (${st.studentCode}) has not checked in on ${today}.`,
-        req,
-      });
-      absentCount += 1;
+    const unscanned = students.filter((st) => !markedSet.has(String(st._id)));
+    if (unscanned.length > 0) {
+      await StudentAttendance.insertMany(
+        unscanned.map((st) => ({
+          studentId: st._id,
+          branchId: st.branchId || null,
+          academicYearId: st.academicYearId || null,
+          classroomId: st.classroomId || null,
+          shiftId: st.shiftId || null,
+          subjectId: st.subjectIds?.[0] || null,
+          date: today,
+          status: 'absent',
+          source: 'face_ai',
+          note: 'Auto-marked absent (no check-in recorded)',
+          createdBy: req.user?.id || null,
+        })),
+        { ordered: false }
+      ).catch(() => {});
+
+      const telegramToken = process.env.TELEGRAM_BOT_TOKEN;
+      const telegramChatId = process.env.TELEGRAM_CHAT_ID;
+      let channel = 'in_app';
+      let tgStatus = 'logged';
+      let tgError = '';
+      if (telegramToken && telegramChatId) {
+        channel = 'telegram';
+        try {
+          const previewNames = unscanned
+            .slice(0, 15)
+            .map((st) => `• ${st.fullNameEn} (${st.studentCode})`)
+            .join('\n');
+          const more = unscanned.length > 15 ? `\n...and ${unscanned.length - 15} more` : '';
+          const resp = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(5000),
+            body: JSON.stringify({
+              chat_id: telegramChatId,
+              text: `[Absence Summary — ${today}] ${unscanned.length} student(s) marked absent:\n${previewNames}${more}`,
+            }),
+          });
+          tgStatus = resp.ok ? 'sent' : 'failed';
+          if (!resp.ok) tgError = `Telegram HTTP ${resp.status}`;
+        } catch (err) {
+          tgStatus = 'failed';
+          tgError = err.message || 'Telegram dispatch failed';
+        }
+      }
+
+      const now = new Date();
+      await ParentNotificationLog.insertMany(
+        unscanned.map((st) => ({
+          studentId: st._id,
+          branchId: st.branchId || null,
+          eventType: 'absent',
+          channel,
+          recipient: st.guardianPhone || st.guardianName || 'Parent',
+          message: `[Absence Alert] ${st.fullNameEn} (${st.studentCode}) has not checked in on ${today}.`,
+          status: tgStatus,
+          sentAt: now,
+          error: tgError,
+          createdBy: req.user?.id || null,
+        }))
+      );
     }
+    const absentCount = unscanned.length;
 
     await logAudit(req, 'NOTIFY_ABSENT_PARENTS', 'studentAttendance', null, { date: today, absentCount });
     return sendSuccess(res, { absentCount }, `Marked ${absentCount} student(s) absent & logged parent alerts`);
@@ -562,6 +605,7 @@ export async function listEnrolledTeacherFaces(req, res, next) {
     const items = await TeacherFaceBiometric.find(filter)
       .select('-descriptorEncrypted')
       .sort({ updatedAt: -1 })
+      .limit(500)
       .populate({
         path: 'teacherId',
         match: { deletedAt: null },
@@ -877,6 +921,7 @@ export async function getTeacherFaceAttendanceAnalytics(req, res, next) {
       bioFilter.branchId = branchId;
     }
 
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const [totalTeachers, enrolledCount, todayRows, trendAgg] = await Promise.all([
       TeacherStaff.countDocuments(teacherFilter),
       TeacherFaceBiometric.countDocuments(bioFilter),
@@ -885,7 +930,7 @@ export async function getTeacherFaceAttendanceAnalytics(req, res, next) {
         .populate({ path: 'teacherId', match: { deletedAt: null }, select: 'staffCode fullName position department photoUrl' })
         .lean(),
       TeacherAttendance.aggregate([
-        { $match: attBase },
+        { $match: { ...attBase, date: { $gte: thirtyDaysAgo } } },
         {
           $group: {
             _id: '$date',

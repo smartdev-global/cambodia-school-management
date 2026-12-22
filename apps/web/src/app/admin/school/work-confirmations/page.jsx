@@ -114,24 +114,30 @@ export default function WorkConfirmationsPage() {
       if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       if (statusFilter) qs.set('status', statusFilter);
       if (branchFilter) qs.set('branchId', branchFilter);
-      const [wcRes, tRes, bRes] = await Promise.all([
-        adminFetch(`/admin/school/work-confirmations?${qs.toString()}`),
-        adminFetch('/admin/school/teachers?limit=200'),
-        adminFetch('/admin/school/branches?limit=100'),
-      ]);
+      const wcRes = await adminFetch(`/admin/school/work-confirmations?${qs.toString()}`);
       setItems(wcRes.data || []);
-      setTeachers(tRes.data || []);
-      setBranches(bRes.data || []);
-      fetch(`${getApiBase()}/public/settings`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((s) => { if (s?.data) setSchoolSettings(s.data); })
-        .catch(() => {});
     } catch (err) {
       setErrorMsg(err.message || 'Failed to load work confirmations');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    Promise.all([
+      adminFetch('/admin/school/teachers?limit=200'),
+      adminFetch('/admin/school/branches?limit=100'),
+    ])
+      .then(([tRes, bRes]) => {
+        setTeachers(tRes.data || []);
+        setBranches(bRes.data || []);
+      })
+      .catch(() => {});
+    fetch(`${getApiBase()}/public/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => { if (s?.data) setSchoolSettings(s.data); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const onBranch = (e) => setBranchFilter(e.detail || '');
@@ -574,7 +580,7 @@ export default function WorkConfirmationsPage() {
             </div>
             <div className="p-5 bg-slate-200/80 print:p-0 print:bg-white overflow-x-auto">
               {(() => {
-                const schoolNameEn = previewDoc.branchId?.name?.en || schoolSettings?.schoolName?.en || 'SmartEdu Academy';
+                const schoolNameEn = previewDoc.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap';
                 const schoolNameKm = previewDoc.branchId?.name?.km || schoolSettings?.schoolName?.km || '';
                 const tagline = schoolSettings?.tagline?.en || 'Learn • Code • Innovate';
                 const logoUrl = previewDoc.branchId?.logoUrl || schoolSettings?.logoUrl || '';

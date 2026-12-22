@@ -43,6 +43,7 @@ export default function MenuManagementPage() {
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const loadData = async () => {
     setLoadingList(true);
@@ -75,6 +76,7 @@ export default function MenuManagementPage() {
       toast.error('Please fill in the required menu label');
       return;
     }
+    setSaving(true);
     try {
       const payload = {
         ...form,
@@ -95,14 +97,14 @@ export default function MenuManagementPage() {
         });
         toast.success('Menu created');
       }
-      setForm(INITIAL_FORM);
+      setForm({ ...INITIAL_FORM, location: locationFilter });
       setEditingId(null);
       setShowErrors(false);
       loadData();
     } catch (err) {
       toast.error(err.message);
     } finally {
-      setLoadingList(false);
+      setSaving(false);
     }
   };
 

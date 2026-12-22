@@ -78,5 +78,12 @@ export default async function sitemap() {
     priority: 0.75,
   }));
 
-  return [...staticRoutes, ...pageEntries, ...contentEntries, ...eventEntries, ...formEntries, ...careerEntries];
+  const allEntries = [...staticRoutes, ...pageEntries, ...contentEntries, ...eventEntries, ...formEntries, ...careerEntries];
+  const deduped = new Map();
+  for (const entry of allEntries) {
+    if (!deduped.has(entry.url)) {
+      deduped.set(entry.url, entry);
+    }
+  }
+  return Array.from(deduped.values());
 }

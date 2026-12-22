@@ -97,6 +97,18 @@ const rawMulter = multer({
   },
 });
 
+const MIME_TO_EXT = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'application/pdf': '.pdf',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
+};
+
 export const uploadMiddleware = {
   single: (fieldName) => (req, res, next) => {
     rawMulter.single(fieldName)(req, res, (err) => {
@@ -109,8 +121,10 @@ export const uploadMiddleware = {
           sigErr.statusCode = 400;
           return next(sigErr);
         }
-        const ext = path.extname(req.file.originalname || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
-        req.file.filename = `${Date.now()}-${crypto.randomUUID()}${ext}`;
+        const canonicalExt =
+          MIME_TO_EXT[req.file.mimetype] ||
+          path.extname(req.file.originalname || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
+        req.file.filename = `${Date.now()}-${crypto.randomUUID()}${canonicalExt}`;
         return next();
       } catch (readErr) {
         return next(readErr);

@@ -31,12 +31,24 @@ import {
   Images,
   Quote,
   Phone,
+  Copy,
+  Link2,
+  X,
+  AlertCircle,
+  Monitor,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
-import { adminFetch } from '@/lib/api';
+import { HomepageStylePanel, DEFAULT_SECTION_STYLE, buildSectionPreviewStyle } from '@/components/admin/HomepageStylePanel';
+import {
+  HomepageItemsEditor,
+  QuickPageUrlInput,
+  createEmptyItemForType,
+  AUTO_SYNCED_DYNAMIC_SECTIONS,
+} from '@/components/admin/HomepageItemsEditor';
+import { ConfirmModal, LoadingSkeleton, StatusBadge } from '@/components/admin/AdminUi';
+import { adminFetch, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
 const SECTION_TYPES = [
@@ -55,6 +67,29 @@ const SECTION_TYPES = [
   'contact_info',
   'custom_cards',
 ];
+
+const SECTION_LABELS = {
+  hero_banner: 'Hero Banner',
+  welcome_message: 'Welcome Message',
+  about_school: 'About School',
+  mission_vision: 'Mission & Vision',
+  academic_programs: 'Academic Programs',
+  school_facilities: 'STEM Labs & Facilities',
+  why_choose_us: 'Why Choose Us',
+  latest_news: 'Latest News',
+  upcoming_events: 'Upcoming Events',
+  gallery: 'Photo Gallery',
+  testimonials: 'Testimonials',
+  partners: 'Partners & Logos',
+  contact_info: 'Contact & CTA',
+  custom_cards: 'Custom Cards',
+};
+
+const SYNCED_PAGE_SLUGS = {
+  mission_vision: '/mission-vision',
+  about_school: '/about',
+  school_facilities: '/facilities',
+};
 
 const SECTION_ICONS = {
   hero_banner: Sparkles,
@@ -81,20 +116,20 @@ const DEFAULT_LAYOUT = {
 };
 
 const SECTION_GUIDES = {
-  hero_banner: 'Uses Title, Subtitle, CTA Button/URL, and up to 2 Stat Items on the right-hand floating card (when no hero banner photo is active).',
-  welcome_message: 'Uses Subtitle (pill badge), Title, Description, and CTA Button/URL.',
-  about_school: 'Uses Title, Description, CTA Button/URL, and up to 3 animated Stat Counter Items (Label + Value).',
-  mission_vision: 'Uses Title and Card Items (Vision / Mission cards). Supports 1–4 columns & alignment.',
-  academic_programs: 'Uses Title, Subtitle, and Program Card Items (Title, Desc, Link URL). Supports 1–4 columns & alignment.',
-  school_facilities: 'Uses Title and Facility Card Items (Title, Desc). Supports 1–4 columns & alignment.',
-  why_choose_us: 'Uses Title and Highlight Card Items (Title, Desc). Supports 1–4 columns & alignment.',
-  latest_news: 'Automatically pulls latest published articles from Content Management.',
-  upcoming_events: 'Automatically pulls upcoming published events from News & Events.',
-  gallery: 'Automatically pulls published albums from Gallery Management.',
-  testimonials: 'Uses Title and Parent Quote Items (Name, Role, Quote EN/KM) in an animated carousel.',
-  partners: 'Accreditations & Partner Logos Carousel! Upload Logo image (Card Image), Name (EN/KM), and optional Link URL.',
-  contact_info: 'Uses Subtitle, Title, Description, CTA Button/URL, optional Image, custom Highlight Items, and Website Settings contact info.',
-  custom_cards: 'Flexible Dynamic Cards section! Add unlimited cards with Image, Badge, Title, Description, and CTA link, with full column & alignment control.',
+  hero_banner: 'Controls Hero Banner order/visibility. Active Hero Banners in Website → Banners override this section’s Title, Subtitle & Photo.',
+  welcome_message: 'Intro highlight card with Subtitle pill, Title, Rich Description, optional Image, and CTA Button.',
+  about_school: 'About School intro with Rich Description, optional Image, CTA Button, and up to 3 animated Stat Counters (Tab 3).',
+  mission_vision: 'Mission & Vision section with Rich Description and Vision/Mission cards (Tab 3). Auto-syncs with About → Mission & Vision.',
+  academic_programs: 'Program cards (Tab 3) with Title, Description, and clickable program page links.',
+  school_facilities: 'Campus & Lab facilities cards (Tab 3). Auto-syncs with About → Facilities.',
+  why_choose_us: 'Key school strengths & highlights cards (Tab 3).',
+  latest_news: 'Automatically pulls your latest published articles from Content Management.',
+  upcoming_events: 'Automatically pulls upcoming published events from Events Management.',
+  gallery: 'Automatically pulls published photo albums from Gallery Management.',
+  testimonials: 'Animated carousel of Parent / Student quotes (Tab 3).',
+  partners: 'Scrolling Partner & Accreditation logos carousel (Tab 3).',
+  contact_info: 'Full-width CTA banner with Subtitle, Title, Rich Description, optional Image, Highlight Items, and Website Settings contact info.',
+  custom_cards: 'Flexible dynamic cards section with Images, Badges, Descriptions, and CTA links.',
 };
 
 const STARTER_CARDS = {
@@ -114,7 +149,7 @@ const STARTER_CARDS = {
       descEn: 'Up to 50% tuition support for top-performing primary and high school applicants.',
       descKm: 'ផ្តល់អាហារូបករណ៍រហូតដល់ ៥០% សម្រាប់សិស្សពូកែ។',
       ctaLabelEn: 'Apply Now',
-      url: '/admissions',
+      url: '/apply',
     },
     {
       badgeEn: 'STEM Lab',
@@ -129,6 +164,20 @@ const STARTER_CARDS = {
   ],
 };
 
+const BUILTIN_QUICK_PAGES = [
+  { label: 'Online Admission (/apply)', url: '/apply' },
+  { label: 'About Us (/about)', url: '/about' },
+  { label: 'Mission & Vision (/mission-vision)', url: '/mission-vision' },
+  { label: 'Programs (/programs)', url: '/programs' },
+  { label: 'News & Updates (/news)', url: '/news' },
+  { label: 'School Events (/events)', url: '/events' },
+  { label: 'Photo Gallery (/gallery/photos)', url: '/gallery/photos' },
+  { label: 'Teachers & Staff (/teachers)', url: '/teachers' },
+  { label: 'Careers (/careers)', url: '/careers' },
+  { label: 'Contact Us (/contact)', url: '/contact' },
+  { label: 'Verify Certificate (/verify)', url: '/verify' },
+];
+
 const EMPTY_SECTION = {
   sectionType: 'custom_cards',
   title: { km: '', en: '' },
@@ -138,22 +187,63 @@ const EMPTY_SECTION = {
   ctaLabel: { km: '', en: '' },
   ctaUrl: '',
   layout: { ...DEFAULT_LAYOUT },
+  style: { ...DEFAULT_SECTION_STYLE },
   items: [],
   isVisible: true,
   status: 'published',
 };
 
+function normalizeEditingSection(sec) {
+  return {
+    ...EMPTY_SECTION,
+    ...sec,
+    title: { km: '', en: '', ...(sec.title || {}) },
+    subtitle: { km: '', en: '', ...(sec.subtitle || {}) },
+    description: { km: '', en: '', ...(sec.description || {}) },
+    ctaLabel: { km: '', en: '', ...(sec.ctaLabel || {}) },
+    layout: { ...DEFAULT_LAYOUT, ...(sec.layout || {}) },
+    style: { ...DEFAULT_SECTION_STYLE, ...(sec.style || {}) },
+    items: Array.isArray(sec.items) ? sec.items : [],
+  };
+}
+
 export default function HomepageBuilderPage() {
   const { toast } = useToast();
   const [sections, setSections] = useState([]);
+  const [quickPages, setQuickPages] = useState(BUILTIN_QUICK_PAGES);
   const [editing, setEditing] = useState(null);
-  const [editorTab, setEditorTab] = useState('content'); // 'content' | 'layout' | 'items'
+  const [savedSnapshot, setSavedSnapshot] = useState('');
+  const [editorTab, setEditorTab] = useState('content'); // 'content' | 'layout' | 'items' | 'preview'
+  const [descLang, setDescLang] = useState('en');
+  const [previewLang, setPreviewLang] = useState('en');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [pendingSwitch, setPendingSwitch] = useState(null); // () => void
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+
+  const isDirty = useMemo(() => {
+    if (!editing) return false;
+    return JSON.stringify(editing) !== savedSnapshot;
+  }, [editing, savedSnapshot]);
+
+  const applyEditing = (sec, tab = 'content') => {
+    const normalized = normalizeEditingSection(sec);
+    setEditing(normalized);
+    setSavedSnapshot(JSON.stringify(normalized));
+    setEditorTab(tab);
+  };
+
+  const guardUnsaved = (action) => {
+    if (isDirty) {
+      setPendingSwitch(() => action);
+    } else {
+      action();
+    }
+  };
 
   const load = async (autoSelectFirst = false) => {
     setLoadingList(true);
@@ -162,7 +252,7 @@ export default function HomepageBuilderPage() {
       const sorted = (res.data || []).sort((a, b) => (a.order || 0) - (b.order || 0));
       setSections(sorted);
       if (autoSelectFirst && sorted.length > 0) {
-        setEditing({ ...sorted[0], layout: { ...DEFAULT_LAYOUT, ...(sorted[0].layout || {}) } });
+        applyEditing(sorted[0], 'content');
       }
     } finally {
       setLoadingList(false);
@@ -171,13 +261,23 @@ export default function HomepageBuilderPage() {
 
   useEffect(() => {
     load(true).catch(() => {});
+    adminFetch('/admin/website/pages?limit=100')
+      .then((res) => {
+        const cmsPages = (res.data || [])
+          .filter((p) => p.slug)
+          .map((p) => ({ label: `${p.title?.en || p.slug} (/${p.slug})`, url: `/${p.slug}` }));
+        const seen = new Set(BUILTIN_QUICK_PAGES.map((p) => p.url));
+        const merged = [...BUILTIN_QUICK_PAGES, ...cmsPages.filter((p) => !seen.has(p.url))];
+        setQuickPages(merged);
+      })
+      .catch(() => {});
   }, []);
 
   const filteredSections = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return sections;
     return sections.filter((s) =>
-      [s.sectionType, s.title?.en, s.title?.km, s.subtitle?.en]
+      [s.sectionType, SECTION_LABELS[s.sectionType], s.title?.en, s.title?.km, s.subtitle?.en]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(q))
     );
@@ -187,16 +287,43 @@ export default function HomepageBuilderPage() {
   const hiddenCount = sections.length - visibleCount;
 
   const selectForEdit = (sec) => {
-    setEditing({
-      ...sec,
-      layout: { ...DEFAULT_LAYOUT, ...(sec.layout || {}) },
+    guardUnsaved(() => applyEditing(sec, 'content'));
+  };
+
+  const startNewSectionWithType = (sectionType) => {
+    const starter = STARTER_CARDS[sectionType] ? [...STARTER_CARDS[sectionType]] : [];
+    const draft = normalizeEditingSection({
+      ...EMPTY_SECTION,
+      sectionType,
+      title: { en: SECTION_LABELS[sectionType] || '', km: '' },
+      items: starter,
     });
+    setAddModalOpen(false);
+    setEditing(draft);
+    setSavedSnapshot('');
     setEditorTab('content');
   };
 
-  const openNewSection = () => {
-    setEditing({ ...EMPTY_SECTION });
-    setEditorTab('content');
+  const duplicateSection = async (sec) => {
+    try {
+      const { _id, createdAt, updatedAt, __v, ...rest } = sec;
+      const res = await adminFetch('/admin/website/sections', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...rest,
+          title: {
+            en: `${sec.title?.en || SECTION_LABELS[sec.sectionType] || 'Section'} (Copy)`,
+            km: sec.title?.km || '',
+          },
+          order: sections.length + 1,
+        }),
+      });
+      toast.success('Section duplicated');
+      if (res.data) applyEditing(res.data, 'content');
+      load();
+    } catch (err) {
+      toast.error(err.message || 'Failed to duplicate section');
+    }
   };
 
   const persistSectionOrder = async (reordered) => {
@@ -247,7 +374,9 @@ export default function HomepageBuilderPage() {
       });
       toast.success(sec.isVisible ? 'Section hidden' : 'Section visible');
       if (editing?._id === sec._id) {
-        setEditing((prev) => (prev ? { ...prev, isVisible: !sec.isVisible } : prev));
+        const next = { ...editing, isVisible: !sec.isVisible };
+        setEditing(next);
+        setSavedSnapshot(JSON.stringify(next));
       }
       load();
     } catch (err) {
@@ -260,32 +389,38 @@ export default function HomepageBuilderPage() {
     if (!editing) return;
     setSaving(true);
     try {
+      const payload = {
+        sectionType: editing.sectionType,
+        title: editing.title,
+        subtitle: editing.subtitle,
+        description: editing.description,
+        imageUrl: editing.imageUrl || '',
+        ctaLabel: editing.ctaLabel,
+        ctaUrl: editing.ctaUrl,
+        layout: editing.layout || DEFAULT_LAYOUT,
+        style: editing.style || DEFAULT_SECTION_STYLE,
+        items: editing.items || [],
+        isVisible: editing.isVisible,
+        status: editing.status,
+      };
       if (editing._id) {
         const res = await adminFetch(`/admin/website/sections/${editing._id}`, {
           method: 'PUT',
-          body: JSON.stringify({
-            sectionType: editing.sectionType,
-            title: editing.title,
-            subtitle: editing.subtitle,
-            description: editing.description,
-            imageUrl: editing.imageUrl || '',
-            ctaLabel: editing.ctaLabel,
-            ctaUrl: editing.ctaUrl,
-            layout: editing.layout || DEFAULT_LAYOUT,
-            items: editing.items || [],
-            isVisible: editing.isVisible,
-            status: editing.status,
-          }),
+          body: JSON.stringify(payload),
         });
-        toast.success('Section updated & published');
-        if (res.data) selectForEdit(res.data);
+        toast.success(
+          SYNCED_PAGE_SLUGS[editing.sectionType]
+            ? `Section saved & synced with ${SYNCED_PAGE_SLUGS[editing.sectionType]}`
+            : 'Section updated & published'
+        );
+        if (res.data) applyEditing(res.data, editorTab);
       } else {
         const res = await adminFetch('/admin/website/sections', {
           method: 'POST',
-          body: JSON.stringify({ ...editing, order: sections.length + 1 }),
+          body: JSON.stringify({ ...payload, order: sections.length + 1 }),
         });
         toast.success('Section added to homepage');
-        if (res.data) selectForEdit(res.data);
+        if (res.data) applyEditing(res.data, editorTab);
       }
       load();
     } catch (err) {
@@ -302,21 +437,7 @@ export default function HomepageBuilderPage() {
   };
 
   const addItemRow = () => {
-    const next = [
-      ...(editing.items || []),
-      {
-        titleEn: '',
-        titleKm: '',
-        descEn: '',
-        descKm: '',
-        badgeEn: '',
-        badgeKm: '',
-        imageUrl: '',
-        ctaLabelEn: '',
-        ctaLabelKm: '',
-        url: '',
-      },
-    ];
+    const next = [...(editing.items || []), createEmptyItemForType(editing.sectionType)];
     setEditing({ ...editing, items: next });
   };
 
@@ -334,153 +455,160 @@ export default function HomepageBuilderPage() {
     setEditing({ ...editing, items: next });
   };
 
+  const isDynamicAutoSection = Boolean(AUTO_SYNCED_DYNAMIC_SECTIONS[editing?.sectionType]);
+
   return (
     <AdminShell
       title="Homepage Builder"
-      subtitle="Visually organize, customize, and reorder homepage sections with live layout controls"
+      subtitle="Visually organize, style, and preview homepage sections with live typography & layout controls"
       actions={
         <div className="flex items-center gap-2">
           <Link
             href="/"
             target="_blank"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-xs transition"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-[#1d6ef5]" /> View Live Site
+            <ExternalLink className="w-3.5 h-3.5" /> View Live Site
           </Link>
           <button
             type="button"
-            onClick={openNewSection}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0a2558] to-[#1d6ef5] text-white text-xs font-bold shadow-sm hover:opacity-95 transition cursor-pointer"
+            onClick={() => guardUnsaved(() => setAddModalOpen(true))}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0a2558] to-[#1d6ef5] hover:opacity-95 text-white text-xs font-bold shadow-sm transition cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Add Section
+            <Plus className="w-3.5 h-3.5" /> Add Section
           </button>
         </div>
       }
     >
-      {/* KPI SUMMARY STRIP */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-sm">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#0a2558] to-[#1d6ef5] text-white flex items-center justify-center shrink-0">
+      {/* SUMMARY KPI BAR */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-[#0a2558] text-[#facc15] flex items-center justify-center shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Total Sections</div>
+            <div className="text-xs font-medium text-slate-500">Total Sections</div>
             <div className="text-xl font-extrabold text-slate-900">{sections.length}</div>
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-sm">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <Eye className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Visible on Homepage</div>
+            <div className="text-xs font-medium text-slate-500">Visible on Homepage</div>
             <div className="text-xl font-extrabold text-slate-900">{visibleCount}</div>
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-sm">
-          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <EyeOff className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Hidden Sections</div>
+            <div className="text-xs font-medium text-slate-500">Hidden Sections</div>
             <div className="text-xl font-extrabold text-slate-900">{hiddenCount}</div>
           </div>
         </div>
       </div>
 
-      {/* TWO-COLUMN STUDIO LAYOUT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: SECTIONS OUTLINE */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+        {/* LEFT COLUMN: VISUAL SECTION OUTLINE */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Sections Outline</h2>
-              <p className="text-[11px] text-slate-400">Drag to reorder or click to edit</p>
+              <h2 className="text-sm font-extrabold text-slate-900">Sections Outline</h2>
+              <p className="text-[11px] text-slate-500">Drag to reorder or click to edit</p>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold">
+            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold">
               {filteredSections.length}
             </span>
           </div>
 
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter sections by title or type..."
-              className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
+              className="w-full rounded-xl border border-slate-200 pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
             />
           </div>
 
           {loadingList ? (
-            <LoadingSkeleton rows={5} />
+            <LoadingSkeleton rows={6} />
           ) : filteredSections.length === 0 ? (
-            <EmptyState title="No sections found" subtitle="Click Add Section to create a new homepage block." />
+            <div className="text-center py-8 text-xs text-slate-500">No sections match your filter.</div>
           ) : (
-            <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[72vh] overflow-y-auto pr-1">
               {filteredSections.map((sec, idx) => {
-                const Icon = SECTION_ICONS[sec.sectionType] || Layers;
+                const Icon = SECTION_ICONS[sec.sectionType] || LayoutGrid;
                 const isSelected = editing?._id === sec._id;
-                const isDragging = draggedId === sec._id;
-                const isDragOver = dragOverId === sec._id && draggedId !== sec._id;
+                const isDragOver = dragOverId === sec._id;
+                const syncedSlug = SYNCED_PAGE_SLUGS[sec.sectionType];
                 return (
                   <div
                     key={sec._id}
                     draggable={!search}
                     onDragStart={() => setDraggedId(sec._id)}
                     onDragOver={(e) => {
-                      if (search) return;
                       e.preventDefault();
-                      if (dragOverId !== sec._id) setDragOverId(sec._id);
+                      if (draggedId && draggedId !== sec._id) setDragOverId(sec._id);
                     }}
                     onDragLeave={() => {
                       if (dragOverId === sec._id) setDragOverId(null);
                     }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      handleDropSection(sec._id);
-                    }}
+                    onDrop={() => handleDropSection(sec._id)}
                     onDragEnd={() => {
                       setDraggedId(null);
                       setDragOverId(null);
                     }}
                     onClick={() => selectForEdit(sec)}
-                    className={`p-3 rounded-xl border transition cursor-pointer select-none ${
-                      isDragging
-                        ? 'opacity-45 border-[#1d6ef5] bg-blue-50/40'
+                    className={`group rounded-xl border p-3 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-[#1d6ef5] bg-blue-50/50 ring-2 ring-[#1d6ef5]/20 shadow-xs'
                         : isDragOver
-                          ? 'border-dashed border-2 border-[#1d6ef5] bg-blue-50/80'
-                          : isSelected
-                            ? 'border-[#1d6ef5] bg-blue-50/60 ring-1 ring-[#1d6ef5]/25 shadow-sm'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                          ? 'border-dashed border-[#1d6ef5] bg-blue-50/40'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-start gap-2.5 min-w-0">
-                        {!search && (
-                          <GripVertical className="w-4 h-4 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing mt-1 shrink-0" />
-                        )}
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          isSelected ? 'bg-[#0a2558] text-[#facc15]' : 'bg-slate-100 text-[#0a2558]'
-                        }`}>
+                        <div className="mt-0.5 text-slate-300 group-hover:text-slate-500 cursor-grab shrink-0" title="Drag to reorder">
+                          <GripVertical className="w-4 h-4" />
+                        </div>
+                        <div
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isSelected ? 'bg-[#0a2558] text-[#facc15]' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[10px] font-bold text-slate-400">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                              {sec.sectionType}
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                              {SECTION_LABELS[sec.sectionType] || sec.sectionType}
                             </span>
-                            <StatusBadge status={sec.isVisible ? 'published' : 'draft'} />
+                            <StatusBadge status={sec.status} />
+                            {!sec.isVisible && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                Hidden
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs font-bold text-slate-900 truncate mt-1">
-                            {sec.title?.en || sec.sectionType.replace(/_/g, ' ')}
+                            {sec.title?.en || SECTION_LABELS[sec.sectionType] || sec.sectionType}
                           </div>
                           {sec.title?.km && (
                             <div className="text-[11px] text-slate-400 font-khmer truncate">{sec.title.km}</div>
+                          )}
+                          {syncedSlug && (
+                            <div className="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold text-emerald-700">
+                              <Link2 className="w-3 h-3" /> Syncs with {syncedSlug}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -509,6 +637,14 @@ export default function HomepageBuilderPage() {
                             </button>
                           </>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => duplicateSection(sec)}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title="Duplicate section"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => toggleVisible(sec)}
@@ -543,11 +679,11 @@ export default function HomepageBuilderPage() {
               </div>
               <h3 className="text-sm font-bold text-slate-900">Select a Section to Edit</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Click any homepage section on the left to customize its bilingual content, columns, alignment, or cards.
+                Click any homepage section on the left to customize its content, typography, colors, spacing, or cards.
               </p>
               <button
                 type="button"
-                onClick={openNewSection}
+                onClick={() => setAddModalOpen(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0a2558] text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add New Section
@@ -558,17 +694,24 @@ export default function HomepageBuilderPage() {
               {/* EDITOR HEADER */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#1d6ef5]">
-                    {editing._id ? 'Section Settings' : 'New Section'}
-                  </span>
-                  <h2 className="text-base font-extrabold text-slate-900 capitalize">
-                    {editing._id ? editing.sectionType.replace(/_/g, ' ') : 'Create Homepage Section'}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#1d6ef5]">
+                      {editing._id ? 'Section Settings' : 'New Section'}
+                    </span>
+                    {isDirty && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                        <AlertCircle className="w-3 h-3" /> Unsaved changes
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    {SECTION_LABELS[editing.sectionType] || editing.sectionType.replace(/_/g, ' ')}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setEditing(null)}
+                    onClick={() => guardUnsaved(() => { setEditing(null); setSavedSnapshot(''); })}
                     className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     Close
@@ -584,18 +727,24 @@ export default function HomepageBuilderPage() {
                 </div>
               </div>
 
-              {/* 3-TAB NAVIGATION */}
+              {/* 4-TAB NAVIGATION */}
               <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80">
                 {[
                   { id: 'content', label: '1. Content & Media' },
-                  { id: 'layout', label: '2. Layout & Columns' },
-                  { id: 'items', label: `3. Cards / Items (${(editing.items || []).length})` },
+                  { id: 'layout', label: '2. Layout & Style' },
+                  {
+                    id: 'items',
+                    label: isDynamicAutoSection
+                      ? '3. Auto-Synced Source'
+                      : `3. Cards / Items (${(editing.items || []).length})`,
+                  },
+                  { id: 'preview', label: '4. Live Preview' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setEditorTab(tab.id)}
-                    className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    className={`flex-1 min-w-[110px] py-2 px-2.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       editorTab === tab.id
                         ? 'bg-white text-[#0a2558] shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
@@ -619,7 +768,7 @@ export default function HomepageBuilderPage() {
                       >
                         {SECTION_TYPES.map((st) => (
                           <option key={st} value={st}>
-                            {st.replace(/_/g, ' ')}
+                            {SECTION_LABELS[st] || st.replace(/_/g, ' ')}
                           </option>
                         ))}
                       </select>
@@ -648,14 +797,76 @@ export default function HomepageBuilderPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-blue-50/80 border border-blue-200/80 px-4 py-2.5 text-xs text-[#0a2558]">
-                    <span className="font-bold">Section Guide: </span>
-                    {SECTION_GUIDES[editing.sectionType] || 'Configure this section’s bilingual content and layout.'}
+                  <div className="rounded-xl bg-blue-50/80 border border-blue-200/80 px-4 py-2.5 text-xs text-[#0a2558] flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold">Section Guide: </span>
+                      {SECTION_GUIDES[editing.sectionType] || 'Configure this section’s bilingual content and layout.'}
+                    </div>
+                    {editing.sectionType === 'hero_banner' && (
+                      <Link
+                        href="/admin/website/banners"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0a2558] text-white font-bold hover:bg-[#154296] transition shrink-0"
+                      >
+                        Manage Hero Banners →
+                      </Link>
+                    )}
+                    {SYNCED_PAGE_SLUGS[editing.sectionType] && (
+                      <Link
+                        href={SYNCED_PAGE_SLUGS[editing.sectionType]}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition shrink-0"
+                      >
+                        <Link2 className="w-3 h-3" /> Synced: {SYNCED_PAGE_SLUGS[editing.sectionType]}
+                      </Link>
+                    )}
                   </div>
 
                   <BilingualInput label="Section Title" value={editing.title} onChange={(title) => setEditing({ ...editing, title })} />
                   <BilingualInput label="Subtitle" value={editing.subtitle} onChange={(subtitle) => setEditing({ ...editing, subtitle })} />
-                  <BilingualInput label="Description" multiline value={editing.description} onChange={(description) => setEditing({ ...editing, description })} />
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold text-slate-700">Description</label>
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setDescLang('en')}
+                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                            descLang === 'en' ? 'bg-[#0a2558] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          English (EN)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDescLang('km')}
+                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                            descLang === 'km' ? 'bg-[#0a2558] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          ភាសាខ្មែរ (KM)
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      rows={6}
+                      placeholder={
+                        descLang === 'km'
+                          ? 'សរសេរពិពណ៌នាជាភាសាខ្មែរ... (ចុច Enter ដើម្បីចុះបន្ទាត់ថ្មី)'
+                          : 'Write description in English... (Press Enter for new paragraphs)'
+                      }
+                      value={editing.description?.[descLang] || ''}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          description: { ...(editing.description || { km: '', en: '' }), [descLang]: e.target.value },
+                        })
+                      }
+                      className={`w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5] ${
+                        descLang === 'km' ? 'font-khmer' : ''
+                      }`}
+                    />
+                  </div>
 
                   <ImageUploadField
                     label="Section Image (Optional)"
@@ -666,261 +877,216 @@ export default function HomepageBuilderPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
                     <BilingualInput label="CTA Button Label" value={editing.ctaLabel} onChange={(ctaLabel) => setEditing({ ...editing, ctaLabel })} />
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">CTA URL</label>
-                      <input
-                        type="text"
-                        placeholder="/admissions"
-                        value={editing.ctaUrl || ''}
-                        onChange={(e) => setEditing({ ...editing, ctaUrl: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                      />
-                    </div>
+                    <QuickPageUrlInput
+                      label="CTA URL"
+                      value={editing.ctaUrl || ''}
+                      onChange={(ctaUrl) => setEditing({ ...editing, ctaUrl })}
+                      quickPages={quickPages}
+                      placeholder="/apply"
+                    />
                   </div>
                 </div>
               )}
 
-              {/* TAB 2: LAYOUT & COLUMNS */}
+              {/* TAB 2: LAYOUT & STYLE (Pic 1 & Pic 2) */}
               {editorTab === 'layout' && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0a2558]">
-                      <Columns3 className="w-4 h-4 text-[#1d6ef5]" />
-                      Layout, Columns &amp; Alignment
-                    </div>
-                    <span className="text-[11px] text-slate-500">
-                      Applies to card grids &amp; Dynamic Cards sections
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">Columns (Desktop)</label>
-                      <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-slate-200">
-                        {[1, 2, 3, 4].map((col) => (
-                          <button
-                            key={col}
-                            type="button"
-                            onClick={() =>
-                              setEditing({
-                                ...editing,
-                                layout: { ...DEFAULT_LAYOUT, ...(editing.layout || {}), columns: col },
-                              })
-                            }
-                            className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                              (editing.layout?.columns ?? 3) === col
-                                ? 'bg-[#0a2558] text-white shadow-sm'
-                                : 'text-slate-600 hover:bg-slate-100'
-                            }`}
-                          >
-                            {col} Col
-                          </button>
-                        ))}
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0a2558]">
+                        <Columns3 className="w-4 h-4 text-[#1d6ef5]" />
+                        Columns &amp; Grid Alignment
                       </div>
+                      <span className="text-[11px] text-slate-500">Applies to card grids</span>
                     </div>
 
-                    {[
-                      { key: 'headerAlign', label: 'Header Alignment' },
-                      { key: 'cardAlign', label: 'Card Text Alignment' },
-                      { key: 'justifyCards', label: 'Cards Position' },
-                    ].map((ctrl) => (
-                      <div key={ctrl.key}>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">{ctrl.label}</label>
-                        <div className="grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-slate-200">
-                          {[
-                            { val: 'left', label: 'Left', icon: AlignLeft },
-                            { val: 'center', label: 'Center', icon: AlignCenter },
-                            { val: 'right', label: 'Right', icon: AlignRight },
-                          ].map((opt) => {
-                            const Icon = opt.icon;
-                            const active = (editing.layout?.[ctrl.key] || DEFAULT_LAYOUT[ctrl.key]) === opt.val;
-                            return (
-                              <button
-                                key={opt.val}
-                                type="button"
-                                onClick={() =>
-                                  setEditing({
-                                    ...editing,
-                                    layout: { ...DEFAULT_LAYOUT, ...(editing.layout || {}), [ctrl.key]: opt.val },
-                                  })
-                                }
-                                className={`py-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
-                                  active ? 'bg-[#1d6ef5] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                                title={opt.label}
-                              >
-                                <Icon className="w-3.5 h-3.5" /> {opt.label}
-                              </button>
-                            );
-                          })}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">Columns (Desktop)</label>
+                        <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                          {[1, 2, 3, 4].map((col) => (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() =>
+                                setEditing({
+                                  ...editing,
+                                  layout: { ...DEFAULT_LAYOUT, ...(editing.layout || {}), columns: col },
+                                })
+                              }
+                              className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                (editing.layout?.columns ?? 3) === col
+                                  ? 'bg-[#0a2558] text-white shadow-sm'
+                                  : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              {col} Col
+                            </button>
+                          ))}
                         </div>
                       </div>
-                    ))}
+
+                      {[
+                        { key: 'headerAlign', label: 'Header Alignment' },
+                        { key: 'cardAlign', label: 'Card Text Alignment' },
+                        { key: 'justifyCards', label: 'Cards Position' },
+                      ].map((ctrl) => (
+                        <div key={ctrl.key}>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">{ctrl.label}</label>
+                          <div className="grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                            {[
+                              { val: 'left', label: 'Left', icon: AlignLeft },
+                              { val: 'center', label: 'Center', icon: AlignCenter },
+                              { val: 'right', label: 'Right', icon: AlignRight },
+                            ].map((opt) => {
+                              const Icon = opt.icon;
+                              const active = (editing.layout?.[ctrl.key] || DEFAULT_LAYOUT[ctrl.key]) === opt.val;
+                              return (
+                                <button
+                                  key={opt.val}
+                                  type="button"
+                                  onClick={() =>
+                                    setEditing({
+                                      ...editing,
+                                      layout: { ...DEFAULT_LAYOUT, ...(editing.layout || {}), [ctrl.key]: opt.val },
+                                    })
+                                  }
+                                  className={`py-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                                    active ? 'bg-[#1d6ef5] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                                  }`}
+                                  title={opt.label}
+                                >
+                                  <Icon className="w-3.5 h-3.5" /> {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
-                  {/* Live Layout Preview Strip */}
-                  <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
-                    <div
-                      className={`text-xs font-bold text-[#0a2558] ${
-                        (editing.layout?.headerAlign || 'center') === 'center'
-                          ? 'text-center'
-                          : (editing.layout?.headerAlign || 'center') === 'right'
-                            ? 'text-right'
-                            : 'text-left'
-                      }`}
-                    >
-                      Preview Header ({editing.layout?.headerAlign || 'center'})
-                    </div>
-                    <div
-                      className={`flex flex-wrap gap-2 ${
-                        (editing.layout?.justifyCards || 'left') === 'center'
-                          ? 'justify-center'
-                          : (editing.layout?.justifyCards || 'left') === 'right'
-                            ? 'justify-end'
-                            : 'justify-start'
-                      }`}
-                    >
-                      {Array.from({
-                        length: (editing.items || []).length > 0
-                          ? Math.min(editing.items.length, 8)
-                          : (editing.layout?.columns ?? 3),
-                      }).map((_, i) => {
-                        const cols = editing.layout?.columns ?? 3;
-                        return (
-                          <div
-                            key={i}
-                            style={{
-                              width: `calc(${100 / cols}% - ${((cols - 1) * 8) / cols}px)`,
-                              minWidth: '72px',
-                            }}
-                            className={`rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-3 text-[11px] font-semibold text-slate-600 ${
-                              (editing.layout?.cardAlign || 'left') === 'center'
-                                ? 'text-center'
-                                : (editing.layout?.cardAlign || 'left') === 'right'
-                                  ? 'text-right'
-                                  : 'text-left'
-                            }`}
-                          >
-                            Card {i + 1}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  {/* Pic 1 & Pic 2 Style & Spacing Panel */}
+                  <HomepageStylePanel
+                    value={editing.style}
+                    onChange={(nextStyle) => setEditing({ ...editing, style: nextStyle })}
+                  />
                 </div>
               )}
 
-              {/* TAB 3: CARDS / ITEMS */}
+              {/* TAB 3: SECTION-SPECIFIC CARDS / ITEMS */}
               {editorTab === 'items' && (
+                <HomepageItemsEditor
+                  sectionType={editing.sectionType}
+                  items={editing.items || []}
+                  starterCards={STARTER_CARDS[editing.sectionType]}
+                  quickPages={quickPages}
+                  onLoadStarter={() => setEditing({ ...editing, items: [...STARTER_CARDS[editing.sectionType]] })}
+                  onAdd={addItemRow}
+                  onUpdate={updateItemField}
+                  onMove={moveItemRow}
+                  onRemove={removeItemRow}
+                />
+              )}
+
+              {/* TAB 4: LIVE PREVIEW */}
+              {editorTab === 'preview' && (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase text-slate-600">
-                      Section Cards / Items ({(editing.items || []).length})
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {STARTER_CARDS[editing.sectionType] && (editing.items || []).length === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setEditing({ ...editing, items: [...STARTER_CARDS[editing.sectionType]] })}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-xs font-bold text-[#1d6ef5] cursor-pointer"
-                        >
-                          Load Starter Cards
-                        </button>
-                      )}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0a2558]">
+                      <Monitor className="w-4 h-4 text-[#1d6ef5]" /> Live Section Preview (before saving)
+                    </div>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
                       <button
                         type="button"
-                        onClick={addItemRow}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-xs font-bold text-white cursor-pointer"
+                        onClick={() => setPreviewLang('en')}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                          previewLang === 'en' ? 'bg-[#0a2558] text-white' : 'text-slate-600'
+                        }`}
                       >
-                        <Plus className="w-3.5 h-3.5" /> Add Card Item
+                        English
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewLang('km')}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                          previewLang === 'km' ? 'bg-[#0a2558] text-white' : 'text-slate-600'
+                        }`}
+                      >
+                        ភាសាខ្មែរ
                       </button>
                     </div>
                   </div>
 
-                  {(editing.items || []).length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-                      No custom card items in this section yet. Click <strong>Add Card Item</strong> above.
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-6 space-y-5">
+                    <div
+                      className={`${
+                        (editing.layout?.headerAlign || 'center') === 'center'
+                          ? 'text-center mx-auto'
+                          : (editing.layout?.headerAlign || 'center') === 'right'
+                            ? 'text-right ml-auto'
+                            : 'text-left'
+                      } max-w-2xl`}
+                    >
+                      {(editing.subtitle?.[previewLang] || editing.subtitle?.en) && (
+                        <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-[#1d6ef5] mb-1">
+                          {editing.subtitle?.[previewLang] || editing.subtitle?.en}
+                        </span>
+                      )}
+                      <h3 className="text-xl font-extrabold text-[#0a2558]">
+                        {editing.title?.[previewLang] || editing.title?.en || SECTION_LABELS[editing.sectionType]}
+                      </h3>
+                      {(editing.description?.[previewLang] || editing.description?.en) && (
+                        <div
+                          style={buildSectionPreviewStyle(editing.style)}
+                          className="mt-3 text-sm text-slate-600 leading-relaxed whitespace-pre-line [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[#0a2558] [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_p]:mb-2"
+                          dangerouslySetInnerHTML={{
+                            __html: stripDangerousHtml(editing.description?.[previewLang] || editing.description?.en || ''),
+                          }}
+                        />
+                      )}
+                      {editing.ctaUrl && (
+                        <span className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-full bg-[#facc15] text-[#0a2558] text-xs font-extrabold">
+                          {editing.ctaLabel?.[previewLang] || editing.ctaLabel?.en || 'Learn More'} →
+                        </span>
+                      )}
                     </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {(editing.items || []).map((item, idx) => (
-                        <div key={idx} className="p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-3">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-600">
-                            <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[#0a2558]">
-                              Item #{idx + 1}
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <button type="button" onClick={() => moveItemRow(idx, -1)} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" title="Move Up">
-                                ↑
-                              </button>
-                              <button type="button" onClick={() => moveItemRow(idx, 1)} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" title="Move Down">
-                                ↓
-                              </button>
-                              <button type="button" onClick={() => removeItemRow(idx)} className="px-2.5 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">
-                                Remove
-                              </button>
-                            </div>
+
+                    {editing.imageUrl && (
+                      <img
+                        src={resolveMediaUrl(editing.imageUrl)}
+                        alt="Section preview"
+                        className="w-full max-h-56 object-cover rounded-2xl border border-slate-200"
+                      />
+                    )}
+
+                    {(editing.items || []).length > 0 && (
+                      <div
+                        className="grid gap-3"
+                        style={{ gridTemplateColumns: `repeat(${Math.min(editing.layout?.columns ?? 3, Math.max(editing.items.length, 1))}, minmax(0, 1fr))` }}
+                      >
+                        {(editing.items || []).map((item, i) => (
+                          <div key={i} className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs space-y-1.5">
+                            {item.value && <div className="text-xl font-extrabold text-[#0a2558]">{item.value}</div>}
+                            {(item.titleEn || item.labelEn || item.name) && (
+                              <div className="text-xs font-bold text-[#0a2558]">
+                                {previewLang === 'km'
+                                  ? item.titleKm || item.labelKm || item.name || item.titleEn || item.labelEn
+                                  : item.titleEn || item.labelEn || item.name}
+                              </div>
+                            )}
+                            {(item.descEn || item.textEn || item.quoteEn) && (
+                              <p className="text-[11px] text-slate-600 line-clamp-3">
+                                {previewLang === 'km'
+                                  ? item.descKm || item.textKm || item.quoteKm || item.descEn || item.textEn || item.quoteEn
+                                  : item.descEn || item.textEn || item.quoteEn}
+                              </p>
+                            )}
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <input
-                              placeholder="Title (EN) / Name / Value"
-                              value={item.titleEn || item.labelEn || item.name || ''}
-                              onChange={(e) => updateItemField(idx, item.labelEn !== undefined ? 'labelEn' : item.name !== undefined ? 'name' : 'titleEn', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                            />
-                            <input
-                              placeholder="Title (KM)"
-                              value={item.titleKm || item.labelKm || ''}
-                              onChange={(e) => updateItemField(idx, item.labelKm !== undefined ? 'labelKm' : 'titleKm', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-khmer"
-                            />
-                            <input
-                              placeholder="Description / Quote (EN) / Value"
-                              value={item.descEn || item.textEn || item.quoteEn || item.value || ''}
-                              onChange={(e) => updateItemField(idx, item.textEn !== undefined ? 'textEn' : item.quoteEn !== undefined ? 'quoteEn' : item.value !== undefined ? 'value' : 'descEn', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                            />
-                            <input
-                              placeholder="Description / Quote (KM)"
-                              value={item.descKm || item.textKm || item.quoteKm || ''}
-                              onChange={(e) => updateItemField(idx, item.textKm !== undefined ? 'textKm' : item.quoteKm !== undefined ? 'quoteKm' : 'descKm', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-khmer"
-                            />
-                            <input
-                              placeholder="Badge (EN, optional)"
-                              value={item.badgeEn || ''}
-                              onChange={(e) => updateItemField(idx, 'badgeEn', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                            />
-                            <input
-                              placeholder="Badge (KM, optional)"
-                              value={item.badgeKm || ''}
-                              onChange={(e) => updateItemField(idx, 'badgeKm', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-khmer"
-                            />
-                            <input
-                              placeholder="Button Label (EN, optional)"
-                              value={item.ctaLabelEn || ''}
-                              onChange={(e) => updateItemField(idx, 'ctaLabelEn', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                            />
-                            <input
-                              placeholder="Link URL (e.g. /news or /forms/...)"
-                              value={item.url || ''}
-                              onChange={(e) => updateItemField(idx, 'url', e.target.value)}
-                              className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-                            />
-                          </div>
-                          <ImageUploadField
-                            label="Card Image (Optional)"
-                            folder="homepage"
-                            value={item.imageUrl || ''}
-                            onChange={(url) => updateItemField(idx, 'imageUrl', url)}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </form>
@@ -928,15 +1094,75 @@ export default function HomepageBuilderPage() {
         </div>
       </div>
 
+      {/* VISUAL ADD SECTION TEMPLATE PICKER MODAL */}
+      {addModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-[#0a2558]">Add Homepage Section</h3>
+                <p className="text-xs text-slate-500">Choose a ready-made section template to add to your homepage</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto">
+              {SECTION_TYPES.map((st) => {
+                const Icon = SECTION_ICONS[st] || LayoutGrid;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => startNewSectionWithType(st)}
+                    className="text-left p-4 rounded-2xl border border-slate-200 hover:border-[#1d6ef5] hover:bg-blue-50/40 transition flex items-start gap-3 cursor-pointer group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-[#0a2558] group-hover:text-[#facc15] text-slate-700 flex items-center justify-center shrink-0 transition">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-slate-900 group-hover:text-[#0a2558]">
+                        {SECTION_LABELS[st]}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{SECTION_GUIDES[st]}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* UNSAVED CHANGES GUARD MODAL */}
+      <ConfirmModal
+        open={Boolean(pendingSwitch)}
+        title="Unsaved Changes"
+        message="You have unsaved changes in this section. Discard them and continue?"
+        onCancel={() => setPendingSwitch(null)}
+        onConfirm={() => {
+          const fn = pendingSwitch;
+          setPendingSwitch(null);
+          if (fn) fn();
+        }}
+      />
+
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete Homepage Section"
-        message={`Delete section "${deleteTarget?.sectionType}"?`}
+        message={`Delete section "${SECTION_LABELS[deleteTarget?.sectionType] || deleteTarget?.sectionType}"?`}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
           await adminFetch(`/admin/website/sections/${deleteTarget._id}`, { method: 'DELETE' });
           toast.success('Section deleted');
-          if (editing?._id === deleteTarget._id) setEditing(null);
+          if (editing?._id === deleteTarget._id) {
+            setEditing(null);
+            setSavedSnapshot('');
+          }
           setDeleteTarget(null);
           load();
         }}

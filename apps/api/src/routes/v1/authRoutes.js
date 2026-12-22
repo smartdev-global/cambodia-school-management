@@ -33,6 +33,6 @@ function requireImageUpload(req, res, next) {
 }
 
 router.post('/avatar', authenticate, uploadMiddleware.single('file'), requireImageUpload, uploadMedia);
-router.put('/password', authenticate, validateBody(changePasswordSchema), changePassword);
+router.put('/password', authLimiter, authenticate, validateBody(changePasswordSchema), changePassword);
 
 export default router;

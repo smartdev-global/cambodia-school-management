@@ -143,6 +143,12 @@ export default function FinancePage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  useEffect(() => {
+    adminFetch('/admin/school/branches?limit=100')
+      .then((brRes) => setBranches(brRes.data || []))
+      .catch(() => {});
+  }, []);
+
   const load = async () => {
     setLoading(true);
     setErrorMsg('');
@@ -157,15 +163,13 @@ export default function FinancePage() {
       if (statusFilter) listQs.set('status', statusFilter);
       if (debouncedSearch) listQs.set('search', debouncedSearch);
 
-      const [sumRes, listRes, brRes] = await Promise.all([
+      const [sumRes, listRes] = await Promise.all([
         adminFetch(`/admin/school/finance/summary?${sumQs.toString()}`),
         adminFetch(`/admin/school/finance?${listQs.toString()}`),
-        adminFetch('/admin/school/branches?limit=100'),
       ]);
       setSummary(sumRes.data || null);
       setTransactions(listRes.data || []);
       setTotalTxCount(listRes.pagination?.total ?? (listRes.data || []).length);
-      setBranches(brRes.data || []);
     } catch (err) {
       setErrorMsg(err.message || 'Failed to load finance data');
     } finally {

@@ -10,7 +10,7 @@ export async function generateMetadata() {
 
 export default async function VideoGalleryPage() {
   const [res, seo] = await Promise.all([
-    fetchPublicApi('/galleries?type=video', { tags: ['cms', 'gallery'], revalidate: 30 }),
+    fetchPublicApi('/galleries?type=video', { tags: ['cms', 'gallery'], revalidate: 0 }),
     getPublicSeoRecord('gallery-videos'),
   ]);
   return <GalleryView galleries={res?.data || []} mode="video" seo={seo} />;

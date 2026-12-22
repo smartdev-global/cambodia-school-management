@@ -4,7 +4,7 @@ import { Providers } from '@/components/Providers';
 import { fetchPublicApi, resolveMediaUrl } from '@/lib/api';
 
 export async function generateMetadata() {
-  const settingsRes = await fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 60 });
+  const settingsRes = await fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 });
   const settings = settingsRes?.data;
   const nameEn = settings?.schoolName?.en || 'RoboTech Academy Siem Reap';
   const nameKm = settings?.schoolName?.km || 'សាលារៀន រ៉ូបូតិច អាខាដេមី សៀមរាប';
@@ -13,12 +13,29 @@ export async function generateMetadata() {
     settings?.tagline?.en ||
     'Dynamic Cambodian Private School Management System, Public Website & Admin CMS.';
   const favicon = settings?.faviconUrl ? resolveMediaUrl(settings.faviconUrl) : '/images/school-logo.jpg';
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://robotechacademysiemreap.com').replace(/\/+$/, '');
 
   return {
-    title: `${nameEn} | ${nameKm}`,
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: `${nameEn} | ${nameKm}`,
+      template: `%s | ${nameEn}`,
+    },
     description,
     icons: {
       icon: favicon,
+    },
+    openGraph: {
+      type: 'website',
+      siteName: nameEn,
+      title: `${nameEn} | ${nameKm}`,
+      description,
+      images: [{ url: favicon }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${nameEn} | ${nameKm}`,
+      description,
     },
   };
 }
@@ -28,7 +45,7 @@ export default async function RootLayout({ children }) {
   const savedLang = cookieStore.get('school_lang')?.value;
   let initialLang = savedLang === 'km' || savedLang === 'en' ? savedLang : null;
   if (!initialLang) {
-    const settingsRes = await fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 60 });
+    const settingsRes = await fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 });
     const defLang = settingsRes?.data?.defaultLanguage;
     initialLang = defLang === 'km' ? 'km' : 'en';
   }

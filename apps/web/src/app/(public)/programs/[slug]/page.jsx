@@ -7,10 +7,10 @@ export const dynamic = 'force-dynamic';
 
 async function resolveProgramData(slug) {
   const [pageRes, contentRes, prefixedContentRes, settingsRes] = await Promise.all([
-    fetchPublicApi(`/pages/programs-${slug}`, { tags: ['cms', 'page'], revalidate: 30 }),
-    fetchPublicApi(`/contents/${slug}`, { tags: ['cms', 'content'], revalidate: 30 }),
-    fetchPublicApi(`/contents/programs-${slug}`, { tags: ['cms', 'content'], revalidate: 30 }),
-    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 60 }),
+    fetchPublicApi(`/pages/programs-${slug}`, { tags: ['cms', 'page'], revalidate: 0 }),
+    fetchPublicApi(`/contents/${slug}`, { tags: ['cms', 'content'], revalidate: 0 }),
+    fetchPublicApi(`/contents/programs-${slug}`, { tags: ['cms', 'content'], revalidate: 0 }),
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
   ]);
 
   const page = pageRes?.data || null;

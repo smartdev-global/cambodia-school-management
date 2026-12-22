@@ -383,11 +383,100 @@ export async function publishContent(req, res, next) {
 }
 
 // Homepage Sections
+const SECTION_TO_PAGE_SLUG = {
+  mission_vision: 'mission-vision',
+  about_school: 'about',
+  school_facilities: 'facilities',
+};
+
+function escapeHtmlText(str = '') {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatRichOrPlainHtml(raw = '') {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (/<[a-z][\s\S]*>/i.test(val)) return val;
+  return val
+    .split(/\n{2,}/)
+    .map((para) => `<p>${escapeHtmlText(para).replace(/\n/g, '<br />')}</p>`)
+    .join('');
+}
+
+function buildSyncedSectionHtml(section, lang) {
+  const parts = [];
+  const desc = formatRichOrPlainHtml(section.description?.[lang] || '');
+  if (desc) parts.push(desc);
+
+  if (Array.isArray(section.items) && section.items.length > 0 && section.sectionType !== 'about_school') {
+    for (const item of section.items) {
+      const title = lang === 'km' ? (item.titleKm || item.titleEn || '') : (item.titleEn || item.titleKm || '');
+      const body = lang === 'km'
+        ? (item.textKm || item.descKm || item.textEn || item.descEn || '')
+        : (item.textEn || item.descEn || item.textKm || item.descKm || '');
+      if (title) parts.push(`<h3>${escapeHtmlText(title)}</h3>`);
+      if (body) parts.push(formatRichOrPlainHtml(body));
+    }
+  }
+  return parts.join('');
+}
+
+async function syncSectionToLinkedPage(section) {
+  const targetSlug = SECTION_TO_PAGE_SLUG[section?.sectionType];
+  if (!targetSlug) return;
+
+  const page = await WebsitePage.findOne({ slug: targetSlug, deletedAt: null });
+  if (!page) return;
+
+  const nextEn = buildSyncedSectionHtml(section, 'en');
+  const nextKm = buildSyncedSectionHtml(section, 'km');
+
+  if (section.title?.en || section.title?.km) {
+    page.title = {
+      en: section.title?.en || page.title?.en || '',
+      km: section.title?.km || page.title?.km || '',
+    };
+  }
+  if (section.subtitle?.en || section.subtitle?.km) {
+    page.excerpt = {
+      en: section.subtitle?.en || page.excerpt?.en || '',
+      km: section.subtitle?.km || page.excerpt?.km || '',
+    };
+  }
+  if (nextEn || nextKm) {
+    page.content = sanitizeBilingualHtml({
+      en: nextEn || page.content?.en || '',
+      km: nextKm || page.content?.km || '',
+    });
+  }
+  if (section.imageUrl) {
+    page.bannerImage = section.imageUrl;
+  }
+  await page.save();
+  triggerNextRevalidate(['cms', 'page', 'homepage']);
+}
+
 export const sectionCrud = createCrudHandlers({
   Model: WebsitePageSection,
   resourceName: 'homepage-section',
   searchFields: ['sectionType', 'title.en', 'title.km'],
   defaultSort: { order: 1 },
+  beforeCreate: async (payload) => {
+    if (payload.description) payload.description = sanitizeBilingualHtml(payload.description);
+    return payload;
+  },
+  beforeUpdate: async (payload) => {
+    if (payload.description) payload.description = sanitizeBilingualHtml(payload.description);
+    return payload;
+  },
+  afterMutation: async (doc, action) => {
+    if (action === 'CREATE' || action === 'UPDATE') {
+      await syncSectionToLinkedPage(doc);
+    }
+  },
 });
 
 export async function reorderSections(req, res, next) {
@@ -722,9 +811,14 @@ export async function updateAdminSettings(req, res, next) {
     if (req.body.phone && !isValidPhone(req.body.phone)) {
       return sendError(res, 'Please enter a valid school phone number', 400);
     }
+    const cleanSettings = {};
+    for (const [k, v] of Object.entries(req.body || {})) {
+      if (k.startsWith('$') || k.includes('.') || ['_id', 'id', 'key', 'deletedAt', 'createdBy'].includes(k)) continue;
+      cleanSettings[k] = v;
+    }
     const updated = await WebsiteSettings.findOneAndUpdate(
       { key: 'default' },
-      { ...req.body, key: 'default', updatedBy: req.user?.id || null },
+      { $set: { ...cleanSettings, key: 'default', updatedBy: req.user?.id || null } },
       { new: true, upsert: true }
     );
     invalidateCacheByPrefix('public:');
@@ -756,6 +850,7 @@ export async function getContentRevisions(req, res, next) {
     const revisions = await WebsiteRevision.find({ entityType: 'content', entityId: req.params.id })
       .populate('changedBy', 'fullName email')
       .sort({ version: -1 })
+      .limit(100)
       .lean();
     return sendSuccess(res, revisions);
   } catch (err) {
@@ -792,7 +887,7 @@ export async function restoreContentRevision(req, res, next) {
 
 export async function convertInquiryToStudent(req, res, next) {
   try {
-    const inquiry = await WebsiteInquiry.findById(req.params.id);
+    const inquiry = await WebsiteInquiry.findOne({ _id: req.params.id, deletedAt: null });
     if (!inquiry) return sendError(res, 'Inquiry not found', 404);
     if (inquiry.convertedStudentId) {
       return sendError(res, `Already converted to student ${inquiry.convertedStudentCode || ''}`.trim(), 400);

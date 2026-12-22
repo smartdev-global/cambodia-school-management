@@ -40,12 +40,13 @@ export function createCrudHandlers({
   populate = '',
   beforeCreate = null,
   beforeUpdate = null,
+  beforeRemove = null,
   afterMutation = null,
 }) {
   return {
     list: async (req, res, next) => {
       try {
-        const { page, limit, skip, search } = parsePagination(req.query);
+        const { page, limit, skip, search, sort } = parsePagination(req.query);
         const filter = { deletedAt: null };
 
         const status = safeQueryString(req.query.status);
@@ -146,7 +147,8 @@ export function createCrudHandlers({
           filter.$and = andConditions;
         }
 
-        let query = Model.find(filter).sort(defaultSort).skip(skip).limit(limit);
+        const effectiveSort = req.query.sortBy ? sort : defaultSort;
+        let query = Model.find(filter).sort(effectiveSort).skip(skip).limit(limit);
         if (populate) query = query.populate(populate);
 
         const [items, total] = await Promise.all([query.lean(), Model.countDocuments(filter)]);
@@ -219,6 +221,9 @@ export function createCrudHandlers({
       try {
         const existing = await Model.findOne({ _id: req.params.id, deletedAt: null });
         if (!existing) return sendError(res, `${resourceName} not found`, 404);
+        if (beforeRemove) {
+          await beforeRemove(existing, req);
+        }
 
         existing.deletedAt = new Date();
         existing.updatedBy = req.user?.id || null;

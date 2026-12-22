@@ -11,9 +11,9 @@ export async function generateMetadata() {
 
 export default async function HomePage() {
   const [homepageRes, settingsRes, branchesRes] = await Promise.all([
-    fetchPublicApi('/homepage', { tags: ['cms', 'homepage'], revalidate: 30 }),
-    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 30 }),
-    fetchPublicApi('/branches', { tags: ['cms', 'branches'], revalidate: 60 }),
+    fetchPublicApi('/homepage', { tags: ['cms', 'homepage'], revalidate: 0 }),
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
+    fetchPublicApi('/branches', { tags: ['cms', 'branches'], revalidate: 0 }),
   ]);
 
   return (

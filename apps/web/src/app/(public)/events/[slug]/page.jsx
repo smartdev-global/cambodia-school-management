@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const res = await fetchPublicApi(`/events/${slug}`, { tags: ['cms', 'event'], revalidate: 30 });
+  const res = await fetchPublicApi(`/events/${slug}`, { tags: ['cms', 'event'], revalidate: 0 });
   const event = res?.data;
   if (!event) return { title: 'Event Not Found' };
   const title = event.title?.en || event.title?.km;
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }) {
 
 export default async function EventDetailPage({ params }) {
   const { slug } = await params;
-  const res = await fetchPublicApi(`/events/${slug}`, { tags: ['cms', 'event'], revalidate: 30 });
+  const res = await fetchPublicApi(`/events/${slug}`, { tags: ['cms', 'event'], revalidate: 0 });
   if (!res?.data) notFound();
   return <EventDetailView event={res.data} />;
 }

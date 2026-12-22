@@ -60,6 +60,7 @@ export function VerifyCertificateClient({ initialCode = '' }) {
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              aria-label={isKm ? 'លេខកូដវិញ្ញាបនបត្រ' : 'Certificate or Verification Code'}
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="e.g. CERT-2026-XXXXX or VRF-XXXXX"

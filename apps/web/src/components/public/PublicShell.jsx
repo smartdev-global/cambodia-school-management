@@ -278,9 +278,11 @@ export function PublicHeader({ settings, menus = [] }) {
             <Search className="w-4 h-4" />
           </Link>
           <button
+            type="button"
             onClick={() => setMobileOpen((v) => !v)}
             className="p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 bg-white"
             aria-label="Toggle Menu"
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -295,7 +297,7 @@ export function PublicHeader({ settings, menus = [] }) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:hidden overflow-hidden bg-white border-t border-slate-200 px-4 py-4 space-y-2 max-h-[75vh] overflow-y-auto shadow-lg"
+            className="lg:hidden bg-white border-t border-slate-200 px-4 py-4 space-y-2 max-h-[75vh] overflow-y-auto shadow-lg"
           >
             {menus.map((item) => (
               <div key={item._id} className="space-y-1">

@@ -21,21 +21,27 @@ export function GlobalSearchClient({ initialQuery = '' }) {
       setResults({ pages: [], contents: [], events: [], documents: [] });
       return;
     }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`${getApiBase()}/public/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`${getApiBase()}/public/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
         const json = await res.json();
         if (res.ok && json?.data) {
           setResults(json.data);
         }
       } catch {
-        // ignore transient network errors while typing
+        // ignore aborted or transient network errors while typing
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 260);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   const handleSubmit = (e) => {
@@ -55,6 +61,7 @@ export function GlobalSearchClient({ initialQuery = '' }) {
         <Search className="w-5 h-5 text-[#1d6ef5] shrink-0" />
         <input
           type="text"
+          aria-label={isKm ? 'ស្វែងរកលើគេហទំព័រ' : 'Search school website'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={isKm ? 'ស្វែងរកកម្មវិធីសិក្សា ព័ត៌មាន ព្រឹត្តិការណ៍ ឬឯកសារ...' : 'Search programs, pages, news, events, or documents...'}

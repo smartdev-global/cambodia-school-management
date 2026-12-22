@@ -260,7 +260,7 @@ export default function PayrollPage() {
             <div id="payslip-printable" className="border-2 border-[#0a2558] rounded-xl p-6 space-y-4 bg-white">
               <div className="border-b-2 border-[#d4af37] pb-3 flex justify-between items-center">
                 <div>
-                  <div className="text-lg font-black text-[#0a2558]">{printSlip.branchId?.name?.en || schoolSettings?.schoolName?.en || 'SmartEdu Academy'}</div>
+                  <div className="text-lg font-black text-[#0a2558]">{printSlip.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap'}</div>
                   <div className="text-xs text-slate-500">Official Salary Payslip • {printSlip.month}</div>
                 </div>
                 <span className="font-mono text-xs font-bold text-slate-600">{printSlip.payrollCode}</span>

@@ -147,7 +147,7 @@ export async function downloadCertificatePdf({
   framePadding = null,
   contentScale = 100,
   verifyPosition = 'top-right',
-  schoolNameEn = 'SmartEdu Academy',
+  schoolNameEn = 'RoboTech Academy Siem Reap',
   schoolNameKm = '',
   logoUrl = '',
   tagline = 'Learn • Code • Innovate',

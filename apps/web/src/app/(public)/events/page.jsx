@@ -10,7 +10,7 @@ export async function generateMetadata() {
 
 export default async function EventsPage() {
   const [res, seo] = await Promise.all([
-    fetchPublicApi('/events', { tags: ['cms', 'event'], revalidate: 30 }),
+    fetchPublicApi('/events', { tags: ['cms', 'event'], revalidate: 0 }),
     getPublicSeoRecord('events'),
   ]);
   return <EventsListView events={res?.data || []} seo={seo} />;
