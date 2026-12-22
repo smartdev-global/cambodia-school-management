@@ -5,7 +5,7 @@ import { Plus, Trash2, SquarePen, Search, Save, FolderTree } from 'lucide-react'
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -31,19 +31,23 @@ export default function CategoryManagementPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const load = async () => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/categories?limit=100');
       setItems(res.data || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load categories');
     } finally {
       setLoadingList(false);
     }
   };
 
   useEffect(() => {
-    load().catch(() => {});
+    load();
   }, []);
 
   const filteredItems = useMemo(() => {
@@ -83,6 +87,7 @@ export default function CategoryManagementPage() {
 
   return (
     <AdminShell title="Category Management" subtitle="Organize news & articles into parent and subcategories">
+      <ErrorBanner message={errorMsg} onRetry={load} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {canManage && (
         <form noValidate onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">

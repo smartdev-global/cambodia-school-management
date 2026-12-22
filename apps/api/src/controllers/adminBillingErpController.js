@@ -4,6 +4,7 @@ import {
   TuitionInvoice,
   StudentScore,
   TeacherPayroll,
+  TeacherAttendance,
   FinanceTransaction,
   Student,
   TeacherStaff,
@@ -48,11 +49,50 @@ function computeInvoiceStatus(totalUsd, paidUsd, dueDate, currentStatus) {
   return 'unpaid';
 }
 
+async function refreshOverdueInvoices() {
+  const today = new Date().toISOString().slice(0, 10);
+  await TuitionInvoice.updateMany(
+    {
+      deletedAt: null,
+      status: { $in: ['unpaid', 'partial'] },
+      balanceUsd: { $gt: 0 },
+      dueDate: { $ne: '', $lt: today },
+    },
+    { $set: { status: 'overdue' } }
+  );
+}
+
+async function recalculateStudentTuitionStatus(studentId) {
+  if (!studentId) return;
+  const sid = studentId?._id || studentId;
+  const activeInvoices = await TuitionInvoice.find({
+    studentId: sid,
+    deletedAt: null,
+    status: { $ne: 'cancelled' },
+  })
+    .select('totalUsd paidUsd balanceUsd')
+    .lean();
+
+  let nextStatus = 'unpaid';
+  if (activeInvoices.length > 0) {
+    const totalBilled = activeInvoices.reduce((s, inv) => s + Number(inv.totalUsd || 0), 0);
+    const totalPaid = activeInvoices.reduce((s, inv) => s + Number(inv.paidUsd || 0), 0);
+    const totalBalance = activeInvoices.reduce((s, inv) => s + Number(inv.balanceUsd || 0), 0);
+    if (totalBilled > 0 && totalBalance <= 0.009) {
+      nextStatus = 'paid';
+    } else if (totalPaid > 0) {
+      nextStatus = 'partial';
+    }
+  }
+  await Student.updateOne({ _id: sid }, { $set: { tuitionStatus: nextStatus } });
+}
+
 /* ===================================
  * 1. TUITION INVOICES & RECEIPTS
  * =================================== */
 export async function listInvoices(req, res, next) {
   try {
+    await refreshOverdueInvoices();
     const { page, limit: rawLimit, search } = parsePagination(req.query);
     const limit = Math.min(Math.max(rawLimit || 50, 1), 300);
     const skip = (page - 1) * limit;
@@ -86,6 +126,7 @@ export async function listInvoices(req, res, next) {
         .populate({ path: 'studentId', select: 'studentCode fullNameEn fullNameKm gradeLevel gradeId phone photoUrl subjectIds tuitionFeeUsd finalTuitionFeeUsd discountAmountUsd deletedAt' })
         .populate({ path: 'branchId', match: { deletedAt: null }, select: 'code name phone email address logoUrl' })
         .populate({ path: 'gradeId', match: { deletedAt: null }, select: 'code name' })
+        .populate({ path: 'subjectId', match: { deletedAt: null }, select: 'code name' })
         .populate({ path: 'promotionId', match: { deletedAt: null }, select: 'code name discountType discountValue' })
         .lean(),
       TuitionInvoice.countDocuments(filter),
@@ -99,6 +140,7 @@ export async function listInvoices(req, res, next) {
 
 export async function getInvoiceSummary(req, res, next) {
   try {
+    await refreshOverdueInvoices();
     const match = { deletedAt: null, status: { $ne: 'cancelled' } };
     if (req.query.month && /^\d{4}-\d{2}$/.test(String(req.query.month))) {
       match.billingMonth = String(req.query.month);
@@ -137,7 +179,17 @@ export async function getInvoiceSummary(req, res, next) {
 
 export async function createInvoice(req, res, next) {
   try {
-    const { studentId, billingMonth, dueDate, items = [], discountUsd = 0, notes = '' } = req.body;
+    const {
+      studentId,
+      subjectId = null,
+      billingMonth,
+      dueDate,
+      items = [],
+      discountType = 'fixed',
+      discountValue,
+      discountUsd = 0,
+      notes = '',
+    } = req.body;
     if (!isValidObjectId(studentId)) return sendError(res, 'Please select a valid student', 400);
     const student = await Student.findOne({ _id: studentId, deletedAt: null }).lean();
     if (!student) return sendError(res, 'Student not found', 404);
@@ -160,9 +212,31 @@ export async function createInvoice(req, res, next) {
       : [{ label: `Monthly Tuition (${safeMonth})`, feeType: 'monthly', amountUsd: roundMoney(student.finalTuitionFeeUsd || student.tuitionFeeUsd || 0) }];
 
     const subtotalUsd = roundMoney(cleanItems.reduce((sum, i) => sum + i.amountUsd, 0));
-    const safeDiscount = Math.min(roundMoney(discountUsd), subtotalUsd);
+    if (subtotalUsd <= 0) return sendError(res, 'Invoice amount must be greater than $0', 400);
+
+    const safeDiscountType = discountType === 'percentage' ? 'percentage' : 'fixed';
+    const rawDiscountVal = Number(discountValue !== undefined ? discountValue : discountUsd);
+    if (!Number.isFinite(rawDiscountVal) || rawDiscountVal < 0) {
+      return sendError(res, 'Discount must be 0 or greater', 400);
+    }
+
+    let safeDiscountValue = roundMoney(rawDiscountVal);
+    let safeDiscount = 0;
+    if (safeDiscountType === 'percentage') {
+      if (rawDiscountVal > 100) {
+        return sendError(res, 'Discount percentage cannot exceed 100%', 400);
+      }
+      safeDiscount = roundMoney((subtotalUsd * safeDiscountValue) / 100);
+    } else {
+      if (rawDiscountVal > subtotalUsd + 0.001) {
+        return sendError(res, 'Discount amount cannot exceed invoice subtotal', 400);
+      }
+      safeDiscount = Math.min(safeDiscountValue, subtotalUsd);
+      safeDiscountValue = safeDiscount;
+    }
+
     const totalUsd = roundMoney(Math.max(subtotalUsd - safeDiscount, 0));
-    if (totalUsd <= 0) return sendError(res, 'Invoice total must be greater than $0', 400);
+    const initialStatus = totalUsd === 0 ? 'paid' : computeInvoiceStatus(totalUsd, 0, safeDueDate, 'unpaid');
 
     const invoice = await TuitionInvoice.create({
       invoiceCode: generateCode('INV', 5),
@@ -170,21 +244,32 @@ export async function createInvoice(req, res, next) {
       branchId: req.body.branchId || student.branchId || null,
       academicYearId: student.academicYearId || null,
       gradeId: student.gradeId || null,
+      subjectId: isValidObjectId(subjectId) ? subjectId : null,
       promotionId: student.promotionId || null,
       billingMonth: safeMonth,
       dueDate: safeDueDate,
       items: cleanItems,
       subtotalUsd,
+      discountType: safeDiscountType,
+      discountValue: safeDiscountValue,
       discountUsd: safeDiscount,
       totalUsd,
       paidUsd: 0,
       balanceUsd: totalUsd,
-      status: computeInvoiceStatus(totalUsd, 0, safeDueDate, 'unpaid'),
+      status: initialStatus,
       notes: String(notes || '').trim(),
       createdBy: req.user?.id || null,
     });
 
-    await logAudit(req, 'CREATE', 'tuitionInvoice', invoice._id, { invoiceCode: invoice.invoiceCode, totalUsd });
+    await recalculateStudentTuitionStatus(student._id);
+    await logAudit(req, 'CREATE', 'tuitionInvoice', invoice._id, {
+      invoiceCode: invoice.invoiceCode,
+      subtotalUsd,
+      discountType: safeDiscountType,
+      discountValue: safeDiscountValue,
+      discountUsd: safeDiscount,
+      totalUsd,
+    });
     return sendSuccess(res, invoice, 'Invoice created', 201);
   } catch (err) {
     return next(err);
@@ -318,13 +403,9 @@ export async function recordInvoicePayment(req, res, next) {
     invoice.updatedBy = req.user?.id || null;
     await invoice.save();
 
-    // Auto-sync Student.tuitionStatus so Students table & Invoices never disagree
+    // Auto-sync Student.tuitionStatus across all active invoices for this student
     if (invoice.studentId?._id || invoice.studentId) {
-      const nextTuitionStatus = invoice.status === 'paid' ? 'paid' : invoice.paidUsd > 0 ? 'partial' : 'unpaid';
-      await Student.updateOne(
-        { _id: invoice.studentId?._id || invoice.studentId },
-        { $set: { tuitionStatus: nextTuitionStatus } }
-      );
+      await recalculateStudentTuitionStatus(invoice.studentId?._id || invoice.studentId);
     }
 
     await logAudit(req, 'RECORD_PAYMENT', 'tuitionInvoice', invoice._id, {
@@ -333,6 +414,54 @@ export async function recordInvoicePayment(req, res, next) {
       financeTransactionId: financeTx._id,
     });
     return sendSuccess(res, invoice, 'Payment recorded & synced to Income & Expense');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function voidInvoicePayment(req, res, next) {
+  try {
+    const invoice = await TuitionInvoice.findOne({ _id: req.params.id, deletedAt: null });
+    if (!invoice) return sendError(res, 'Invoice not found', 404);
+
+    const payment = invoice.payments.id(req.params.paymentId);
+    if (!payment) return sendError(res, 'Payment record not found', 404);
+
+    const voidedAmount = roundMoney(payment.amountUsd);
+    const linkedTxId = payment.financeTransactionId;
+
+    if (linkedTxId) {
+      await FinanceTransaction.updateOne(
+        { _id: linkedTxId, deletedAt: null },
+        {
+          $set: {
+            status: 'cancelled',
+            deletedAt: new Date(),
+            updatedBy: req.user?.id || null,
+          },
+        }
+      );
+    }
+
+    payment.deleteOne();
+    invoice.paidUsd = roundMoney(
+      invoice.payments.reduce((sum, p) => sum + roundMoney(p.amountUsd), 0)
+    );
+    invoice.balanceUsd = roundMoney(Math.max(invoice.totalUsd - invoice.paidUsd, 0));
+    invoice.status = computeInvoiceStatus(invoice.totalUsd, invoice.paidUsd, invoice.dueDate, 'unpaid');
+    invoice.updatedBy = req.user?.id || null;
+    await invoice.save();
+
+    if (invoice.studentId) {
+      await recalculateStudentTuitionStatus(invoice.studentId);
+    }
+
+    await logAudit(req, 'VOID_PAYMENT', 'tuitionInvoice', invoice._id, {
+      paymentId: req.params.paymentId,
+      voidedAmount,
+      financeTransactionId: linkedTxId || null,
+    });
+    return sendSuccess(res, invoice, 'Payment voided & reversed from Income & Expense');
   } catch (err) {
     return next(err);
   }
@@ -356,11 +485,28 @@ export async function deleteInvoice(req, res, next) {
   try {
     const doc = await TuitionInvoice.findOne({ _id: req.params.id, deletedAt: null });
     if (!doc) return sendError(res, 'Invoice not found', 404);
+
+    // Reverse any auto-posted FinanceTransaction income linked to this invoice's payments
+    const linkedTxIds = (doc.payments || [])
+      .map((p) => p.financeTransactionId)
+      .filter(Boolean);
+    if (linkedTxIds.length > 0) {
+      await FinanceTransaction.updateMany(
+        { _id: { $in: linkedTxIds }, deletedAt: null },
+        { $set: { status: 'cancelled', deletedAt: new Date(), updatedBy: req.user?.id || null } }
+      );
+    }
+
     doc.deletedAt = new Date();
     doc.updatedBy = req.user?.id || null;
     await doc.save();
-    await logAudit(req, 'DELETE', 'tuitionInvoice', doc._id);
-    return sendSuccess(res, null, 'Invoice deleted');
+
+    if (doc.studentId) {
+      await recalculateStudentTuitionStatus(doc.studentId);
+    }
+
+    await logAudit(req, 'DELETE', 'tuitionInvoice', doc._id, { reversedTxCount: linkedTxIds.length });
+    return sendSuccess(res, null, linkedTxIds.length > 0 ? 'Invoice deleted & linked Finance income reversed' : 'Invoice deleted');
   } catch (err) {
     return next(err);
   }
@@ -540,6 +686,27 @@ export async function generateMonthlyPayroll(req, res, next) {
     const teachers = await TeacherStaff.find(teacherFilter).lean();
     const existing = await TeacherPayroll.find({ deletedAt: null, month }).select('teacherId').lean();
     const existingSet = new Set(existing.map((e) => String(e.teacherId)));
+    const autoDeductAbsent = Boolean(req.body.autoDeductAbsent);
+
+    // Aggregate TeacherAttendance for this month so HR sees attendance & optional absent deductions
+    const attRows = await TeacherAttendance.find({
+      deletedAt: null,
+      date: { $regex: `^${escapeRegex(month)}-` },
+      teacherId: { $in: teachers.map((t) => t._id) },
+    })
+      .select('teacherId status')
+      .lean();
+
+    const attByTeacher = new Map();
+    for (const r of attRows) {
+      const tid = String(r.teacherId);
+      const cur = attByTeacher.get(tid) || { present: 0, late: 0, absent: 0, leave: 0 };
+      if (r.status === 'present') cur.present += 1;
+      else if (r.status === 'late') cur.late += 1;
+      else if (r.status === 'absent') cur.absent += 1;
+      else if (r.status === 'leave' || r.status === 'excused') cur.leave += 1;
+      attByTeacher.set(tid, cur);
+    }
 
     const payrollDocs = [];
     let skipped = 0;
@@ -549,6 +716,18 @@ export async function generateMonthlyPayroll(req, res, next) {
         continue;
       }
       const base = roundMoney(tc.salaryUsd || 0);
+      const att = attByTeacher.get(String(tc._id));
+      const deduction =
+        autoDeductAbsent && att?.absent > 0 && base > 0
+          ? roundMoney((base / 26) * att.absent)
+          : 0;
+      const net = roundMoney(Math.max(base - deduction, 0));
+      const attNote = att
+        ? `Attendance (${month}): ${att.present}P · ${att.late}L · ${att.absent}A · ${att.leave} Leave${
+            deduction > 0 ? ` (Auto-deducted $${deduction.toFixed(2)} for ${att.absent} absent day(s))` : ''
+          }`
+        : '';
+
       payrollDocs.push({
         payrollCode: generateCode('PAY', 5),
         teacherId: tc._id,
@@ -556,9 +735,10 @@ export async function generateMonthlyPayroll(req, res, next) {
         month,
         baseSalaryUsd: base,
         bonusUsd: 0,
-        deductionUsd: 0,
-        netPayUsd: base,
+        deductionUsd: deduction,
+        netPayUsd: net,
         status: 'draft',
+        notes: attNote,
         createdBy: req.user?.id || null,
       });
     }
@@ -610,35 +790,68 @@ export async function markPayrollPaid(req, res, next) {
       : new Date().toISOString().slice(0, 10);
     const paymentMethod = req.body.paymentMethod || doc.paymentMethod || 'aba_bank';
 
-    // Auto-record realized completed salary expense in FinanceTransaction!
-    const financeTx = await FinanceTransaction.create({
-      transactionCode: generateCode('TX', 5),
-      type: 'expense',
-      category: 'salary',
-      title: `Staff Salary — ${doc.teacherId?.fullName?.en || doc.payrollCode} (${doc.month})`,
-      description: `Auto-posted from payroll ${doc.payrollCode}`,
-      amountUsd: roundMoney(doc.netPayUsd),
-      paymentMethod,
-      transactionDate: paidAt,
-      branchId: doc.branchId || null,
-      teacherId: doc.teacherId?._id || doc.teacherId || null,
-      referenceNo: doc.payrollCode,
-      status: 'completed',
-      createdBy: req.user?.id || null,
-    });
+    // Auto-record realized completed salary expense in FinanceTransaction when netPayUsd > 0
+    const netAmount = roundMoney(doc.netPayUsd);
+    let financeTx = null;
+    if (netAmount > 0) {
+      financeTx = await FinanceTransaction.create({
+        transactionCode: generateCode('TX', 5),
+        type: 'expense',
+        category: 'salary',
+        title: `Staff Salary — ${doc.teacherId?.fullName?.en || doc.payrollCode} (${doc.month})`,
+        description: `Auto-posted from payroll ${doc.payrollCode}`,
+        amountUsd: netAmount,
+        paymentMethod,
+        transactionDate: paidAt,
+        branchId: doc.branchId || null,
+        teacherId: doc.teacherId?._id || doc.teacherId || null,
+        referenceNo: doc.payrollCode,
+        status: 'completed',
+        createdBy: req.user?.id || null,
+      });
+    }
 
     doc.status = 'paid';
     doc.paidAt = paidAt;
     doc.paymentMethod = paymentMethod;
-    doc.financeTransactionId = financeTx._id;
+    doc.financeTransactionId = financeTx?._id || null;
     doc.updatedBy = req.user?.id || null;
     await doc.save();
 
     await logAudit(req, 'PAY_SALARY', 'teacherPayroll', doc._id, {
-      netPayUsd: doc.netPayUsd,
-      financeTransactionId: financeTx._id,
+      netPayUsd: netAmount,
+      financeTransactionId: financeTx?._id || null,
     });
-    return sendSuccess(res, doc, 'Payroll marked paid & synced to Income & Expense');
+    return sendSuccess(res, doc, financeTx ? 'Payroll marked paid & synced to Income & Expense' : 'Payroll marked paid');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function voidPaidPayroll(req, res, next) {
+  try {
+    const doc = await TeacherPayroll.findOne({ _id: req.params.id, deletedAt: null });
+    if (!doc) return sendError(res, 'Payroll slip not found', 404);
+    if (doc.status !== 'paid') return sendError(res, 'Only paid payroll slips can be voided', 400);
+
+    const linkedTxId = doc.financeTransactionId;
+    if (linkedTxId) {
+      await FinanceTransaction.updateOne(
+        { _id: linkedTxId, deletedAt: null },
+        { $set: { status: 'cancelled', deletedAt: new Date(), updatedBy: req.user?.id || null } }
+      );
+    }
+
+    doc.status = 'draft';
+    doc.paidAt = '';
+    doc.financeTransactionId = null;
+    doc.updatedBy = req.user?.id || null;
+    await doc.save();
+
+    await logAudit(req, 'VOID_SALARY', 'teacherPayroll', doc._id, {
+      reversedFinanceTransactionId: linkedTxId || null,
+    });
+    return sendSuccess(res, doc, 'Payroll payment voided & Finance salary expense reversed');
   } catch (err) {
     return next(err);
   }

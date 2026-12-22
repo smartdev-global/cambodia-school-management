@@ -25,7 +25,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { ConfirmModal } from '@/components/admin/AdminUi';
+import { ConfirmModal, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -93,9 +93,11 @@ export default function DynamicFormsPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [previewMode, setPreviewMode] = useState('desktop');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const loadForms = async (selectId = null) => {
     setLoading(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/forms');
       const list = res.data || [];
@@ -107,6 +109,7 @@ export default function DynamicFormsPage() {
         setActiveForm(structuredClone(list[0]));
       }
     } catch (err) {
+      setErrorMsg(err.message || 'Failed to load forms');
       toast.error(err.message);
     } finally {
       setLoading(false);
@@ -325,6 +328,7 @@ export default function DynamicFormsPage() {
       title="Dynamic Form Builder"
       subtitle="Create and customize Contact, Admission, and custom website forms with live preview"
     >
+      <ErrorBanner message={errorMsg} onRetry={() => loadForms()} />
       {/* Top Form Selector Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">

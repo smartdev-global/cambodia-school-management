@@ -18,6 +18,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import {
   StatusBadge,
   ConfirmModal,
@@ -689,12 +690,13 @@ export default function AcademicsSetupPage() {
                 </select>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Default Teacher</label>
-                  <select value={subjectForm.defaultTeacherId} onChange={(e) => setSubjectForm({ ...subjectForm, defaultTeacherId: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    <option value="">-- Optional --</option>
-                    {teachers.map((t) => (
-                      <option key={t._id} value={t._id}>{t.fullName?.en || t.staffCode}</option>
-                    ))}
-                  </select>
+                  <SearchableStudentSelect
+                    items={teachers}
+                    value={subjectForm.defaultTeacherId}
+                    isTeacher
+                    placeholder="-- Optional --"
+                    onChange={(defaultTeacherId) => setSubjectForm({ ...subjectForm, defaultTeacherId })}
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Linked Grades (optional)</label>
@@ -779,12 +781,13 @@ export default function AcademicsSetupPage() {
                       <option key={s._id} value={s._id}>{s.name?.en || s.code}</option>
                     ))}
                   </select>
-                  <select value={roomForm.homeroomTeacherId} onChange={(e) => setRoomForm({ ...roomForm, homeroomTeacherId: e.target.value })} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
-                    <option value="">Homeroom Teacher...</option>
-                    {teachers.map((t) => (
-                      <option key={t._id} value={t._id}>{t.fullName?.en || t.staffCode}</option>
-                    ))}
-                  </select>
+                  <SearchableStudentSelect
+                    items={teachers}
+                    value={roomForm.homeroomTeacherId}
+                    isTeacher
+                    placeholder="Homeroom Teacher..."
+                    onChange={(homeroomTeacherId) => setRoomForm({ ...roomForm, homeroomTeacherId })}
+                  />
                 </div>
                 <div className="flex gap-2 pt-1">
                   <button type="submit" disabled={saving} className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition disabled:opacity-60">

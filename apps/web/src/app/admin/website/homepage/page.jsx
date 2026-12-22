@@ -47,7 +47,7 @@ import {
   createEmptyItemForType,
   AUTO_SYNCED_DYNAMIC_SECTIONS,
 } from '@/components/admin/HomepageItemsEditor';
-import { ConfirmModal, LoadingSkeleton, StatusBadge } from '@/components/admin/AdminUi';
+import { ConfirmModal, LoadingSkeleton, StatusBadge, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -166,6 +166,8 @@ const STARTER_CARDS = {
 
 const BUILTIN_QUICK_PAGES = [
   { label: 'Online Admission (/apply)', url: '/apply' },
+  { label: 'Parent & Student Portal (/portal)', url: '/portal' },
+  { label: 'School Calendar (/calendar)', url: '/calendar' },
   { label: 'About Us (/about)', url: '/about' },
   { label: 'Mission & Vision (/mission-vision)', url: '/mission-vision' },
   { label: 'Programs (/programs)', url: '/programs' },
@@ -224,6 +226,7 @@ export default function HomepageBuilderPage() {
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const isDirty = useMemo(() => {
     if (!editing) return false;
@@ -247,6 +250,7 @@ export default function HomepageBuilderPage() {
 
   const load = async (autoSelectFirst = false) => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/sections?limit=50');
       const sorted = (res.data || []).sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -254,13 +258,15 @@ export default function HomepageBuilderPage() {
       if (autoSelectFirst && sorted.length > 0) {
         applyEditing(sorted[0], 'content');
       }
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load homepage sections');
     } finally {
       setLoadingList(false);
     }
   };
 
   useEffect(() => {
-    load(true).catch(() => {});
+    load(true);
     adminFetch('/admin/website/pages?limit=100')
       .then((res) => {
         const cmsPages = (res.data || [])
@@ -480,6 +486,7 @@ export default function HomepageBuilderPage() {
         </div>
       }
     >
+      <ErrorBanner message={errorMsg} onRetry={() => load(true)} />
       {/* SUMMARY KPI BAR */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
         <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-xs">
@@ -875,10 +882,20 @@ export default function HomepageBuilderPage() {
                     onChange={(imageUrl) => setEditing({ ...editing, imageUrl })}
                   />
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                    <BilingualInput label="CTA Button Label" value={editing.ctaLabel} onChange={(ctaLabel) => setEditing({ ...editing, ctaLabel })} />
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#0a2558]">
+                        Call-to-Action Button
+                      </span>
+                      <span className="text-[11px] text-slate-400">Optional link button for this section</span>
+                    </div>
+                    <BilingualInput
+                      label="CTA Button Label"
+                      value={editing.ctaLabel}
+                      onChange={(ctaLabel) => setEditing({ ...editing, ctaLabel })}
+                    />
                     <QuickPageUrlInput
-                      label="CTA URL"
+                      label="CTA Destination URL"
                       value={editing.ctaUrl || ''}
                       onChange={(ctaUrl) => setEditing({ ...editing, ctaUrl })}
                       quickPages={quickPages}

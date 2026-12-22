@@ -1,7 +1,8 @@
 'use client';
 
+import { useState, useMemo, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, ExternalLink, Sparkles } from 'lucide-react';
+import { Plus, ExternalLink, Sparkles, Search, ChevronDown, Check } from 'lucide-react';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 
 export const AUTO_SYNCED_DYNAMIC_SECTIONS = {
@@ -56,8 +57,46 @@ export function createEmptyItemForType(sectionType) {
 }
 
 export function QuickPageUrlInput({ label = 'Link URL', value = '', onChange, quickPages = [], placeholder = '/admissions' }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapRef = useRef(null);
+  const searchRef = useRef(null);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => searchRef.current?.focus(), 0);
+    } else {
+      setQuery('');
+    }
+  }, [open]);
+
+  const filteredPages = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return quickPages;
+    return quickPages.filter(
+      (p) =>
+        String(p.label || '').toLowerCase().includes(q) ||
+        String(p.url || '').toLowerCase().includes(q)
+    );
+  }, [quickPages, query]);
+
   return (
-    <div className="space-y-1">
+    <div ref={wrapRef} className="space-y-1 relative">
       {label && <label className="block text-[11px] font-semibold text-slate-600">{label}</label>}
       <div className="flex gap-1.5">
         <input
@@ -65,26 +104,71 @@ export function QuickPageUrlInput({ label = 'Link URL', value = '', onChange, qu
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+          className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
         />
         {quickPages.length > 0 && (
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) onChange(e.target.value);
-            }}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
             aria-label="Quick select page"
-            className="w-36 rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-[11px] font-semibold text-slate-700 cursor-pointer"
+            aria-expanded={open}
+            className={`w-36 shrink-0 rounded-xl border px-3 py-2 text-[11px] font-semibold flex items-center justify-between gap-1.5 transition cursor-pointer ${
+              open
+                ? 'border-[#0a2558] bg-blue-50/60 text-[#0a2558] ring-2 ring-[#0a2558]/15'
+                : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+            }`}
           >
-            <option value="">Quick Pick...</option>
-            {quickPages.map((p) => (
-              <option key={p.url} value={p.url}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+            <span className="truncate">Quick Pick...</span>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
         )}
       </div>
+
+      {open && quickPages.length > 0 && (
+        <div className="absolute right-0 left-0 sm:left-auto sm:w-80 bottom-full mb-1.5 z-50 rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+          <div className="p-2 border-b border-slate-100 bg-slate-50/90">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                ref={searchRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search page title or URL..."
+                className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:border-[#0a2558]"
+              />
+            </div>
+          </div>
+          <div className="max-h-60 overflow-y-auto divide-y divide-slate-50">
+            {filteredPages.length === 0 ? (
+              <div className="px-3 py-4 text-center text-xs text-slate-400">No matching page found</div>
+            ) : (
+              filteredPages.map((p) => {
+                const isSelected = value === p.url;
+                return (
+                  <button
+                    key={p.url}
+                    type="button"
+                    onClick={() => {
+                      onChange(p.url);
+                      setOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                      isSelected ? 'bg-blue-50 text-[#0a2558]' : 'hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{p.label.replace(/\s*\([^)]*\)\s*$/, '')}</div>
+                      <div className="text-[10.5px] font-mono text-slate-400 truncate">{p.url}</div>
+                    </div>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-[#0a2558] shrink-0" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

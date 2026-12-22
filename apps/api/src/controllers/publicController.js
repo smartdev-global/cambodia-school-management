@@ -23,6 +23,12 @@ import {
   SchoolBranch,
   GradeLevel,
   Certificate,
+  Student,
+  StudentAttendance,
+  StudentScore,
+  ClassTimetableSlot,
+  TuitionInvoice,
+  LeaveRequest,
 } from '../models/index.js';
 import { DEFAULT_FORM_TEMPLATES } from '../models/WebsiteForm.js';
 import { getCache, setCache } from '../config/cache.js';
@@ -50,7 +56,10 @@ function buildMenuTree(items) {
   for (const item of items) {
     let resolvedUrl = item.url || '/';
     if (item.linkType === 'internal_page' && item.targetPageId?.slug) {
-      resolvedUrl = `/${item.targetPageId.slug}`;
+      const pageSlug = String(item.targetPageId.slug);
+      resolvedUrl = pageSlug.startsWith('programs-')
+        ? `/programs/${pageSlug.replace(/^programs-/, '')}`
+        : `/${pageSlug}`;
     } else if (item.linkType === 'category' && item.targetCategoryId?.slug) {
       resolvedUrl = `/news?category=${item.targetCategoryId.slug}`;
     }
@@ -1185,6 +1194,244 @@ export async function getPublicCareerApplicationStatus(req, res, next) {
       interviewDate: appDoc.interviewDate,
       createdAt: appDoc.createdAt,
     });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+function normalizeCambodiaPhoneDigits(phone = '') {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('855') && digits.length >= 11) {
+    return `0${digits.slice(3)}`;
+  }
+  return digits;
+}
+
+export const portalLookupSchema = z.object({
+  studentCode: z.string().trim().min(3, 'Student ID is required').max(40),
+  guardianPhone: z.string().trim().min(6, 'Guardian phone is required').max(30),
+});
+
+export const portalLeaveRequestSchema = z.object({
+  studentCode: z.string().trim().min(3, 'Student ID is required').max(40),
+  guardianPhone: z.string().trim().min(6, 'Guardian phone is required').max(30),
+  leaveType: z.enum(['sick', 'personal', 'family', 'official', 'other']).default('sick'),
+  startDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Start date must be YYYY-MM-DD'),
+  endDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'End date must be YYYY-MM-DD'),
+  reason: z.string().trim().min(3, 'Please enter a reason').max(500),
+});
+
+async function findVerifiedPortalStudent(studentCode, guardianPhone) {
+  const code = String(studentCode || '').trim().toUpperCase();
+  const phoneNorm = normalizeCambodiaPhoneDigits(guardianPhone);
+  if (!code || !phoneNorm) return null;
+
+  const student = await Student.findOne({
+    studentCode: new RegExp(`^${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+    deletedAt: null,
+  })
+    .populate('branchId', 'code name phone address')
+    .populate('academicYearId', 'code name isCurrent')
+    .populate('gradeId', 'code name stage')
+    .populate('shiftId', 'code name startTime endTime')
+    .populate('classroomId', 'code name roomNumber building')
+    .populate('subjectIds', 'code name totalSessions')
+    .lean();
+
+  if (!student) return null;
+  const storedPhone = normalizeCambodiaPhoneDigits(student.guardianPhone);
+  if (!storedPhone || storedPhone !== phoneNorm) return null;
+  return student;
+}
+
+export async function lookupParentPortal(req, res, next) {
+  try {
+    const { studentCode, guardianPhone } = req.body;
+    const student = await findVerifiedPortalStudent(studentCode, guardianPhone);
+    if (!student) {
+      return sendError(res, 'No matching student found. Please check Student ID and Guardian Phone.', 404);
+    }
+
+    const timetableFilter = { deletedAt: null };
+    if (student.classroomId?._id) {
+      timetableFilter.classroomId = student.classroomId._id;
+    } else if (student.gradeId?._id) {
+      timetableFilter.gradeId = student.gradeId._id;
+    }
+    if (student.shiftId?._id) timetableFilter.shiftId = student.shiftId._id;
+
+    const [attendanceRecords, allAttendanceStatuses, scores, timetable, invoices, certificates, leaves] =
+      await Promise.all([
+        StudentAttendance.find({ studentId: student._id, deletedAt: null })
+          .populate('subjectId', 'code name')
+          .sort({ date: -1, createdAt: -1 })
+          .limit(30)
+          .lean(),
+        StudentAttendance.find({ studentId: student._id, deletedAt: null }).select('status').lean(),
+        StudentScore.find({ studentId: student._id, deletedAt: null })
+          .populate('subjectId', 'code name')
+          .populate('academicYearId', 'code name')
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .lean(),
+        student.classroomId?._id || student.gradeId?._id
+          ? ClassTimetableSlot.find(timetableFilter)
+              .populate('subjectId', 'code name')
+              .populate('teacherId', 'fullName')
+              .populate('classroomId', 'name roomNumber')
+              .sort({ startTime: 1 })
+              .lean()
+          : Promise.resolve([]),
+        TuitionInvoice.find({ studentId: student._id, deletedAt: null })
+          .sort({ dueDate: -1, createdAt: -1 })
+          .limit(30)
+          .lean(),
+        Certificate.find({ studentId: student._id, status: 'issued', deletedAt: null })
+          .populate('subjectId', 'code name')
+          .populate('gradeId', 'code name')
+          .sort({ issueDate: -1, createdAt: -1 })
+          .limit(20)
+          .lean(),
+        LeaveRequest.find({ personType: 'student', studentId: student._id, deletedAt: null })
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .lean(),
+      ]);
+
+    const attSummary = { total: allAttendanceStatuses.length, present: 0, late: 0, absent: 0, excused: 0 };
+    for (const a of allAttendanceStatuses) {
+      if (attSummary[a.status] !== undefined) attSummary[a.status] += 1;
+    }
+    attSummary.rate =
+      attSummary.total > 0 ? Math.round(((attSummary.present + attSummary.late) / attSummary.total) * 100) : 100;
+
+    return sendSuccess(res, {
+      student: {
+        _id: student._id,
+        studentCode: student.studentCode,
+        fullNameEn: student.fullNameEn,
+        fullNameKm: student.fullNameKm,
+        gender: student.gender,
+        photoUrl: student.photoUrl,
+        gradeLabel: student.gradeId?.name?.en || student.gradeLevel || '',
+        classroomLabel: student.classroomId?.name?.en || student.classroom || '',
+        shiftLabel: student.shiftId?.name?.en || student.studyShift || '',
+        academicYear: student.academicYearId?.code || student.academicYear || '',
+        branchName: student.branchId?.name || null,
+        guardianName: student.guardianName,
+        tuitionStatus: student.tuitionStatus,
+        enrollmentStatus: student.enrollmentStatus || 'active',
+        subjects: (student.subjectIds || []).map((s) => ({ code: s.code, name: s.name })),
+      },
+      attendance: {
+        summary: attSummary,
+        records: attendanceRecords.map((r) => ({
+          _id: r._id,
+          date: r.date,
+          status: r.status,
+          checkInTime: r.checkInTime || '',
+          subject: r.subjectId?.name || null,
+          note: r.note || '',
+        })),
+      },
+      scores: scores.map((s) => ({
+        _id: s._id,
+        term: s.term,
+        score: s.score,
+        maxScore: s.maxScore || 100,
+        letterGrade: s.letterGrade || '',
+        subject: s.subjectId?.name || null,
+        academicYear: s.academicYearId?.code || '',
+        remarks: s.remarks || '',
+      })),
+      timetable: timetable.map((slot) => ({
+        _id: slot._id,
+        dayOfWeek: slot.dayOfWeek,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        subject: slot.subjectId?.name || null,
+        teacher: slot.teacherId?.fullName || null,
+        room: slot.classroomId?.name?.en || slot.classroomId?.roomNumber || '',
+      })),
+      invoices: invoices.map((inv) => ({
+        _id: inv._id,
+        invoiceCode: inv.invoiceCode,
+        billingMonth: inv.billingMonth || '',
+        dueDate: inv.dueDate || '',
+        totalUsd: Number(inv.totalUsd ?? inv.totalAmountUsd ?? 0),
+        paidUsd: Number(inv.paidUsd ?? inv.paidAmountUsd ?? 0),
+        balanceUsd: Number(inv.balanceUsd ?? Math.max(0, (inv.totalUsd || 0) - (inv.paidUsd || 0))),
+        status: inv.status,
+      })),
+      certificates: certificates.map((c) => ({
+        _id: c._id,
+        certificateCode: c.certificateCode,
+        verificationCode: c.verificationCode,
+        type: c.type,
+        title: c.title,
+        issueDate: c.issueDate,
+        subject: c.subjectId?.name || null,
+        grade: c.gradeId?.name || null,
+      })),
+      leaves: leaves.map((lv) => ({
+        _id: lv._id,
+        leaveType: lv.leaveType,
+        startDate: lv.startDate,
+        endDate: lv.endDate,
+        daysCount: lv.daysCount,
+        reason: lv.reason,
+        status: lv.status,
+        reviewNote: lv.reviewNote || '',
+        createdAt: lv.createdAt,
+      })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function submitParentPortalLeaveRequest(req, res, next) {
+  try {
+    const { studentCode, guardianPhone, leaveType, startDate, endDate, reason } = req.body;
+    const student = await findVerifiedPortalStudent(studentCode, guardianPhone);
+    if (!student) {
+      return sendError(res, 'Student verification failed. Please check Student ID and Guardian Phone.', 404);
+    }
+
+    const start = new Date(`${startDate}T00:00:00Z`);
+    const end = new Date(`${endDate}T00:00:00Z`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      return sendError(res, 'End date must be on or after start date', 400);
+    }
+    const daysCount = Math.max(1, Math.round((end - start) / 86400000) + 1);
+
+    const leaveDoc = await LeaveRequest.create({
+      personType: 'student',
+      studentId: student._id,
+      branchId: student.branchId?._id || null,
+      leaveType,
+      startDate,
+      endDate,
+      daysCount,
+      reason,
+      status: 'pending',
+    });
+
+    return sendSuccess(
+      res,
+      {
+        _id: leaveDoc._id,
+        leaveType: leaveDoc.leaveType,
+        startDate: leaveDoc.startDate,
+        endDate: leaveDoc.endDate,
+        daysCount: leaveDoc.daysCount,
+        reason: leaveDoc.reason,
+        status: leaveDoc.status,
+        createdAt: leaveDoc.createdAt,
+      },
+      'Leave request submitted for school approval',
+      201
+    );
   } catch (err) {
     return next(err);
   }

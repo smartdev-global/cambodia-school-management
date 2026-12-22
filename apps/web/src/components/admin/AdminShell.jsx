@@ -93,14 +93,22 @@ const SIDEBAR_MENUS = [
       { label: 'Admissions & Inquiries', labelKm: 'ពាក្យស្នើសុំ និងសំណើ', href: '/admin/website/inquiries', icon: Inbox, perm: 'website.inquiries.manage', badgeKey: 'newInquiries' },
       { label: 'Students', labelKm: 'សិស្សានុសិស្ស', href: '/admin/school/students', icon: Users, perm: 'school.students.manage' },
       { label: 'Student Cards', labelKm: 'កាតសិស្ស', href: '/admin/school/student-cards', icon: IdCard, perm: 'school.students.manage' },
-      { label: 'Shift Transfers', labelKm: 'ផ្ទេរវេនសិក្សា', href: '/admin/school/shift-transfers', icon: ArrowRightLeft, perm: 'school.students.manage' },
-      { label: 'Student Attendance', labelKm: 'វត្តមានសិស្ស', href: '/admin/school/attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
-      { label: 'AI Face Attendance', labelKm: 'វត្តមានស្កេនមុខ AI', href: '/admin/school/face-attendance', icon: ScanFace, perm: 'school.attendance.manage' },
-      { label: 'Leave Requests', labelKm: 'សំណើសុំច្បាប់ឈប់', href: '/admin/school/leaves', icon: CalendarOff, perm: 'school.attendance.manage' },
-      { label: 'Announcements', labelKm: 'សេចក្តីជូនដំណឹង', href: '/admin/school/announcements', icon: Megaphone, perm: 'school.attendance.manage' },
+      { label: 'Shift Transfers', labelKm: 'ផ្ទេរវេនសិក្សា', href: '/admin/school/shift-transfers', icon: ArrowRightLeft, perm: 'school.students.manage', badgeKey: 'pendingShiftTransfers' },
       { label: 'Grades & Report Cards', labelKm: 'ពិន្ទុ និងប័ណ្ណរបាយការណ៍', href: '/admin/school/grades', icon: ClipboardList, perm: 'school.grades.manage' },
       { label: 'Class Timetable', labelKm: 'កាលវិភាគសិក្សា', href: '/admin/school/timetable', icon: CalendarClock, perm: 'school.timetable.manage' },
       { label: 'Academics Setup', labelKm: 'ការកំណត់សិក្សា', href: '/admin/school/academics', icon: BookOpen, perm: 'school.academics.manage' },
+    ],
+  },
+  {
+    id: 'attendance',
+    label: 'Attendance & Notices',
+    labelKm: 'វត្តមាន និងជូនដំណឹង',
+    icon: ClipboardCheck,
+    children: [
+      { label: 'Student Attendance', labelKm: 'វត្តមានសិស្ស', href: '/admin/school/attendance', icon: ClipboardCheck, perm: 'school.attendance.manage' },
+      { label: 'AI Face Attendance', labelKm: 'វត្តមានស្កេនមុខ AI', href: '/admin/school/face-attendance', icon: ScanFace, perm: 'school.attendance.manage' },
+      { label: 'Leave Requests', labelKm: 'សំណើសុំច្បាប់ឈប់', href: '/admin/school/leaves', icon: CalendarOff, perm: 'school.attendance.manage', badgeKey: 'pendingLeaves' },
+      { label: 'Announcements', labelKm: 'សេចក្តីជូនដំណឹង', href: '/admin/school/announcements', icon: Megaphone, perm: 'school.attendance.manage' },
     ],
   },
   {
@@ -200,8 +208,16 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
     newInquiriesCount,
     recentInquiries,
     newCareersCount,
+    pendingLeavesCount,
+    pendingShiftTransfersCount,
     schoolSettings,
   } = useAdminLayout();
+  const badgeCounts = {
+    newInquiries: newInquiriesCount,
+    newCareerApplications: newCareersCount,
+    pendingLeaves: pendingLeavesCount,
+    pendingShiftTransfers: pendingShiftTransfersCount,
+  };
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -425,13 +441,17 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
               (c) => pathname === c.href || pathname?.startsWith(`${c.href}/`)
             );
             const isOpen = openMenuId === menu.id;
+            const groupBadgeTotal = visibleChildren.reduce(
+              (sum, sub) => sum + (sub.badgeKey ? Number(badgeCounts[sub.badgeKey] || 0) : 0),
+              0
+            );
 
             return (
               <div key={menu.id} className="relative group/nav space-y-1">
                 <button
                   type="button"
                   onClick={() => {
-                    if (sidebarCollapsed) setSidebarCollapsed(false);
+                    if (sidebarCollapsed) toggleSidebarCollapsed();
                     toggleMenu(menu.id);
                   }}
                   className={`w-full flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
@@ -445,11 +465,18 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                     {!sidebarCollapsed && <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{menuLabel}</span>}
                   </span>
                   {!sidebarCollapsed && (
-                    <ChevronDown
-                      className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#facc15]' : ''
-                      }`}
-                    />
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {!isOpen && groupBadgeTotal > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold leading-none">
+                          {groupBadgeTotal}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180 text-[#facc15]' : ''
+                        }`}
+                      />
+                    </span>
                   )}
                 </button>
 
@@ -477,14 +504,9 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                               <SubIcon className="w-3.5 h-3.5 shrink-0" />
                               <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{subLabel}</span>
                             </span>
-                            {sub.badgeKey === 'newInquiries' && newInquiriesCount > 0 && (
+                            {sub.badgeKey && badgeCounts[sub.badgeKey] > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
-                                {newInquiriesCount}
-                              </span>
-                            )}
-                            {sub.badgeKey === 'newCareerApplications' && newCareersCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
-                                {newCareersCount}
+                                {badgeCounts[sub.badgeKey]}
                               </span>
                             )}
                           </Link>
@@ -523,14 +545,9 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                               <SubIcon className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
                               <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{subLabel}</span>
                             </span>
-                            {sub.badgeKey === 'newInquiries' && newInquiriesCount > 0 && (
+                            {sub.badgeKey && badgeCounts[sub.badgeKey] > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
-                                {newInquiriesCount}
-                              </span>
-                            )}
-                            {sub.badgeKey === 'newCareerApplications' && newCareersCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-extrabold shrink-0">
-                                {newCareersCount}
+                                {badgeCounts[sub.badgeKey]}
                               </span>
                             )}
                           </Link>
@@ -588,44 +605,77 @@ export function AdminShell({ title, subtitle, actions, requiredPermission, child
                   setQuickOpen(true);
                 }}
                 placeholder="Quick jump..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const q = quickQuery.trim().toLowerCase();
+                    const first = SIDEBAR_MENUS.flatMap((g) => (g.children ? g.children : [g])).find((item) => {
+                      if (item.perm && !hasPermission(item.perm)) return false;
+                      if (!q) return true;
+                      return item.label.toLowerCase().includes(q) || (item.labelKm || '').toLowerCase().includes(q);
+                    });
+                    if (first) {
+                      e.preventDefault();
+                      setQuickOpen(false);
+                      setQuickQuery('');
+                      router.push(first.href);
+                    }
+                  }
+                }}
                 className="w-full h-9 rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-14 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/30 focus:border-[#1d6ef5] transition"
               />
               <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-400">
                 Ctrl+K
               </kbd>
-              {quickOpen && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 max-h-72 overflow-y-auto z-50">
-                  {SIDEBAR_MENUS.flatMap((g) => (g.children ? g.children : [g]))
-                    .filter((item) => {
-                      if (item.perm && !hasPermission(item.perm)) return false;
-                      const q = quickQuery.trim().toLowerCase();
-                      if (!q) return true;
-                      return (
-                        item.label.toLowerCase().includes(q) ||
-                        (item.labelKm || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((item) => {
-                      const ItemIcon = item.icon;
-                      const itemLabel = lang === 'km' ? (item.labelKm || item.label) : item.label;
-                      return (
-                        <button
-                          key={item.href}
-                          type="button"
-                          onMouseDown={() => {
-                            setQuickOpen(false);
-                            setQuickQuery('');
-                            router.push(item.href);
-                          }}
-                          className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1d6ef5] flex items-center gap-2"
-                        >
-                          <ItemIcon className="w-3.5 h-3.5 text-slate-400" />
-                          <span className={lang === 'km' ? 'font-khmer' : ''}>{itemLabel}</span>
-                        </button>
-                      );
-                    })}
-                </div>
-              )}
+              {quickOpen && (() => {
+                const q = quickQuery.trim().toLowerCase();
+                const matches = SIDEBAR_MENUS.flatMap((g) =>
+                  g.children
+                    ? g.children.map((c) => ({ ...c, groupLabel: lang === 'km' ? (g.labelKm || g.label) : g.label }))
+                    : [{ ...g, groupLabel: '' }]
+                ).filter((item) => {
+                  if (item.perm && !hasPermission(item.perm)) return false;
+                  if (!q) return true;
+                  return (
+                    item.label.toLowerCase().includes(q) ||
+                    (item.labelKm || '').toLowerCase().includes(q) ||
+                    (item.groupLabel || '').toLowerCase().includes(q)
+                  );
+                });
+                return (
+                  <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 max-h-72 overflow-y-auto z-50">
+                    {matches.length === 0 ? (
+                      <div className="px-3 py-4 text-center text-xs text-slate-400">No matching menu found</div>
+                    ) : (
+                      matches.map((item) => {
+                        const ItemIcon = item.icon;
+                        const itemLabel = lang === 'km' ? (item.labelKm || item.label) : item.label;
+                        return (
+                          <button
+                            key={item.href}
+                            type="button"
+                            onMouseDown={() => {
+                              setQuickOpen(false);
+                              setQuickQuery('');
+                              router.push(item.href);
+                            }}
+                            className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1d6ef5] flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <ItemIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span className={`truncate ${lang === 'km' ? 'font-khmer' : ''}`}>{itemLabel}</span>
+                            </span>
+                            {item.groupLabel && (
+                              <span className="text-[10px] text-slate-400 font-medium truncate shrink-0">
+                                {item.groupLabel}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

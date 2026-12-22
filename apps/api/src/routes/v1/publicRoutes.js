@@ -35,6 +35,10 @@ import {
   careerApplicationCreateSchema,
   getPublicCareerApplicationStatus,
   proxyCloudinaryPdf,
+  portalLookupSchema,
+  portalLeaveRequestSchema,
+  lookupParentPortal,
+  submitParentPortalLeaveRequest,
 } from '../../controllers/publicController.js';
 import {
   getPublicQrBranchInfo,
@@ -92,5 +96,7 @@ router.get('/careers/applications/status', noStore, inquiryLimiter, getPublicCar
 router.post('/careers/upload-cv', inquiryLimiter, uploadMiddleware.single('file'), uploadPublicCareerCv);
 router.get('/careers/:slug', getPublicCareerBySlug);
 router.post('/careers/:slug/apply', inquiryLimiter, validateBody(careerApplicationCreateSchema), submitPublicCareerApplication);
+router.post('/portal/lookup', noStore, inquiryLimiter, validateBody(portalLookupSchema), lookupParentPortal);
+router.post('/portal/leave-request', noStore, inquiryLimiter, validateBody(portalLeaveRequestSchema), submitParentPortalLeaveRequest);
 
 export default router;

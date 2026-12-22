@@ -1,6 +1,17 @@
 import bcrypt from 'bcryptjs';
 import { PERMISSIONS } from '../config/permissions.js';
-import { Role, User, TeacherStaff, Student, AuditLog } from '../models/index.js';
+import {
+  Role,
+  User,
+  TeacherStaff,
+  Student,
+  AuditLog,
+  StudentAttendance,
+  StudentScore,
+  TuitionInvoice,
+  Certificate,
+  LeaveRequest,
+} from '../models/index.js';
 import { createCrudHandlers } from '../utils/crudFactory.js';
 import { sendSuccess, sendPaginated, sendError } from '../utils/apiResponse.js';
 import { makeSlug, parsePagination } from '../utils/pagination.js';
@@ -246,6 +257,79 @@ export async function listAuditLogs(req, res, next) {
       AuditLog.countDocuments(filter),
     ]);
     return sendPaginated(res, items, total, page, limit);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getStudentOverview(req, res, next) {
+  try {
+    const student = await Student.findOne({ _id: req.params.id, deletedAt: null })
+      .populate('branchId', 'code name phone')
+      .populate('academicYearId', 'code name')
+      .populate('gradeId', 'code name')
+      .populate('shiftId', 'code name startTime endTime')
+      .populate('classroomId', 'code name roomNumber')
+      .populate('subjectIds', 'code name totalSessions')
+      .lean();
+
+    if (!student) return sendError(res, 'Student not found', 404);
+
+    const [attendanceRecords, allAttendance, scores, invoices, certificates, leaves] = await Promise.all([
+      StudentAttendance.find({ studentId: student._id, deletedAt: null })
+        .populate('subjectId', 'code name')
+        .sort({ date: -1, createdAt: -1 })
+        .limit(15)
+        .lean(),
+      StudentAttendance.find({ studentId: student._id, deletedAt: null }).select('status').lean(),
+      StudentScore.find({ studentId: student._id, deletedAt: null })
+        .populate('subjectId', 'code name')
+        .sort({ createdAt: -1 })
+        .limit(25)
+        .lean(),
+      TuitionInvoice.find({ studentId: student._id, deletedAt: null })
+        .sort({ dueDate: -1, createdAt: -1 })
+        .limit(20)
+        .lean(),
+      Certificate.find({ studentId: student._id, deletedAt: null })
+        .populate('subjectId', 'code name')
+        .sort({ issueDate: -1, createdAt: -1 })
+        .limit(15)
+        .lean(),
+      LeaveRequest.find({ personType: 'student', studentId: student._id, deletedAt: null })
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .lean(),
+    ]);
+
+    const attSummary = { total: allAttendance.length, present: 0, late: 0, absent: 0, excused: 0 };
+    for (const a of allAttendance) {
+      if (attSummary[a.status] !== undefined) attSummary[a.status] += 1;
+    }
+    attSummary.rate =
+      attSummary.total > 0 ? Math.round(((attSummary.present + attSummary.late) / attSummary.total) * 100) : 100;
+
+    const invoiceTotals = invoices.reduce(
+      (acc, inv) => {
+        const total = Number(inv.totalUsd ?? inv.totalAmountUsd ?? 0);
+        const paid = Number(inv.paidUsd ?? inv.paidAmountUsd ?? 0);
+        const balance = Number(inv.balanceUsd ?? Math.max(0, total - paid));
+        acc.totalUsd += total;
+        acc.paidUsd += paid;
+        acc.balanceUsd += balance;
+        return acc;
+      },
+      { totalUsd: 0, paidUsd: 0, balanceUsd: 0 }
+    );
+
+    return sendSuccess(res, {
+      student,
+      attendance: { summary: attSummary, records: attendanceRecords },
+      scores,
+      invoices: { totals: invoiceTotals, items: invoices },
+      certificates,
+      leaves,
+    });
   } catch (err) {
     return next(err);
   }

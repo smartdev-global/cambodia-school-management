@@ -745,7 +745,19 @@ export default function FinancePage() {
                   {transactions.map((tx) => (
                     <tr key={tx._id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-3">
-                        <div className="text-xs font-bold text-slate-900">{tx.title}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-900">{tx.title}</span>
+                          {String(tx.description || '').startsWith('Auto-posted from invoice ') && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9.5px] font-bold">
+                              Auto: Invoice
+                            </span>
+                          )}
+                          {String(tx.description || '').startsWith('Auto-posted from payroll ') && (
+                            <span className="px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-[9.5px] font-bold">
+                              Auto: Payroll
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] font-mono text-slate-500">
                           {tx.transactionCode} • {tx.transactionDate}
                           {tx.branchId?.name?.en ? ` • ${tx.branchId.name.en}` : ''}
@@ -785,9 +797,30 @@ export default function FinancePage() {
                           >
                             <SquarePen className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => setDeleteTarget(tx)} className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {(() => {
+                            const isAuto =
+                              String(tx.description || '').startsWith('Auto-posted from invoice ') ||
+                              String(tx.description || '').startsWith('Auto-posted from payroll ');
+                            return (
+                              <button
+                                type="button"
+                                disabled={isAuto}
+                                title={
+                                  isAuto
+                                    ? 'Auto-posted entry: void from Tuition Invoices or Payroll to keep ledgers in sync'
+                                    : 'Delete transaction'
+                                }
+                                onClick={() => !isAuto && setDeleteTarget(tx)}
+                                className={`w-8 h-8 inline-flex items-center justify-center rounded-lg border ${
+                                  isAuto
+                                    ? 'border-slate-200 text-slate-300 cursor-not-allowed'
+                                    : 'border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer'
+                                }`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            );
+                          })()}
                         </div>
                       </td>
                     </tr>

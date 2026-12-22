@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
@@ -352,12 +353,13 @@ export default function ClassTimetablePage() {
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teacher</label>
-            <select value={form.teacherId} onChange={(e) => setForm({ ...form, teacherId: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs">
-              <option value="">-- Optional --</option>
-              {options.teachers.map((t) => (
-                <option key={t._id} value={t._id}>{t.fullName?.en || t.staffCode}</option>
-              ))}
-            </select>
+            <SearchableStudentSelect
+              items={options.teachers}
+              value={form.teacherId}
+              isTeacher
+              placeholder="-- Optional --"
+              onChange={(teacherId) => setForm({ ...form, teacherId })}
+            />
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Day of Week</label>

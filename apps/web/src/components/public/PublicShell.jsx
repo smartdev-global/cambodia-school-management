@@ -33,6 +33,18 @@ import { t, resolveMediaUrl } from '@/lib/api';
 
 const MenuBannerContext = createContext([]);
 
+export function normalizePath(url = '/') {
+  const raw = String(url || '/').split('?')[0].split('#')[0].replace(/\/+$/, '');
+  return raw || '/';
+}
+
+export function isMenuUrlActive(pathname, resolvedUrl) {
+  const current = normalizePath(pathname);
+  const target = normalizePath(resolvedUrl);
+  if (target === '/') return current === '/';
+  return current === target || current.startsWith(`${target}/`);
+}
+
 export function MenuBannerProvider({ menus = [], children }) {
   return <MenuBannerContext.Provider value={menus}>{children}</MenuBannerContext.Provider>;
 }
@@ -40,32 +52,134 @@ export function MenuBannerProvider({ menus = [], children }) {
 export function useMenuBanner(fallback = '') {
   const menus = useContext(MenuBannerContext);
   const pathname = usePathname();
-  const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  const cleanPath = normalizePath(pathname);
 
+  // 1. Exact match first
   for (const parent of menus || []) {
     for (const child of parent.children || []) {
-      const childPath = String(child.resolvedUrl || '').split('?')[0].replace(/\/+$/, '') || '/';
+      const childPath = normalizePath(child.resolvedUrl);
       if (childPath === cleanPath) {
         return child.bannerImage || parent.bannerImage || fallback || '';
       }
     }
-    const parentPath = String(parent.resolvedUrl || '').split('?')[0].replace(/\/+$/, '') || '/';
+    const parentPath = normalizePath(parent.resolvedUrl);
     if (parentPath === cleanPath && parent.bannerImage) {
       return parent.bannerImage;
     }
   }
-  return fallback || '';
+
+  // 2. Prefix fallback for detail sub-routes (/news/[slug], /events/[slug], /careers/[slug], /programs/[slug])
+  let bestLen = 0;
+  let bestBanner = '';
+  for (const parent of menus || []) {
+    for (const child of parent.children || []) {
+      const childPath = normalizePath(child.resolvedUrl);
+      if (childPath !== '/' && cleanPath.startsWith(`${childPath}/`) && childPath.length > bestLen) {
+        const img = child.bannerImage || parent.bannerImage;
+        if (img) {
+          bestLen = childPath.length;
+          bestBanner = img;
+        }
+      }
+    }
+    const parentPath = normalizePath(parent.resolvedUrl);
+    if (parentPath !== '/' && cleanPath.startsWith(`${parentPath}/`) && parentPath.length > bestLen && parent.bannerImage) {
+      bestLen = parentPath.length;
+      bestBanner = parent.bannerImage;
+    }
+  }
+  return bestBanner || fallback || '';
+}
+
+export function useMenuBreadcrumb() {
+  const menus = useContext(MenuBannerContext);
+  const pathname = usePathname();
+  const cleanPath = normalizePath(pathname);
+  if (cleanPath === '/') return { parent: null, current: null };
+
+  for (const parent of menus || []) {
+    for (const child of parent.children || []) {
+      if (isMenuUrlActive(cleanPath, child.resolvedUrl)) {
+        return { parent, current: child };
+      }
+    }
+    if (isMenuUrlActive(cleanPath, parent.resolvedUrl)) {
+      return { parent: null, current: parent };
+    }
+  }
+  return { parent: null, current: null };
+}
+
+export function PageBreadcrumb({ currentTitle = '', className = '' }) {
+  const { lang } = useLanguage();
+  const { parent, current } = useMenuBreadcrumb();
+  const homeLabel = lang === 'km' ? 'ទំព័រដើម' : 'Home';
+  const currentLabel = currentTitle || (current ? t(current.label, lang) : '');
+  const showParent = parent && (!current || normalizePath(parent.resolvedUrl) !== normalizePath(current.resolvedUrl));
+
+  return (
+    <nav
+      aria-label="Breadcrumb"
+      className={`flex flex-wrap items-center gap-1.5 text-xs text-blue-100/90 mb-3 ${className}`}
+    >
+      <Link href="/" className="hover:text-[#facc15] transition font-medium">
+        {homeLabel}
+      </Link>
+      {showParent && (
+        <>
+          <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+          <Link href={parent.resolvedUrl || '/'} className="hover:text-[#facc15] transition font-medium">
+            {t(parent.label, lang)}
+          </Link>
+        </>
+      )}
+      {currentLabel && (
+        <>
+          <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+          <span className="text-[#facc15] font-semibold truncate max-w-[260px] sm:max-w-md" aria-current="page">
+            {currentLabel}
+          </span>
+        </>
+      )}
+    </nav>
+  );
 }
 
 export function PublicHeader({ settings, menus = [] }) {
   const { lang, setLang } = useLanguage();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openMobileGroups, setOpenMobileGroups] = useState({});
   const [scrolled, setScrolled] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
   const announcement = settings?.announcementBar;
   const announcementText = t(announcement?.text, lang);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    const activeGroup = menus.find(
+      (item) =>
+        Array.isArray(item.children) &&
+        item.children.length > 0 &&
+        (isMenuUrlActive(pathname, item.resolvedUrl) || item.children.some((c) => isMenuUrlActive(pathname, c.resolvedUrl)))
+    );
+    if (activeGroup) {
+      setOpenMobileGroups((prev) => ({ ...prev, [activeGroup._id]: true }));
+    }
+  }, [pathname, menus]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -141,6 +255,13 @@ export function PublicHeader({ settings, menus = [] }) {
             <LanguageSwitcher variant="dark" compact />
 
             <Link
+              href="/portal"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold transition whitespace-nowrap"
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-[#facc15]" /> {lang === 'km' ? 'ប្រព័ន្ធមាតាបិតា' : 'Parent Portal'}
+            </Link>
+
+            <Link
               href="/admin/login"
               className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[#facc15] font-semibold transition whitespace-nowrap"
             >
@@ -168,16 +289,21 @@ export function PublicHeader({ settings, menus = [] }) {
           </div>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-0.5">
-          {menus.map((item) => {
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-0.5">
+          {menus.map((item, idx) => {
             const hasChildren = Array.isArray(item.children) && item.children.length > 0;
-            const isActive = pathname === item.resolvedUrl || item.children?.some((c) => pathname === c.resolvedUrl);
+            const isActive =
+              isMenuUrlActive(pathname, item.resolvedUrl) ||
+              item.children?.some((c) => isMenuUrlActive(pathname, c.resolvedUrl));
+            const alignRight = idx >= Math.floor(menus.length / 2);
             return (
               <div key={item._id} className="relative group">
                 <Link
                   href={item.resolvedUrl || '/'}
                   target={item.openInNewTab ? '_blank' : undefined}
                   rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-haspopup={hasChildren ? 'true' : undefined}
                   style={isActive ? { backgroundColor: 'var(--brand-secondary, #1d6ef5)' } : undefined}
                   className={`relative inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-[13px] font-semibold transition ${
                     isActive
@@ -192,18 +318,24 @@ export function PublicHeader({ settings, menus = [] }) {
                 </Link>
 
                 {hasChildren && (
-                  <div className="opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 absolute left-0 top-full pt-2 w-max min-w-[200px] max-w-[280px] z-50">
+                  <div
+                    className={`opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 absolute ${
+                      alignRight ? 'right-0' : 'left-0'
+                    } top-full pt-2 w-max min-w-[210px] max-w-[290px] z-50`}
+                  >
                     <div
                       style={{ borderTopColor: 'var(--brand-secondary, #1d6ef5)' }}
                       className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 border-t-2 p-2 ring-1 ring-black/5"
                     >
                       {item.children.map((child) => {
-                        const childActive = pathname === child.resolvedUrl;
+                        const childActive = isMenuUrlActive(pathname, child.resolvedUrl);
                         return (
                           <Link
                             key={child._id}
                             href={child.resolvedUrl || '/'}
                             target={child.openInNewTab ? '_blank' : undefined}
+                            rel={child.openInNewTab ? 'noopener noreferrer' : undefined}
+                            aria-current={childActive ? 'page' : undefined}
                             style={
                               childActive
                                 ? {
@@ -247,11 +379,15 @@ export function PublicHeader({ settings, menus = [] }) {
           <Link
             href="/search"
             aria-label="Search Website"
+            aria-current={pathname === '/search' ? 'page' : undefined}
             title={lang === 'km' ? 'ស្វែងរក' : 'Search'}
+            style={pathname === '/search' ? { backgroundColor: 'var(--brand-secondary, #1d6ef5)' } : undefined}
             className={`ml-1 p-2 rounded-full transition ${
-              isBrandHeader
-                ? 'text-blue-100 hover:text-white hover:bg-white/10'
-                : 'text-slate-600 hover:text-[#0a2558] hover:bg-slate-100'
+              pathname === '/search'
+                ? 'text-white shadow-sm'
+                : isBrandHeader
+                  ? 'text-blue-100 hover:text-white hover:bg-white/10'
+                  : 'text-slate-600 hover:text-[#0a2558] hover:bg-slate-100'
             }`}
           >
             <Search className="w-4 h-4" />
@@ -292,60 +428,111 @@ export function PublicHeader({ settings, menus = [] }) {
       {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:hidden bg-white border-t border-slate-200 px-4 py-4 space-y-2 max-h-[75vh] overflow-y-auto shadow-lg"
-          >
-            {menus.map((item) => (
-              <div key={item._id} className="space-y-1">
-                <Link
-                  href={item.resolvedUrl || '/'}
-                  onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2 rounded-xl font-semibold text-sm text-slate-800 hover:bg-slate-100"
-                >
-                  {t(item.label, lang)}
-                </Link>
-                {item.children?.length > 0 && (
-                  <div className="pl-4 border-l-2 border-[#1d6ef5]/40 space-y-1 ml-3">
-                    {item.children.map((child) => {
-                      const childActive = pathname === child.resolvedUrl;
-                      return (
-                        <Link
-                          key={child._id}
-                          href={child.resolvedUrl || '/'}
-                          onClick={() => setMobileOpen(false)}
-                          style={
-                            childActive
-                              ? {
-                                  backgroundColor: 'color-mix(in srgb, var(--brand-secondary, #1d6ef5) 12%, transparent)',
-                                  color: 'var(--brand-secondary, #1d6ef5)',
-                                }
-                              : undefined
-                          }
-                          className={`block px-3 py-1.5 rounded-lg text-sm transition ${
-                            childActive ? 'font-bold' : 'text-slate-600 hover:text-[#0a2558]'
-                          }`}
-                        >
-                          {t(child.label, lang)}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))}
-            <Link
-              href={ctaUrl}
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
-              className="block text-center mt-3 px-4 py-2.5 rounded-full text-sm font-extrabold"
+              className="lg:hidden fixed inset-0 top-[108px] bg-slate-950/35 backdrop-blur-[1px] z-30"
+              aria-hidden="true"
+            />
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="lg:hidden relative z-40 bg-white border-t border-slate-200 px-4 py-4 space-y-1.5 max-h-[75vh] overflow-y-auto shadow-xl"
             >
-              {t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Apply for Admission')}
-            </Link>
-          </motion.div>
+              {menus.map((item) => {
+                const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                const parentActive =
+                  isMenuUrlActive(pathname, item.resolvedUrl) ||
+                  item.children?.some((c) => isMenuUrlActive(pathname, c.resolvedUrl));
+                const isGroupOpen = Boolean(openMobileGroups[item._id]);
+
+                return (
+                  <div key={item._id} className="space-y-1">
+                    <div className="flex items-center gap-1">
+                      <Link
+                        href={item.resolvedUrl || '/'}
+                        target={item.openInNewTab ? '_blank' : undefined}
+                        rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        aria-current={parentActive ? 'page' : undefined}
+                        style={
+                          parentActive
+                            ? {
+                                backgroundColor: 'color-mix(in srgb, var(--brand-secondary, #1d6ef5) 10%, transparent)',
+                                color: 'var(--brand-secondary, #1d6ef5)',
+                              }
+                            : undefined
+                        }
+                        className={`flex-1 block px-3 py-2.5 rounded-xl text-sm transition ${
+                          parentActive ? 'font-bold' : 'font-semibold text-slate-800 hover:bg-slate-100'
+                        }`}
+                      >
+                        {t(item.label, lang)}
+                      </Link>
+                      {hasChildren && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMobileGroups((prev) => ({ ...prev, [item._id]: !prev[item._id] }))
+                          }
+                          aria-label={`Toggle ${t(item.label, lang)} submenu`}
+                          aria-expanded={isGroupOpen}
+                          className="p-2.5 rounded-xl text-slate-500 hover:text-[#0a2558] hover:bg-slate-100 transition cursor-pointer"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${isGroupOpen ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                      )}
+                    </div>
+                    {hasChildren && isGroupOpen && (
+                      <div className="pl-4 border-l-2 border-[#1d6ef5]/40 space-y-1 ml-3 py-1">
+                        {item.children.map((child) => {
+                          const childActive = isMenuUrlActive(pathname, child.resolvedUrl);
+                          return (
+                            <Link
+                              key={child._id}
+                              href={child.resolvedUrl || '/'}
+                              target={child.openInNewTab ? '_blank' : undefined}
+                              rel={child.openInNewTab ? 'noopener noreferrer' : undefined}
+                              onClick={() => setMobileOpen(false)}
+                              aria-current={childActive ? 'page' : undefined}
+                              style={
+                                childActive
+                                  ? {
+                                      backgroundColor: 'color-mix(in srgb, var(--brand-secondary, #1d6ef5) 12%, transparent)',
+                                      color: 'var(--brand-secondary, #1d6ef5)',
+                                    }
+                                  : undefined
+                              }
+                              className={`block px-3 py-1.5 rounded-lg text-sm transition ${
+                                childActive ? 'font-bold' : 'text-slate-600 hover:text-[#0a2558] hover:bg-slate-50'
+                              }`}
+                            >
+                              {t(child.label, lang)}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <Link
+                href={ctaUrl}
+                onClick={() => setMobileOpen(false)}
+                style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
+                className="block text-center mt-3 px-4 py-2.5 rounded-full text-sm font-extrabold shadow-sm"
+              >
+                {t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ចុះឈ្មោះចូលរៀន' : 'Apply for Admission')}
+              </Link>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
     </header>
@@ -358,8 +545,9 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
   const ctaLabel = t(settings?.headerCtaLabel, lang, lang === 'km' ? 'ដាក់ពាក្យចូលរៀន' : 'Apply for Admission');
 
   const fallbackExploreLinks = [
+    { _id: 'exp-portal', resolvedUrl: '/portal', label: { km: 'ប្រព័ន្ធមាតាបិតា និងសិស្ស', en: 'Parent & Student Portal' }, icon: GraduationCap },
+    { _id: 'exp-calendar', resolvedUrl: '/calendar', label: { km: 'ប្រតិទិនសាលា', en: 'School Calendar' }, icon: CalendarDays },
     { _id: 'exp-news', resolvedUrl: '/news', label: { km: 'ព័ត៌មាន និងសេចក្តីជូនដំណឹង', en: 'News & Announcements' }, icon: Newspaper },
-    { _id: 'exp-events', resolvedUrl: '/events', label: { km: 'ព្រឹត្តិការណ៍សាលា', en: 'School Events' }, icon: CalendarDays },
     { _id: 'exp-teachers', resolvedUrl: '/teachers', label: { km: 'គណៈគ្រប់គ្រង និងគ្រូបង្រៀន', en: 'Teachers & Staff' }, icon: Users },
     { _id: 'exp-photos', resolvedUrl: '/gallery/photos', label: { km: 'កម្រងរូបភាព', en: 'Photo Gallery' }, icon: Images },
     { _id: 'exp-admin', resolvedUrl: '/admin/login', label: { km: 'ចូលគណនី', en: 'Sign In' }, icon: ShieldCheck },
@@ -452,9 +640,14 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
             {t(settings?.footerQuickLinksTitle, lang, lang === 'km' ? 'តំណភ្ជាប់រហ័ស' : 'Quick Links')}
           </h3>
           <ul className="space-y-2.5 text-sm">
-            {footerMenus.slice(0, 5).map((m) => (
+            {footerMenus.slice(0, 8).map((m) => (
               <li key={m._id}>
-                <Link href={m.resolvedUrl || '/'} className="group inline-flex items-center gap-2 text-slate-300 hover:text-white transition">
+                <Link
+                  href={m.resolvedUrl || '/'}
+                  target={m.openInNewTab ? '_blank' : undefined}
+                  rel={m.openInNewTab ? 'noopener noreferrer' : undefined}
+                  className="group inline-flex items-center gap-2 text-slate-300 hover:text-white transition"
+                >
                   <ChevronRight className="w-3.5 h-3.5 text-[#facc15]/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
                   <span>{t(m.label, lang)}</span>
                 </Link>
@@ -468,7 +661,7 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
             {t(settings?.footerExploreTitle, lang, lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Explore School')}
           </h3>
           <ul className="space-y-2.5 text-sm">
-            {exploreItems.slice(0, 5).map((item) => {
+            {exploreItems.slice(0, 8).map((item) => {
               const Icon = item.icon || ChevronRight;
               return (
                 <li key={item._id}>
@@ -630,6 +823,16 @@ export function FloatingContactBar({ settings }) {
       ? '/admin/website/forms'
       : pathname.startsWith('/teachers')
       ? '/admin/school/teachers'
+      : pathname.startsWith('/gallery')
+      ? '/admin/website/galleries'
+      : pathname.startsWith('/documents')
+      ? '/admin/website/documents'
+      : pathname.startsWith('/careers')
+      ? '/admin/school/careers'
+      : pathname.startsWith('/branches')
+      ? '/admin/school/branches'
+      : pathname.startsWith('/apply')
+      ? '/admin/website/inquiries'
       : '/admin/website/pages';
 
   const telegramUrl = settings?.socialLinks?.telegram;

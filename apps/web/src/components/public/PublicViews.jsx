@@ -11,7 +11,7 @@ import { t, getApiBase, resolveMediaUrl, resolveVideoEmbed, stripDangerousHtml, 
 import { formatDate } from '@/lib/format';
 import { Reveal } from './Motion';
 import { ContentBlocksView } from './ContentBlocksView';
-import { useMenuBanner } from './PublicShell';
+import { useMenuBanner, PageBreadcrumb } from './PublicShell';
 import { FilePreviewModal } from '@/components/shared/FilePreviewModal';
 
 function PageBanner({ title, subtitle, backgroundImage = '' }) {
@@ -33,6 +33,7 @@ function PageBanner({ title, subtitle, backgroundImage = '' }) {
       className="text-white py-12"
     >
       <div className="max-w-7xl mx-auto px-4 animate-fade-up">
+        <PageBreadcrumb currentTitle={title} />
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{title}</h1>
         {subtitle && <p className="text-blue-100 text-sm mt-2 max-w-2xl">{subtitle}</p>}
       </div>
@@ -254,7 +255,15 @@ export function EventsListView({ events = [], seo = null }) {
             <span className="text-xs font-semibold text-slate-500">
               {filteredEvents.length} {lang === 'km' ? 'ព្រឹត្តិការណ៍' : filteredEvents.length === 1 ? 'event' : 'events'}
             </span>
-            <div className="relative w-full sm:w-64">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <Link
+                href="/calendar"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#0a2558] transition"
+              >
+                <Calendar className="w-3.5 h-3.5 text-[#1d6ef5]" />
+                {lang === 'km' ? 'មើលជាប្រតិទិន' : 'Calendar View'}
+              </Link>
+              <div className="relative flex-1 sm:w-64">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
@@ -263,6 +272,7 @@ export function EventsListView({ events = [], seo = null }) {
                 placeholder={lang === 'km' ? 'ស្វែងរកព្រឹត្តិការណ៍...' : 'Search events...'}
                 className="w-full pl-9 pr-3 py-2 rounded-full border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]"
               />
+              </div>
             </div>
           </div>
         )}

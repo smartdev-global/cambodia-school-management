@@ -11,6 +11,8 @@ const AdminLayoutContext = createContext({
   newInquiriesCount: 0,
   recentInquiries: [],
   newCareersCount: 0,
+  pendingLeavesCount: 0,
+  pendingShiftTransfersCount: 0,
   schoolSettings: null,
 });
 
@@ -26,6 +28,8 @@ export function AdminLayoutProvider({ children }) {
   const [newInquiriesCount, setNewInquiriesCount] = useState(0);
   const [recentInquiries, setRecentInquiries] = useState([]);
   const [newCareersCount, setNewCareersCount] = useState(0);
+  const [pendingLeavesCount, setPendingLeavesCount] = useState(0);
+  const [pendingShiftTransfersCount, setPendingShiftTransfersCount] = useState(0);
   const [schoolSettings, setSchoolSettings] = useState(null);
 
   const toggleSidebarCollapsed = useCallback(() => {
@@ -69,6 +73,8 @@ export function AdminLayoutProvider({ children }) {
       setNewInquiriesCount(0);
       setRecentInquiries([]);
       setNewCareersCount(0);
+      setPendingLeavesCount(0);
+      setPendingShiftTransfersCount(0);
       return;
     }
     const fetchNotifs = () => {
@@ -89,6 +95,20 @@ export function AdminLayoutProvider({ children }) {
           })
           .catch(() => {});
       }
+      if (hasPermission('school.attendance.manage')) {
+        adminFetch('/admin/school/leaves?status=pending')
+          .then((res) => {
+            setPendingLeavesCount(res.data?.summary?.pending ?? (res.data?.items || []).length);
+          })
+          .catch(() => {});
+      }
+      if (hasPermission('school.students.manage')) {
+        adminFetch('/admin/school/shift-transfers?status=pending&limit=1')
+          .then((res) => {
+            setPendingShiftTransfersCount(res.meta?.total ?? (res.data || []).length);
+          })
+          .catch(() => {});
+      }
     };
     fetchNotifs();
     const timer = setInterval(fetchNotifs, 30000);
@@ -103,9 +123,21 @@ export function AdminLayoutProvider({ children }) {
       newInquiriesCount,
       recentInquiries,
       newCareersCount,
+      pendingLeavesCount,
+      pendingShiftTransfersCount,
       schoolSettings,
     }),
-    [sidebarCollapsed, toggleSidebarCollapsed, branches, newInquiriesCount, recentInquiries, newCareersCount, schoolSettings]
+    [
+      sidebarCollapsed,
+      toggleSidebarCollapsed,
+      branches,
+      newInquiriesCount,
+      recentInquiries,
+      newCareersCount,
+      pendingLeavesCount,
+      pendingShiftTransfersCount,
+      schoolSettings,
+    ]
   );
 
   return <AdminLayoutContext.Provider value={value}>{children}</AdminLayoutContext.Provider>;

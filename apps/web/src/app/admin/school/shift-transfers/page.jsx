@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
@@ -237,16 +238,12 @@ export default function ShiftTransfersPage() {
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Student <span className="text-rose-500">*</span></label>
-            <select
+            <SearchableStudentSelect
+              items={students}
               value={form.studentId}
-              onChange={(e) => setForm({ ...form, studentId: e.target.value })}
-              className={`w-full rounded-lg border px-2.5 py-2 text-xs bg-white ${showErrors && !form.studentId ? 'border-rose-500' : 'border-slate-300'}`}
-            >
-              <option value="">-- Select Student --</option>
-              {students.map((s) => (
-                <option key={s._id} value={s._id}>{s.fullNameEn} ({s.studentCode})</option>
-              ))}
-            </select>
+              onChange={(studentId) => setForm({ ...form, studentId })}
+              error={showErrors && !form.studentId}
+            />
           </div>
 
           {selectedStudent && (

@@ -16,7 +16,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { ConfirmModal, StatusBadge, LoadingSkeleton, PaginationBar, EmptyState } from '@/components/admin/AdminUi';
+import { ConfirmModal, StatusBadge, LoadingSkeleton, PaginationBar, EmptyState, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail } from '@/lib/validators';
@@ -64,31 +64,37 @@ export default function RbacManagementPage() {
   const [auditMeta, setAuditMeta] = useState(null);
   const [auditPage, setAuditPage] = useState(1);
   const [loadingAudit, setLoadingAudit] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const load = async () => {
-    const [rRes, uRes, pRes] = await Promise.all([
-      adminFetch('/admin/rbac/roles?limit=50'),
-      adminFetch('/admin/rbac/users?limit=50'),
-      adminFetch('/admin/rbac/permissions'),
-    ]);
-    const loadedRoles = rRes.data || [];
-    setRoles(loadedRoles);
-    setUsers(uRes.data || []);
-    setAllPerms(pRes.data || []);
-    setSelectedRole((prev) => {
-      if (prev) {
-        const refreshed = loadedRoles.find((r) => r._id === prev._id);
-        if (refreshed) return refreshed;
+    setErrorMsg('');
+    try {
+      const [rRes, uRes, pRes] = await Promise.all([
+        adminFetch('/admin/rbac/roles?limit=50'),
+        adminFetch('/admin/rbac/users?limit=50'),
+        adminFetch('/admin/rbac/permissions'),
+      ]);
+      const loadedRoles = rRes.data || [];
+      setRoles(loadedRoles);
+      setUsers(uRes.data || []);
+      setAllPerms(pRes.data || []);
+      setSelectedRole((prev) => {
+        if (prev) {
+          const refreshed = loadedRoles.find((r) => r._id === prev._id);
+          if (refreshed) return refreshed;
+        }
+        return loadedRoles[0] || null;
+      });
+      if (!userForm.role && loadedRoles.length) {
+        setUserForm((prev) => ({ ...prev, role: loadedRoles[0]._id }));
       }
-      return loadedRoles[0] || null;
-    });
-    if (!userForm.role && loadedRoles.length) {
-      setUserForm((prev) => ({ ...prev, role: loadedRoles[0]._id }));
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load roles and staff accounts');
     }
   };
 
   useEffect(() => {
-    load().catch(() => {});
+    load();
   }, []);
 
   const groupedPerms = useMemo(() => {
@@ -226,6 +232,7 @@ export default function RbacManagementPage() {
 
   return (
     <AdminShell title="Roles, Permissions & Users" subtitle="Create custom roles, configure grouped permissions, and manage staff accounts">
+      <ErrorBanner message={errorMsg} onRetry={load} />
       <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"

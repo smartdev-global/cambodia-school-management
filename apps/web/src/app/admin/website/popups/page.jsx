@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
-import { LoadingSkeleton, ConfirmModal } from '@/components/admin/AdminUi';
+import { LoadingSkeleton, ConfirmModal, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -60,6 +60,7 @@ export default function AdsPopupsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const applyItemToForm = (item) => {
     setEditingId(item._id);
@@ -80,6 +81,7 @@ export default function AdsPopupsPage() {
 
   const loadAll = async (preserveSelection = false) => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const [popRes, pageRes, contRes, evRes, formRes] = await Promise.all([
         adminFetch('/admin/website/popups?limit=100'),
@@ -99,6 +101,7 @@ export default function AdsPopupsPage() {
         applyItemToForm(loadedPopups[0]);
       }
     } catch (err) {
+      setErrorMsg(err.message || 'Failed to load pop-up ads');
       toast.error(err.message || 'Failed to load pop-up ads');
     } finally {
       setLoadingList(false);
@@ -254,6 +257,7 @@ export default function AdsPopupsPage() {
         </button>
       }
     >
+      <ErrorBanner message={errorMsg} onRetry={() => loadAll(false)} />
       {loadingList ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
           <LoadingSkeleton rows={6} />

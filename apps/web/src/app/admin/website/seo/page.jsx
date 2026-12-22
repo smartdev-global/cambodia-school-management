@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, SquarePen, Search, Save, Globe } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
-import { ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -24,17 +24,21 @@ export default function SeoManagementPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const load = async () => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/seo?limit=50');
       setItems(res.data || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load SEO rules');
     } finally {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load().catch(() => {}); }, []);
+  useEffect(() => { load(); }, []);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -72,6 +76,7 @@ export default function SeoManagementPage() {
 
   return (
     <AdminShell title="SEO Management" subtitle="Create, edit, and delete bilingual meta titles, descriptions & canonical URLs">
+      <ErrorBanner message={errorMsg} onRetry={load} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <form noValidate onSubmit={save} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">

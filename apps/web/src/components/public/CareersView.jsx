@@ -17,7 +17,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import { t, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { formatDate } from '@/lib/format';
-import { useMenuBanner } from './PublicShell';
+import { useMenuBanner, PageBreadcrumb } from './PublicShell';
 
 const DEPT_LABELS = {
   all: { en: 'All Positions', km: 'មុខតំណែងទាំងអស់' },
@@ -131,6 +131,13 @@ export function CareersView({ jobs = [], seo = null }) {
         className="text-white py-14"
       >
         <div className="max-w-7xl mx-auto px-4">
+          <PageBreadcrumb
+            currentTitle={t(
+              seo?.metaTitle,
+              lang,
+              lang === 'km' ? 'ឱកាសការងារ និងជ្រើសរើសគ្រូបច្ចេកវិទ្យា' : 'Careers & Tech Faculty Openings'
+            )}
+          />
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-[#facc15] mb-3">
             <Cpu className="w-3.5 h-3.5" />
             <span>{lang === 'km' ? 'ជ្រើសរើសគ្រូបង្រៀនបច្ចេកវិទ្យា' : 'Tech Teacher & STEM Recruitment'}</span>

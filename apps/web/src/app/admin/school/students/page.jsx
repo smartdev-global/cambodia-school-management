@@ -17,8 +17,10 @@ import {
   History,
   RefreshCw,
   Smartphone,
+  Eye,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { StudentOverviewDrawer } from '@/components/admin/StudentOverviewDrawer';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import {
   StatusBadge,
@@ -120,6 +122,7 @@ export default function StudentsManagementPage() {
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [overviewStudentId, setOverviewStudentId] = useState(null);
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -767,10 +770,10 @@ export default function StudentsManagementPage() {
           )}
 
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[700px] text-left text-sm border-collapse">
+            <table className="w-full min-w-[780px] text-left text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wide font-bold text-slate-500">
-                  <th className="py-3 px-3 w-10 text-center">
+                  <th className="py-3 px-2.5 w-10 text-center">
                     <button type="button" onClick={toggleSelectAll} className="text-slate-500 hover:text-slate-800 align-middle">
                       {students.length > 0 && selectedIds.length === students.length ? (
                         <CheckSquare className="w-4 h-4 text-[#0a2558]" />
@@ -779,11 +782,11 @@ export default function StudentsManagementPage() {
                       )}
                     </button>
                   </th>
-                  <th className="py-3 px-3">Student</th>
-                  <th className="py-3 px-3">Assignment</th>
-                  <th className="py-3 px-3">Guardian</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 text-right w-24">Actions</th>
+                  <th className="py-3 px-3 min-w-[180px]">Student</th>
+                  <th className="py-3 px-3 min-w-[220px]">Assignment</th>
+                  <th className="py-3 px-3 min-w-[140px]">Guardian</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-3 text-right w-36 whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -851,58 +854,70 @@ export default function StudentsManagementPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-xs">
-                          <div className="font-semibold text-slate-800">{gradeLabel}</div>
-                          {roomLabel && (
-                            <div className="text-[11px] text-slate-600">{roomLabel}</div>
-                          )}
-                          <div className="text-[11px] text-slate-500 capitalize">
+                        <td className="py-3 px-3 text-xs align-middle">
+                          <div className="font-semibold text-slate-800 leading-snug">
+                            {gradeLabel}
+                            {roomLabel && <span className="font-normal text-slate-500"> · {roomLabel}</span>}
+                          </div>
+                          <div className="text-[11px] text-slate-500 capitalize mt-0.5">
                             {shiftLabel}{yearLabel ? ` • ${yearLabel}` : ''}
                           </div>
-                          {s.branchId?.name?.en && (
-                            <span className="mt-1 mr-1 inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold">
-                              {s.branchId.name.en}
-                            </span>
-                          )}
-                          {subjectCount > 0 && (
-                            <span className="mt-1 mr-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-[#0a2558] text-[10px] font-semibold">
-                              <BookOpen className="w-2.5 h-2.5" /> {subjectCount} subject{subjectCount > 1 ? 's' : ''}
-                            </span>
-                          )}
-                          {sStat.totalSessions > 0 && (
-                            <span
-                              className={`mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
-                                sStat.alertStatus === 'completed_red'
-                                  ? 'bg-rose-200/80 text-rose-900'
-                                  : sStat.alertStatus === 'warning_green'
-                                  ? 'bg-emerald-200/80 text-emerald-900'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}
-                              title={`Used ${sStat.usedSessions} of ${sStat.totalSessions} sessions`}
-                            >
-                              {sStat.alertStatus === 'completed_red'
-                                ? `Completed (${sStat.usedSessions}/${sStat.totalSessions})`
-                                : `${sStat.remainingSessions} left (${sStat.usedSessions}/${sStat.totalSessions})`}
-                            </span>
+                          {(s.branchId?.name?.en || subjectCount > 0 || sStat.totalSessions > 0) && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                              {s.branchId?.name?.en && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold whitespace-nowrap">
+                                  {s.branchId.name.en}
+                                </span>
+                              )}
+                              {subjectCount > 0 && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-[#0a2558] text-[10px] font-semibold whitespace-nowrap">
+                                  <BookOpen className="w-2.5 h-2.5 shrink-0" /> {subjectCount} subject{subjectCount > 1 ? 's' : ''}
+                                </span>
+                              )}
+                              {sStat.totalSessions > 0 && (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${
+                                    sStat.alertStatus === 'completed_red'
+                                      ? 'bg-rose-200/80 text-rose-900'
+                                      : sStat.alertStatus === 'warning_green'
+                                      ? 'bg-emerald-200/80 text-emerald-900'
+                                      : 'bg-slate-100 text-slate-700'
+                                  }`}
+                                  title={`Used ${sStat.usedSessions} of ${sStat.totalSessions} sessions`}
+                                >
+                                  {sStat.alertStatus === 'completed_red'
+                                    ? `Completed (${sStat.usedSessions}/${sStat.totalSessions})`
+                                    : `${sStat.remainingSessions} left (${sStat.usedSessions}/${sStat.totalSessions})`}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-xs">
-                          <div className="font-semibold text-slate-800">{s.guardianName}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">{s.guardianPhone}</div>
+                        <td className="py-3 px-3 text-xs align-middle">
+                          <div className="font-semibold text-slate-800 whitespace-nowrap">{s.guardianName}</div>
+                          <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap">{s.guardianPhone}</div>
                           {formatCambodiaAddress(s.cambodiaAddress, 'en') && (
-                            <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[160px]">
+                            <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[160px]" title={formatCambodiaAddress(s.cambodiaAddress, 'en')}>
                               {formatCambodiaAddress(s.cambodiaAddress, 'en')}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3">
-                          <div className="flex flex-col items-start gap-1">
+                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
                             <StatusBadge status={s.tuitionStatus} />
                             <StatusBadge status={s.enrollmentStatus || 'active'} />
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-right">
+                        <td className="py-3 px-3 text-right align-middle whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="View 360° Student Profile"
+                              onClick={() => setOverviewStudentId(s._id)}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 transition cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
                             {s.boundDeviceId && (
                               <button
                                 type="button"
@@ -1267,6 +1282,11 @@ export default function StudentsManagementPage() {
           </div>
         </div>
       )}
+
+      <StudentOverviewDrawer
+        studentId={overviewStudentId}
+        onClose={() => setOverviewStudentId(null)}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

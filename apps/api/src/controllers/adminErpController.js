@@ -158,6 +158,15 @@ const baseFinanceCrud = createCrudHandlers({
     }
     return payload;
   },
+  beforeRemove: async (doc) => {
+    const desc = String(doc?.description || '');
+    if (desc.startsWith('Auto-posted from invoice ')) {
+      throw badRequest('Auto-posted invoice income must be voided from Tuition Invoices so both ledgers stay in sync.');
+    }
+    if (desc.startsWith('Auto-posted from payroll ')) {
+      throw badRequest('Auto-posted payroll expense must be voided from Payroll & Payslips so both ledgers stay in sync.');
+    }
+  },
 });
 
 export const financeCrud = {

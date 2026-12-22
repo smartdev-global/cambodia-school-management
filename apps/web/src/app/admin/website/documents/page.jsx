@@ -5,7 +5,7 @@ import { Plus, Trash2, SquarePen, Search, Save, FileText, ExternalLink, Eye } fr
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 import { FilePreviewModal } from '@/components/shared/FilePreviewModal';
 import { adminFetch, getAttachmentUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -32,17 +32,21 @@ export default function DocumentManagementPage() {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const load = async () => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/documents?limit=50');
       setDocs(res.data || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load documents');
     } finally {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load().catch(() => {}); }, []);
+  useEffect(() => { load(); }, []);
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -81,6 +85,7 @@ export default function DocumentManagementPage() {
 
   return (
     <AdminShell title="Document Management" subtitle="Create, edit, publish, and delete school handbooks & forms">
+      <ErrorBanner message={errorMsg} onRetry={load} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {canManage && (
         <form noValidate onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">

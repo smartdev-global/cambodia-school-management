@@ -1,4 +1,5 @@
 import { VerifyCertificateClient } from '@/components/public/VerifyCertificateClient';
+import { PublicPageHero } from '@/components/public/PublicPageHero';
 
 export const metadata = {
   title: 'Verify Certificate',
@@ -11,19 +12,16 @@ export default async function VerifyCertificatePage({ searchParams }) {
 
   return (
     <div>
-      <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12 lg:py-16">
-        <div className="max-w-4xl mx-auto px-4 animate-fade-up text-center">
-          <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-3 border border-white/20">
-            Certificate Verification
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Verify Official School Certificates
-          </h1>
-          <p className="text-slate-200 text-base mt-3 max-w-2xl mx-auto leading-relaxed">
-            Parents, schools, and employers can instantly confirm whether a certificate issued by our academy is genuine.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        maxWidth="max-w-4xl"
+        align="center"
+        badge={{ en: 'Certificate Verification', km: 'ផ្ទៀងផ្ទាត់វិញ្ញាបនបត្រ' }}
+        title={{ en: 'Verify Official School Certificates', km: 'ផ្ទៀងផ្ទាត់វិញ្ញាបនបត្រផ្លូវការរបស់សាលា' }}
+        subtitle={{
+          en: 'Parents, schools, and employers can instantly confirm whether a certificate issued by our academy is genuine.',
+          km: 'មាតាបិតា សាលារៀន និងស្ថាប័ននានាអាចផ្ទៀងផ្ទាត់ភាពត្រឹមត្រូវនៃវិញ្ញាបនបត្រដែលចេញដោយសាលារបស់យើងភ្លាមៗ។',
+        }}
+      />
 
       <div className="max-w-4xl mx-auto px-4 -mt-6 relative z-10 pb-16">
         <VerifyCertificateClient initialCode={initialCode} />

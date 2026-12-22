@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { InvoiceDocument } from '@/components/admin/InvoiceDocument';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
@@ -50,6 +51,7 @@ export default function TuitionInvoicesPage() {
   const [invoices, setInvoices] = useState([]);
   const [summary, setSummary] = useState(null);
   const [students, setStudents] = useState([]);
+  const [subjects, setSubjects] = useState([]);
   const [schoolSettings, setSchoolSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -71,11 +73,13 @@ export default function TuitionInvoicesPage() {
   // Forms
   const [createForm, setCreateForm] = useState({
     studentId: '',
+    subjectId: '',
     dueDate: `${new Date().toISOString().slice(0, 7)}-10`,
     itemLabel: '',
     feeType: 'monthly',
     amountUsd: 0,
-    discountUsd: 0,
+    discountType: 'fixed',
+    discountValue: 0,
     notes: '',
   });
   const [bulkAmount, setBulkAmount] = useState(100);
@@ -97,8 +101,12 @@ export default function TuitionInvoicesPage() {
     try {
       const stQs = new URLSearchParams({ limit: '250' });
       if (branchFilter) stQs.set('branchId', branchFilter);
-      const stRes = await adminFetch(`/admin/school/students?${stQs.toString()}`);
+      const [stRes, optRes] = await Promise.all([
+        adminFetch(`/admin/school/students?${stQs.toString()}`),
+        adminFetch('/admin/school/academics/options').catch(() => ({ data: { subjects: [] } })),
+      ]);
       setStudents(stRes.data || []);
+      setSubjects(optRes?.data?.subjects || []);
     } catch {
       // handled by main load error banner
     }
@@ -147,12 +155,28 @@ export default function TuitionInvoicesPage() {
 
   useEffect(() => { load(); }, [month, branchFilter, statusFilter, debouncedSearch]);
 
-  const computeStudentCoursePrice = (student, feeType) => {
+  const computeSubjectFee = (sb, feeType) => {
+    if (!sb) return 0;
+    if (feeType === 'course') return Number(sb.courseFeeUsd || sb.monthlyFeeUsd || 0);
+    if (feeType === 'semester') return Number(sb.semesterFeeUsd || sb.monthlyFeeUsd || 0);
+    return Number(sb.monthlyFeeUsd || sb.courseFeeUsd || 0);
+  };
+
+  const computeStudentCoursePrice = (student, feeType, selectedSubjectId = '') => {
+    if (selectedSubjectId) {
+      const sb = subjects.find((x) => String(x._id) === String(selectedSubjectId));
+      if (sb) {
+        return {
+          amount: computeSubjectFee(sb, feeType),
+          label: sb.name?.en || sb.code || `Tuition (${month})`,
+        };
+      }
+    }
     if (!student) return { amount: 0, label: '' };
-    const subjects = (student.subjectIds || []).filter((s) => s && typeof s === 'object');
-    const sumFor = (key) => subjects.reduce((sum, sb) => sum + (Number(sb?.[key]) || 0), 0);
-    const label = subjects.length > 0
-      ? subjects.map((sb) => sb.name?.en || sb.code).join(', ')
+    const stSubjects = (student.subjectIds || []).filter((s) => s && typeof s === 'object');
+    const sumFor = (key) => stSubjects.reduce((sum, sb) => sum + (Number(sb?.[key]) || 0), 0);
+    const label = stSubjects.length > 0
+      ? stSubjects.map((sb) => sb.name?.en || sb.code).join(', ')
       : `Monthly Tuition (${month})`;
 
     if (feeType === 'course' && sumFor('courseFeeUsd') > 0) return { amount: sumFor('courseFeeUsd'), label };
@@ -164,10 +188,32 @@ export default function TuitionInvoicesPage() {
     return { amount: fallback, label };
   };
 
+  const rawCreateAmount = Math.max(Number(createForm.amountUsd) || 0, 0);
+  const rawCreateDiscVal = Number(createForm.discountValue);
+  const isPercentDiscount = createForm.discountType === 'percentage';
+  const discountInvalidMsg =
+    Number.isNaN(rawCreateDiscVal) || rawCreateDiscVal < 0
+      ? 'Discount cannot be negative'
+      : isPercentDiscount && rawCreateDiscVal > 100
+        ? 'Discount % cannot exceed 100%'
+        : !isPercentDiscount && rawCreateDiscVal > rawCreateAmount
+          ? `Discount USD cannot exceed ${formatUsd(rawCreateAmount)}`
+          : '';
+  const computedDiscountUsd = discountInvalidMsg
+    ? 0
+    : isPercentDiscount
+      ? Math.round(((rawCreateAmount * (rawCreateDiscVal || 0)) / 100) * 100) / 100
+      : Math.min(Math.round((rawCreateDiscVal || 0) * 100) / 100, rawCreateAmount);
+  const computedFinalTotal = Math.max(Math.round((rawCreateAmount - computedDiscountUsd) * 100) / 100, 0);
+
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!createForm.studentId || Number(createForm.amountUsd) <= 0) {
       toast.error('Please select a student and enter an amount greater than $0');
+      return;
+    }
+    if (discountInvalidMsg) {
+      toast.error(discountInvalidMsg);
       return;
     }
     setSaving(true);
@@ -176,6 +222,7 @@ export default function TuitionInvoicesPage() {
         method: 'POST',
         body: JSON.stringify({
           studentId: createForm.studentId,
+          subjectId: createForm.subjectId || null,
           billingMonth: month,
           dueDate: createForm.dueDate,
           items: [{
@@ -183,12 +230,25 @@ export default function TuitionInvoicesPage() {
             feeType: createForm.feeType || 'monthly',
             amountUsd: Number(createForm.amountUsd),
           }],
-          discountUsd: Number(createForm.discountUsd) || 0,
+          discountType: createForm.discountType || 'fixed',
+          discountValue: Number(createForm.discountValue) || 0,
+          discountUsd: computedDiscountUsd,
           notes: createForm.notes,
         }),
       });
       toast.success('Invoice created');
       setCreateOpen(false);
+      setCreateForm({
+        studentId: '',
+        subjectId: '',
+        dueDate: `${month}-10`,
+        itemLabel: '',
+        feeType: 'monthly',
+        amountUsd: 0,
+        discountType: 'fixed',
+        discountValue: 0,
+        notes: '',
+      });
       load();
     } catch (err) {
       toast.error(err.message);
@@ -451,13 +511,24 @@ export default function TuitionInvoicesPage() {
                   <tr key={inv._id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-3">
                       <div className="font-mono font-bold text-[#0a2558]">{inv.invoiceCode}</div>
-                      <div className="text-[10px] text-slate-500">Due: {inv.dueDate}</div>
+                      <div className="text-[10px] text-slate-500">
+                        Due: {inv.dueDate}
+                        {inv.subjectId?.name?.en ? ` • ${inv.subjectId.name.en}` : ''}
+                      </div>
                     </td>
                     <td className="py-3 px-3">
                       <div className="font-bold text-slate-900">{inv.studentId?.fullNameEn || '—'}</div>
                       <div className="text-[10px] text-slate-500">{inv.studentId?.studentCode} • {inv.gradeId?.code || inv.studentId?.gradeLevel}</div>
                     </td>
-                    <td className="py-3 px-3 text-right font-bold">{formatUsd(inv.totalUsd)}</td>
+                    <td className="py-3 px-3 text-right font-bold">
+                      <div>{formatUsd(inv.totalUsd)}</div>
+                      {Number(inv.discountUsd) > 0 && (
+                        <div className="text-[10px] font-semibold text-emerald-700">
+                          -{formatUsd(inv.discountUsd)}
+                          {inv.discountType === 'percentage' && inv.discountValue > 0 ? ` (${inv.discountValue}%)` : ''}
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3 px-3 text-right font-bold text-emerald-700">{formatUsd(inv.paidUsd)}</td>
                     <td className="py-3 px-3 text-right font-extrabold text-rose-700">{formatUsd(inv.balanceUsd)}</td>
                     <td className="py-3 px-3"><StatusBadge status={inv.status} /></td>
@@ -507,24 +578,53 @@ export default function TuitionInvoicesPage() {
             <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-[#0a2558]">New Tuition Invoice ({month})</h3><button type="button" onClick={() => setCreateOpen(false)}><X className="w-4 h-4 text-slate-400" /></button></div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Student *</label>
-              <select
+              <SearchableStudentSelect
+                items={students}
                 value={createForm.studentId}
-                onChange={(e) => {
-                  const sid = e.target.value;
+                onChange={(sid) => {
                   const st = students.find((s) => s._id === sid);
-                  const { amount, label } = computeStudentCoursePrice(st, createForm.feeType);
+                  const { amount, label } = computeStudentCoursePrice(st, createForm.feeType, createForm.subjectId);
                   setCreateForm({
                     ...createForm,
                     studentId: sid,
                     amountUsd: amount,
                     itemLabel: label,
-                    discountUsd: Number(st?.discountAmountUsd || 0),
+                    discountType: 'fixed',
+                    discountValue: Number(st?.discountAmountUsd || 0),
                   });
                 }}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Course / Subject</label>
+              <select
+                value={createForm.subjectId}
+                onChange={(e) => {
+                  const nextSubId = e.target.value;
+                  const st = students.find((s) => s._id === createForm.studentId);
+                  const { amount, label } = computeStudentCoursePrice(st, createForm.feeType, nextSubId);
+                  setCreateForm({
+                    ...createForm,
+                    subjectId: nextSubId,
+                    amountUsd: amount,
+                    itemLabel: label || createForm.itemLabel,
+                  });
+                }}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white font-semibold"
               >
-                <option value="">-- Select Student --</option>
-                {students.map((s) => <option key={s._id} value={s._id}>{s.fullNameEn} ({s.studentCode})</option>)}
+                <option value="">All Student&apos;s Enrolled Courses (Auto)</option>
+                {subjects.map((sb) => {
+                  const st = students.find((s) => s._id === createForm.studentId);
+                  const enrolled = (st?.subjectIds || []).some((x) => String(x?._id || x) === String(sb._id));
+                  const fee = computeSubjectFee(sb, createForm.feeType);
+                  return (
+                    <option key={sb._id} value={sb._id}>
+                      {sb.name?.en || sb.code}
+                      {enrolled ? ' ✓ Enrolled' : ''}
+                      {fee > 0 ? ` — ${formatUsd(fee)}` : ''}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div>
@@ -534,11 +634,11 @@ export default function TuitionInvoicesPage() {
                 onChange={(e) => {
                   const nextType = e.target.value;
                   const st = students.find((s) => s._id === createForm.studentId);
-                  const { amount, label } = computeStudentCoursePrice(st, nextType);
+                  const { amount, label } = computeStudentCoursePrice(st, nextType, createForm.subjectId);
                   setCreateForm({
                     ...createForm,
                     feeType: nextType,
-                    ...(st ? { amountUsd: amount, itemLabel: label || createForm.itemLabel } : {}),
+                    ...(st || createForm.subjectId ? { amountUsd: amount, itemLabel: label || createForm.itemLabel } : {}),
                   });
                 }}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white font-semibold"
@@ -552,10 +652,107 @@ export default function TuitionInvoicesPage() {
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Description</label>
               <input value={createForm.itemLabel} onChange={(e) => setCreateForm({ ...createForm, itemLabel: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">Amount (USD) *</label><input type="number" step="0.01" min="0" value={createForm.amountUsd} onChange={(e) => setCreateForm({ ...createForm, amountUsd: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" /></div>
-              <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">Discount (USD)</label><input type="number" step="0.01" min="0" value={createForm.discountUsd} onChange={(e) => setCreateForm({ ...createForm, discountUsd: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" /></div>
+            <div className="grid grid-cols-2 gap-3 items-start">
+              <div>
+                <div className="h-6 flex items-center mb-1">
+                  <label className="text-[11px] font-semibold text-slate-600">Amount (USD) *</label>
+                </div>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={createForm.amountUsd}
+                    onChange={(e) => setCreateForm({ ...createForm, amountUsd: e.target.value })}
+                    className="w-full h-9 rounded-lg border border-slate-300 pl-6 pr-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="h-6 flex items-center justify-between gap-1 mb-1">
+                  <label className="text-[11px] font-semibold text-slate-600">Discount</label>
+                  <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setCreateForm({ ...createForm, discountType: 'fixed', discountValue: 0 })}
+                      className={`px-2 py-0.5 rounded transition cursor-pointer ${
+                        !isPercentDiscount ? 'bg-[#0a2558] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      USD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCreateForm({ ...createForm, discountType: 'percentage', discountValue: 0 })}
+                      className={`px-2 py-0.5 rounded transition cursor-pointer ${
+                        isPercentDiscount ? 'bg-[#0a2558] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      %
+                    </button>
+                  </div>
+                </div>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">
+                    {isPercentDiscount ? '%' : '$'}
+                  </span>
+                  <input
+                    type="number"
+                    step={isPercentDiscount ? '1' : '0.01'}
+                    min="0"
+                    max={isPercentDiscount ? '100' : rawCreateAmount || undefined}
+                    value={createForm.discountValue}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') {
+                        setCreateForm({ ...createForm, discountValue: '' });
+                        return;
+                      }
+                      const num = Number(raw);
+                      if (Number.isNaN(num)) return;
+                      if (num < 0) {
+                        setCreateForm({ ...createForm, discountValue: 0 });
+                        return;
+                      }
+                      if (isPercentDiscount && num > 100) {
+                        setCreateForm({ ...createForm, discountValue: 100 });
+                        return;
+                      }
+                      setCreateForm({ ...createForm, discountValue: raw });
+                    }}
+                    placeholder={isPercentDiscount ? '0 - 100' : '0.00'}
+                    className={`w-full h-9 rounded-lg border pl-6 pr-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 ${
+                      discountInvalidMsg
+                        ? 'border-rose-500 focus:ring-rose-200'
+                        : 'border-slate-300 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]'
+                    }`}
+                  />
+                </div>
+                {discountInvalidMsg && (
+                  <p className="text-[10px] font-semibold text-rose-600 mt-1">{discountInvalidMsg}</p>
+                )}
+              </div>
             </div>
+            {rawCreateAmount > 0 && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-600">
+                  Subtotal: <strong className="text-slate-800">{formatUsd(rawCreateAmount)}</strong>
+                </span>
+                <span className="text-emerald-700">
+                  Discount:{' '}
+                  <strong>
+                    -{formatUsd(computedDiscountUsd)}
+                    {isPercentDiscount && Number(createForm.discountValue) > 0 && !discountInvalidMsg
+                      ? ` (${createForm.discountValue}%)`
+                      : ''}
+                  </strong>
+                </span>
+                <span className="text-[#0a2558] font-extrabold">
+                  Total: {formatUsd(computedFinalTotal)}
+                </span>
+              </div>
+            )}
             <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">Due Date</label><input type="date" value={createForm.dueDate} onChange={(e) => setCreateForm({ ...createForm, dueDate: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" /></div>
             <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">Note / កំណត់សម្គាល់ (Optional)</label><textarea rows={2} value={createForm.notes} onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })} placeholder="Add invoice note..." className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" /></div>
             <div className="flex justify-end gap-2 pt-2">
@@ -607,6 +804,40 @@ export default function TuitionInvoicesPage() {
               <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">Ref #</label><input value={payForm.referenceNo} onChange={(e) => setPayForm({ ...payForm, referenceNo: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" /></div>
             </div>
             <p className="text-[11px] text-emerald-700 font-medium">✓ Automatically posts as Completed Income in Income &amp; Expense.</p>
+            {(payTarget.payments || []).length > 0 && (
+              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-700">Recorded Payments ({payTarget.payments.length})</div>
+                <div className="max-h-32 overflow-y-auto space-y-1">
+                  {payTarget.payments.map((p) => (
+                    <div key={p._id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
+                      <div>
+                        <span className="font-bold text-emerald-700">{formatUsd(p.amountUsd)}</span>
+                        <span className="text-slate-500 ml-1.5">• {p.paidAt} • {p.method}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Void payment of ${formatUsd(p.amountUsd)} and reverse from Finance?`)) return;
+                          try {
+                            const res = await adminFetch(`/admin/school/invoices/${payTarget._id}/payments/${p._id}`, {
+                              method: 'DELETE',
+                            });
+                            toast.success('Payment voided & Finance income reversed');
+                            setPayTarget(res.data || null);
+                            load();
+                          } catch (err) {
+                            toast.error(err.message);
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer"
+                      >
+                        Void
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setPayTarget(null)} className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-bold">Cancel</button>
               <button type="submit" disabled={saving} className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-60">Confirm Payment</button>
@@ -714,12 +945,16 @@ export default function TuitionInvoicesPage() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete Invoice"
-        message={`Delete invoice ${deleteTarget?.invoiceCode}?`}
+        message={
+          deleteTarget?.paidUsd > 0
+            ? `Delete invoice ${deleteTarget?.invoiceCode}? This will also reverse ${formatUsd(deleteTarget.paidUsd)} of linked income from Finance and update the student's tuition status.`
+            : `Delete invoice ${deleteTarget?.invoiceCode}?`
+        }
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
           try {
-            await adminFetch(`/admin/school/invoices/${deleteTarget._id}`, { method: 'DELETE' });
-            toast.success('Invoice deleted');
+            const res = await adminFetch(`/admin/school/invoices/${deleteTarget._id}`, { method: 'DELETE' });
+            toast.success(res.message || 'Invoice deleted');
             setDeleteTarget(null);
             load();
           } catch (err) {
