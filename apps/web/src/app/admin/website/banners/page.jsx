@@ -26,7 +26,7 @@ import {
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -80,19 +80,23 @@ export default function BannerManagementPage() {
   const [saving, setSaving] = useState(false);
   const [draggedId, setDraggedId] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [dragOverId, setDragOverId] = useState(null);
 
   const load = async () => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/banners?limit=50');
       setBanners(res.data || []);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed to load banners');
     } finally {
       setLoadingList(false);
     }
   };
   useEffect(() => {
-    load().catch(() => {});
+    load();
   }, []);
 
   const filteredBanners = useMemo(() => {

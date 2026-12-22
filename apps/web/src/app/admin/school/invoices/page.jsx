@@ -93,34 +93,45 @@ export default function TuitionInvoicesPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  const loadRefs = async () => {
+    try {
+      const stQs = new URLSearchParams({ limit: '250' });
+      if (branchFilter) stQs.set('branchId', branchFilter);
+      const stRes = await adminFetch(`/admin/school/students?${stQs.toString()}`);
+      setStudents(stRes.data || []);
+    } catch {
+      // handled by main load error banner
+    }
+  };
+
+  useEffect(() => {
+    fetch(`${getApiBase()}/public/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => { if (s?.data) setSchoolSettings(s.data); })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => { loadRefs(); }, [branchFilter]);
+
   const load = async () => {
     setLoading(true);
     setErrorMsg('');
     try {
       const qs = new URLSearchParams({ month, limit: '200' });
       const sumQs = new URLSearchParams({ month });
-      const stQs = new URLSearchParams({ limit: '250' });
       if (branchFilter) {
         qs.set('branchId', branchFilter);
         sumQs.set('branchId', branchFilter);
-        stQs.set('branchId', branchFilter);
       }
       if (statusFilter) qs.set('status', statusFilter);
       if (debouncedSearch) qs.set('search', debouncedSearch);
 
-      const [invRes, sumRes, stRes] = await Promise.all([
+      const [invRes, sumRes] = await Promise.all([
         adminFetch(`/admin/school/invoices?${qs.toString()}`),
         adminFetch(`/admin/school/invoices/summary?${sumQs.toString()}`),
-        adminFetch(`/admin/school/students?${stQs.toString()}`),
       ]);
       setInvoices(invRes.data || []);
       setSummary(sumRes.data || null);
-      setStudents(stRes.data || []);
-
-      fetch(`${getApiBase()}/public/settings`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((s) => { if (s?.data) setSchoolSettings(s.data); })
-        .catch(() => {});
     } catch (err) {
       setErrorMsg(err.message || 'Failed to load tuition invoices');
     } finally {

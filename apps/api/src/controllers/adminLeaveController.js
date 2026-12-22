@@ -160,7 +160,7 @@ export async function approveLeaveRequest(req, res, next) {
     // Auto-sync attendance records for every date in [startDate, endDate]
     const dates = expandDateRange(reqDoc.startDate, reqDoc.endDate);
     if (reqDoc.personType === 'student' && reqDoc.studentId) {
-      const st = await Student.findById(reqDoc.studentId).lean();
+      const st = await Student.findOne({ _id: reqDoc.studentId, deletedAt: null }).lean();
       if (st && dates.length > 0) {
         await StudentAttendance.bulkWrite(
           dates.map((d) => ({
@@ -188,7 +188,7 @@ export async function approveLeaveRequest(req, res, next) {
         );
       }
     } else if (reqDoc.personType === 'teacher' && reqDoc.teacherId) {
-      const tc = await TeacherStaff.findById(reqDoc.teacherId).lean();
+      const tc = await TeacherStaff.findOne({ _id: reqDoc.teacherId, deletedAt: null }).lean();
       if (tc && dates.length > 0) {
         await TeacherAttendance.bulkWrite(
           dates.map((d) => ({
@@ -245,7 +245,12 @@ export async function deleteLeaveRequest(req, res, next) {
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) return sendError(res, 'Invalid leave request ID', 400);
-    await LeaveRequest.findOneAndUpdate({ _id: id }, { $set: { deletedAt: new Date() } });
+    const deleted = await LeaveRequest.findOneAndUpdate(
+      { _id: id, deletedAt: null },
+      { $set: { deletedAt: new Date() } },
+      { new: true }
+    );
+    if (!deleted) return sendError(res, 'Leave request not found', 404);
     await logAudit(req, 'DELETE_LEAVE_REQUEST', 'leaveRequest', id, {});
     return sendSuccess(res, null, 'Leave request deleted');
   } catch (err) {

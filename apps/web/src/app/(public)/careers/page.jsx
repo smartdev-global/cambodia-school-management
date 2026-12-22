@@ -15,8 +15,8 @@ export async function generateMetadata() {
 
 export default async function CareersPage() {
   const [settingsRes, res, seo] = await Promise.all([
-    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 30 }),
-    fetchPublicApi('/careers?limit=50', { tags: ['cms', 'careers'], revalidate: 30 }),
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
+    fetchPublicApi('/careers?limit=50', { tags: ['cms', 'careers'], revalidate: 0 }),
     getPublicSeoRecord('careers'),
   ]);
   if (settingsRes?.data?.careersEnabled === false) notFound();

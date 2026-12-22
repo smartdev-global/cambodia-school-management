@@ -138,6 +138,7 @@ export async function login(req, res, next) {
         id: String(user._id),
         fullName: user.fullName,
         email: user.email,
+        avatarUrl: user.avatarUrl || '',
         role: {
           id: String(user.role._id),
           name: user.role.name,

@@ -152,6 +152,16 @@ export const userCrud = createCrudHandlers({
     }
     return payload;
   },
+  beforeRemove: async (existing, req) => {
+    if (req?.user?.role?.slug !== 'super-admin' && existing?.role) {
+      const currentRole = await Role.findById(existing.role).select('name slug').lean();
+      if (isSuperAdminRoleDoc(currentRole)) {
+        const err = new Error('Only SuperAdmin can delete a SuperAdmin account');
+        err.statusCode = 403;
+        throw err;
+      }
+    }
+  },
 });
 
 export const teacherCrud = createCrudHandlers({

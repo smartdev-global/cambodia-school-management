@@ -10,7 +10,7 @@ export async function generateMetadata() {
 
 export default async function TeachersPage() {
   const [res, seo] = await Promise.all([
-    fetchPublicApi('/teachers', { tags: ['cms', 'teachers'], revalidate: 30 }),
+    fetchPublicApi('/teachers', { tags: ['cms', 'teachers'], revalidate: 0 }),
     getPublicSeoRecord('teachers'),
   ]);
   return <TeachersView teachers={res?.data || []} seo={seo} />;

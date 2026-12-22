@@ -2,14 +2,16 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Bold, Italic, List, Heading3, Code } from 'lucide-react';
+import { stripDangerousHtml } from '@/lib/api';
 
 export function RichTextEditor({ label, value = '', onChange }) {
   const [sourceMode, setSourceMode] = useState(false);
   const editorRef = useRef(null);
 
   useEffect(() => {
-    if (!sourceMode && editorRef.current && editorRef.current.innerHTML !== (value || '')) {
-      editorRef.current.innerHTML = value || '';
+    const safeVal = stripDangerousHtml(value || '');
+    if (!sourceMode && editorRef.current && editorRef.current.innerHTML !== safeVal) {
+      editorRef.current.innerHTML = safeVal;
     }
   }, [value, sourceMode]);
 

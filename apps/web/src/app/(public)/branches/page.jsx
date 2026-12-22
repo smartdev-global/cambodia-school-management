@@ -1,5 +1,7 @@
 import { BranchesClient } from '@/components/public/BranchesClient';
-import { getApiBase } from '@/lib/api';
+import { fetchPublicApi } from '@/lib/api';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Our Campuses & School Branches',
@@ -7,16 +9,8 @@ export const metadata = {
 };
 
 async function fetchPublicBranches() {
-  try {
-    const res = await fetch(`${getApiBase()}/public/branches`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return [];
-    const json = await res.json();
-    return Array.isArray(json?.data) ? json.data : [];
-  } catch {
-    return [];
-  }
+  const json = await fetchPublicApi('/branches', { tags: ['cms', 'branches'], revalidate: 0 });
+  return Array.isArray(json?.data) ? json.data : [];
 }
 
 export default async function PublicBranchesPage() {

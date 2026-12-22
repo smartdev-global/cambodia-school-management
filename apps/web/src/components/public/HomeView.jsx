@@ -30,7 +30,59 @@ import {
   BrainCircuit,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { t, resolveMediaUrl } from '@/lib/api';
+import { t, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
+
+function buildDescriptionStyle(secStyle) {
+  if (!secStyle || typeof secStyle !== 'object') return undefined;
+  const s = {};
+  if (secStyle.bold) s.fontWeight = 700;
+  if (secStyle.italic) s.fontStyle = 'italic';
+  const deco = [secStyle.underline ? 'underline' : '', secStyle.strikethrough ? 'line-through' : ''].filter(Boolean).join(' ');
+  if (deco) s.textDecoration = deco;
+  if (secStyle.fontSize) s.fontSize = secStyle.fontSize;
+  if (secStyle.lineHeight) s.lineHeight = secStyle.lineHeight;
+  if (secStyle.letterSpacing) s.letterSpacing = secStyle.letterSpacing;
+  if (secStyle.textColor) s.color = secStyle.textColor;
+  if (secStyle.textAlign) s.textAlign = secStyle.textAlign;
+  if (secStyle.bgFill) {
+    s.backgroundColor = secStyle.bgFill;
+    s.borderRadius = '12px';
+  }
+  if (secStyle.accentBarColor) {
+    s.borderLeft = `4px solid ${secStyle.accentBarColor}`;
+    if (!secStyle.paddingLeft) s.paddingLeft = '14px';
+  }
+  if (Number(secStyle.paddingTop) > 0) s.paddingTop = `${secStyle.paddingTop}px`;
+  if (Number(secStyle.paddingBottom) > 0) s.paddingBottom = `${secStyle.paddingBottom}px`;
+  if (Number(secStyle.paddingLeft) > 0) s.paddingLeft = `${secStyle.paddingLeft}px`;
+  if (Number(secStyle.paddingRight) > 0) s.paddingRight = `${secStyle.paddingRight}px`;
+  if (Number(secStyle.heightPx) > 0) s.minHeight = `${secStyle.heightPx}px`;
+  if (Number(secStyle.widthPx) > 0) {
+    s.maxWidth = `${secStyle.widthPx}px`;
+    s.width = '100%';
+  }
+  return Object.keys(s).length > 0 ? s : undefined;
+}
+
+function RichDescription({ content, secStyle, className = '' }) {
+  if (!content) return null;
+  const inlineStyle = buildDescriptionStyle(secStyle);
+  const hasHtml = /<[a-z][\s\S]*>/i.test(content);
+  if (hasHtml) {
+    return (
+      <div
+        style={inlineStyle}
+        className={`[&_h3]:text-base [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_li]:my-0.5 [&_p]:mb-2.5 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_a]:underline ${className}`}
+        dangerouslySetInnerHTML={{ __html: stripDangerousHtml(content) }}
+      />
+    );
+  }
+  return (
+    <p style={inlineStyle} className={`whitespace-pre-line ${className}`}>
+      {content}
+    </p>
+  );
+}
 import {
   Reveal,
   TiltCard,
@@ -314,6 +366,7 @@ function HeroBannerSlider({ banners = [], sec, settings, lang }) {
       _id: sec?._id || 'default-hero',
       title: sec?.title,
       subtitle: sec?.subtitle,
+      imageUrl: sec?.imageUrl || '',
       ctaLabel: sec?.ctaLabel,
       ctaUrl: sec?.ctaUrl || '/admissions',
       tagline: settings?.schoolName,
@@ -626,17 +679,26 @@ export function HomeView({ homepage, settings }) {
                     </span>
                   )}
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-2.5">{t(sec.title, lang)}</h2>
-                  {descText && <p className="text-slate-600 mt-2.5 leading-relaxed">{descText}</p>}
+                  {descText && <RichDescription content={descText} secStyle={sec.style} className="text-slate-600 mt-2.5 leading-relaxed" />}
                 </div>
-                {sec.ctaUrl && (
-                  <Link
-                    href={sec.ctaUrl}
-                    style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
-                    className="group shrink-0 inline-flex items-center gap-2 px-6 py-3.5 rounded-full hover:brightness-105 text-sm font-extrabold shadow-md transition"
-                  >
-                    {t(sec.ctaLabel, lang, 'Read More')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                )}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 shrink-0">
+                  {sec.imageUrl && (
+                    <img
+                      src={resolveMediaUrl(sec.imageUrl)}
+                      alt={t(sec.title, lang)}
+                      className="w-36 h-24 rounded-2xl object-cover border border-slate-200 shadow-sm"
+                    />
+                  )}
+                  {sec.ctaUrl && (
+                    <Link
+                      href={sec.ctaUrl}
+                      style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
+                      className="group shrink-0 inline-flex items-center gap-2 px-6 py-3.5 rounded-full hover:brightness-105 text-sm font-extrabold shadow-md transition"
+                    >
+                      {t(sec.ctaLabel, lang, 'Read More')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                  )}
+                </div>
               </div>
             </Reveal>
           </section>
@@ -649,38 +711,47 @@ export function HomeView({ homepage, settings }) {
             <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <Reveal direction="right" className="lg:col-span-6">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                  {lang === 'km' ? 'អំពីស្ថាប័ន' : 'About Our School'}
+                  {t(sec.subtitle, lang) || (lang === 'km' ? 'អំពីស្ថាប័ន' : 'About Our School')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
-                <p className="text-slate-600 mt-3 leading-relaxed">{t(sec.description, lang)}</p>
+                <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-slate-600 mt-3 leading-relaxed [&_h3]:text-[#0a2558]" />
                 {sec.ctaUrl && (
                   <Link href={sec.ctaUrl} className="group inline-flex items-center gap-1.5 mt-5 px-5 py-2.5 rounded-full bg-[#facc15] text-xs font-extrabold text-[#0a2558] hover:bg-yellow-300 transition">
                     {t(sec.ctaLabel, lang, 'Learn More')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </Link>
                 )}
               </Reveal>
-              <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {(sec.items || []).map((stat, i) => (
-                  <Reveal key={i} delay={i * 100} direction="up">
-                    <TiltCard>
-                      <div className="bg-white rounded-2xl p-6 text-center border border-slate-200 shadow-sm hover:border-[#1d6ef5]/60 hover:shadow-lg transition-all duration-300">
-                        <div className="text-3xl font-extrabold text-[#0a2558]">
-                          <AnimatedCounter value={stat.value} />
+              <div className="lg:col-span-6 space-y-4">
+                {sec.imageUrl && (
+                  <img
+                    src={resolveMediaUrl(sec.imageUrl)}
+                    alt={t(sec.title, lang)}
+                    className="w-full h-56 rounded-2xl object-cover border border-slate-200 shadow-sm"
+                  />
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {(sec.items || []).map((stat, i) => (
+                    <Reveal key={i} delay={i * 100} direction="up">
+                      <TiltCard>
+                        <div className="bg-white rounded-2xl p-6 text-center border border-slate-200 shadow-sm hover:border-[#1d6ef5]/60 hover:shadow-lg transition-all duration-300">
+                          <div className="text-3xl font-extrabold text-[#0a2558]">
+                            <AnimatedCounter value={stat.value} />
+                          </div>
+                          <div className="text-xs font-medium text-slate-500 mt-1.5">{lang === 'km' ? stat.labelKm : stat.labelEn}</div>
+                          <div className="mt-3 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <motion.div
+                              initial={{ scaleX: 0 }}
+                              whileInView={{ scaleX: 1 }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 1.1, delay: i * 0.15, ease: [0.22, 1, 0.36, 1] }}
+                              className="h-full bg-gradient-to-r from-[#1d6ef5] to-[#facc15] origin-left"
+                            />
+                          </div>
                         </div>
-                        <div className="text-xs font-medium text-slate-500 mt-1.5">{lang === 'km' ? stat.labelKm : stat.labelEn}</div>
-                        <div className="mt-3 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
-                          <motion.div
-                            initial={{ scaleX: 0 }}
-                            whileInView={{ scaleX: 1 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 1.1, delay: i * 0.15, ease: [0.22, 1, 0.36, 1] }}
-                            className="h-full bg-gradient-to-r from-[#1d6ef5] to-[#facc15] origin-left"
-                          />
-                        </div>
-                      </div>
-                    </TiltCard>
-                  </Reveal>
-                ))}
+                      </TiltCard>
+                    </Reveal>
+                  ))}
+                </div>
               </div>
             </div>
           </section>
@@ -692,13 +763,16 @@ export function HomeView({ homepage, settings }) {
           <section key={sec._id} className="bg-slate-100/80 py-16 border-y border-slate-200/70">
             <div className="max-w-7xl mx-auto px-4">
               <Reveal>
-                <div className={`mb-10 ${alignTextClass(layout.headerAlign)}`}>
+                <div className={`mb-10 max-w-3xl ${layout.headerAlign === 'center' ? 'mx-auto text-center' : layout.headerAlign === 'right' ? 'ml-auto text-right' : 'text-left'}`}>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                    {lang === 'km' ? 'គោលដៅ និងចក្ខុវិស័យ' : 'Our Purpose'}
+                    {t(sec.subtitle, lang) || (lang === 'km' ? 'គោលដៅ និងចក្ខុវិស័យ' : 'Our Purpose')}
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">
                     {t(sec.title, lang)}
                   </h2>
+                  {t(sec.description, lang) && (
+                    <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-slate-600 mt-2.5 leading-relaxed" />
+                  )}
                 </div>
               </Reveal>
               {renderCardGrid(
@@ -733,10 +807,12 @@ export function HomeView({ homepage, settings }) {
             <div className="max-w-7xl mx-auto px-4">
               <div className={`max-w-2xl mb-10 ${layout.headerAlign === 'center' ? 'mx-auto text-center' : layout.headerAlign === 'right' ? 'ml-auto text-right' : 'text-left'}`}>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                  {lang === 'km' ? 'កម្មវិធីសិក្សា STEM និង AI' : 'STEM & AI Learning Programs'}
+                  {t(sec.subtitle, lang) || (lang === 'km' ? 'កម្មវិធីសិក្សា STEM និង AI' : 'STEM & AI Learning Programs')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
-                <p className="text-slate-600 text-sm mt-2">{t(sec.subtitle, lang)}</p>
+                {t(sec.description, lang) && (
+                  <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-slate-600 text-sm mt-2 leading-relaxed" />
+                )}
               </div>
               {renderCardGrid(
                 layout,
@@ -786,15 +862,19 @@ export function HomeView({ homepage, settings }) {
           >
             <div className="max-w-7xl mx-auto px-4">
               <Reveal>
-                <div className={`mb-10 ${alignTextClass(layout.headerAlign)}`}>
+                <div className={`mb-10 max-w-3xl ${layout.headerAlign === 'center' ? 'mx-auto text-center' : layout.headerAlign === 'right' ? 'ml-auto text-right' : 'text-left'}`}>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                    {isFacilities
-                      ? lang === 'km' ? 'បរិក្ខារសិក្សា' : 'Campus Environment'
-                      : t(sec.subtitle, lang) || t(settings?.schoolName, lang, lang === 'km' ? 'ភាពលេចធ្លោរបស់សាលា' : 'Why Choose Us')}
+                    {t(sec.subtitle, lang) ||
+                      (isFacilities
+                        ? lang === 'km' ? 'បរិក្ខារសិក្សា' : 'Campus Environment'
+                        : t(settings?.schoolName, lang, lang === 'km' ? 'ភាពលេចធ្លោរបស់សាលា' : 'Why Choose Us'))}
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">
                     {t(sec.title, lang)}
                   </h2>
+                  {t(sec.description, lang) && (
+                    <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-slate-600 mt-2.5 leading-relaxed" />
+                  )}
                 </div>
               </Reveal>
               {renderCardGrid(
@@ -829,17 +909,20 @@ export function HomeView({ homepage, settings }) {
               <div className={`flex flex-wrap items-center justify-between gap-3 mb-8 ${layout.headerAlign === 'center' ? 'flex-col text-center' : ''}`}>
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                    {lang === 'km' ? 'បច្ចុប្បន្នភាព' : 'News & Updates'}
+                    {t(sec.subtitle, lang) || (lang === 'km' ? 'បច្ចុប្បន្នភាព' : 'News & Updates')}
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
+                  {t(sec.description, lang) && (
+                    <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-slate-600 mt-2 leading-relaxed max-w-2xl" />
+                  )}
                 </div>
-                <Link href="/news" className="text-sm font-bold text-[#1d6ef5] hover:underline">
-                  {lang === 'km' ? 'មើលទាំងអស់ →' : 'View All →'}
+                <Link href={sec.ctaUrl || '/news'} className="text-sm font-bold text-[#1d6ef5] hover:underline">
+                  {t(sec.ctaLabel, lang) || (lang === 'km' ? 'មើលទាំងអស់ →' : 'View All →')}
                 </Link>
               </div>
 
               {renderCardGrid(
-                { ...layout, columns: 3 },
+                layout,
                 newsList,
                 (item, i) => (
                   <Reveal key={item._id} delay={i * 90} className="h-full flex-1">
@@ -884,16 +967,19 @@ export function HomeView({ homepage, settings }) {
             <div className={`flex flex-wrap items-center justify-between gap-3 mb-6 ${layout.headerAlign === 'center' ? 'flex-col text-center' : ''}`}>
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                  {lang === 'km' ? 'ប្រតិទិនសាលា' : 'School Calendar'}
+                  {t(sec.subtitle, lang) || (lang === 'km' ? 'ប្រតិទិនសាលា' : 'School Calendar')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
+                {t(sec.description, lang) && (
+                  <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-slate-600 mt-2 leading-relaxed max-w-2xl" />
+                )}
               </div>
-              <Link href="/events" className="text-sm font-bold text-[#1d6ef5] hover:underline">
-                {lang === 'km' ? 'ព្រឹត្តិការណ៍ទាំងអស់ →' : 'All Events →'}
+              <Link href={sec.ctaUrl || '/events'} className="text-sm font-bold text-[#1d6ef5] hover:underline">
+                {t(sec.ctaLabel, lang) || (lang === 'km' ? 'ព្រឹត្តិការណ៍ទាំងអស់ →' : 'All Events →')}
               </Link>
             </div>
             {renderCardGrid(
-              { ...layout, columns: 3 },
+              layout,
               upcomingEvents,
               (ev) => (
                 <Link
@@ -930,16 +1016,19 @@ export function HomeView({ homepage, settings }) {
             <div className={`flex flex-wrap items-center justify-between gap-3 mb-6 ${layout.headerAlign === 'center' ? 'flex-col text-center' : ''}`}>
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#1d6ef5]">
-                  {lang === 'km' ? 'បរិយាកាសសាលា' : 'Campus Moments'}
+                  {t(sec.subtitle, lang) || (lang === 'km' ? 'បរិយាកាសសាលា' : 'Campus Moments')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
+                {t(sec.description, lang) && (
+                  <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-slate-600 mt-2 leading-relaxed max-w-2xl" />
+                )}
               </div>
-              <Link href="/gallery/photos" className="text-sm font-bold text-[#1d6ef5] hover:underline">
-                {lang === 'km' ? 'មើលកម្រងរូបភាព →' : 'Photo Gallery →'}
+              <Link href={sec.ctaUrl || '/gallery/photos'} className="text-sm font-bold text-[#1d6ef5] hover:underline">
+                {t(sec.ctaLabel, lang) || (lang === 'km' ? 'មើលកម្រងរូបភាព →' : 'Photo Gallery →')}
               </Link>
             </div>
             {renderCardGrid(
-              { ...layout, columns: 3 },
+              layout,
               galleryList,
               (g) => (
                 <Link key={g._id} href="/gallery/photos" className="group relative block rounded-2xl overflow-hidden h-56 bg-slate-200 shadow-sm">
@@ -969,7 +1058,7 @@ export function HomeView({ homepage, settings }) {
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-1">{t(sec.title, lang)}</h2>
               )}
               {t(sec.description, lang) && (
-                <p className="text-sm text-slate-600 mt-2 leading-relaxed">{t(sec.description, lang)}</p>
+                <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-slate-600 mt-2 leading-relaxed" />
               )}
             </div>
 
@@ -1037,7 +1126,17 @@ export function HomeView({ homepage, settings }) {
           <section key={sec._id} className="bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#081e47] text-white py-16 overflow-hidden">
             <div className="max-w-7xl mx-auto px-4">
               <Reveal>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-center mb-10">{t(sec.title, lang)}</h2>
+                <div className="text-center max-w-2xl mx-auto mb-10">
+                  {t(sec.subtitle, lang) && (
+                    <span className="inline-block px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-2">
+                      {t(sec.subtitle, lang)}
+                    </span>
+                  )}
+                  <h2 className="text-2xl sm:text-3xl font-extrabold">{t(sec.title, lang)}</h2>
+                  {t(sec.description, lang) && (
+                    <RichDescription content={t(sec.description, lang)} secStyle={sec.style} className="text-sm text-blue-100/90 mt-2.5 leading-relaxed [&_h3]:text-white" />
+                  )}
+                </div>
               </Reveal>
               <TestimonialsCarousel items={sec.items || []} lang={lang} />
             </div>
@@ -1047,12 +1146,13 @@ export function HomeView({ homepage, settings }) {
       case 'partners': {
         const titleText = t(sec.title, lang);
         const subText = t(sec.subtitle, lang);
+        const descText = t(sec.description, lang);
         return (
           <section key={sec._id} className="bg-white border-y border-slate-200/80 py-10">
             <div className="max-w-7xl mx-auto px-4">
-              {(titleText || subText) && (
+              {(titleText || subText || descText) && (
                 <Reveal>
-                  <div className="text-center mb-6">
+                  <div className="text-center max-w-2xl mx-auto mb-6">
                     {subText && (
                       <span
                         style={{
@@ -1065,6 +1165,7 @@ export function HomeView({ homepage, settings }) {
                       </span>
                     )}
                     {titleText && <h2 className="text-xl sm:text-2xl font-extrabold text-[#0a2558]">{titleText}</h2>}
+                    {descText && <RichDescription content={descText} secStyle={sec.style} className="text-sm text-slate-600 mt-2 leading-relaxed" />}
                   </div>
                 </Reveal>
               )}
@@ -1094,7 +1195,7 @@ export function HomeView({ homepage, settings }) {
                       </span>
                     )}
                     <h2 className="text-2xl sm:text-3xl font-extrabold">{t(sec.title, lang)}</h2>
-                    {descText && <p className="text-sm text-blue-100/95 leading-relaxed">{descText}</p>}
+                    {descText && <RichDescription content={descText} secStyle={sec.style} className="text-sm text-blue-100/95 leading-relaxed [&_h3]:text-white" />}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       {t(settings?.address, lang) && (
@@ -1176,5 +1277,15 @@ export function HomeView({ homepage, settings }) {
     }
   };
 
-  return <div>{sections.map(renderSection)}</div>;
+  const hasHeroSection = sections.some((s) => s.sectionType === 'hero_banner');
+  const hasActiveHeroBanners = banners.some((b) => b.placement === 'hero');
+
+  return (
+    <div>
+      {!hasHeroSection && hasActiveHeroBanners && (
+        <HeroBannerSlider banners={banners} sec={null} settings={settings} lang={lang} />
+      )}
+      {sections.map(renderSection)}
+    </div>
+  );
 }

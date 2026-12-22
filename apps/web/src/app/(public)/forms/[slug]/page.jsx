@@ -17,7 +17,7 @@ export async function generateMetadata({ params }) {
 
 export default async function DynamicFormPublicPage({ params }) {
   const { slug } = await params;
-  const res = await fetchPublicApi(`/forms/${slug}`, { tags: ['cms', 'forms'], revalidate: 30 });
+  const res = await fetchPublicApi(`/forms/${slug}`, { tags: ['cms', 'forms'], revalidate: 0 });
   if (!res?.data) notFound();
   const form = res.data;
 

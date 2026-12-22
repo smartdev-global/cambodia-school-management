@@ -60,29 +60,33 @@ export default function ShiftTransfersPage() {
     setErrorMsg('');
     try {
       const tQs = new URLSearchParams({ limit: '100' });
-      const sQs = new URLSearchParams({ limit: '250' });
-      if (branchFilter) {
-        tQs.set('branchId', branchFilter);
-        sQs.set('branchId', branchFilter);
-      }
+      if (branchFilter) tQs.set('branchId', branchFilter);
       if (statusFilter) tQs.set('status', statusFilter);
       if (debouncedSearch.trim()) tQs.set('search', debouncedSearch.trim());
 
-      const [tRes, sRes, oRes] = await Promise.all([
-        adminFetch(`/admin/school/shift-transfers?${tQs.toString()}`),
-        adminFetch(`/admin/school/students?${sQs.toString()}`),
-        adminFetch('/admin/school/academics/options'),
-      ]);
+      const tRes = await adminFetch(`/admin/school/shift-transfers?${tQs.toString()}`);
       setTransfers(tRes.data || []);
-      setStudents(sRes.data || []);
-      setShifts(oRes.data?.shifts || []);
-      setClassrooms(oRes.data?.classrooms || []);
     } catch (err) {
       setErrorMsg(err.message || 'Failed to load shift transfers');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const sQs = new URLSearchParams({ limit: '250' });
+    if (branchFilter) sQs.set('branchId', branchFilter);
+    Promise.all([
+      adminFetch(`/admin/school/students?${sQs.toString()}`),
+      adminFetch('/admin/school/academics/options'),
+    ])
+      .then(([sRes, oRes]) => {
+        setStudents(sRes.data || []);
+        setShifts(oRes.data?.shifts || []);
+        setClassrooms(oRes.data?.classrooms || []);
+      })
+      .catch(() => {});
+  }, [branchFilter]);
 
   useEffect(() => {
     fetch(`${getApiBase()}/public/settings`)

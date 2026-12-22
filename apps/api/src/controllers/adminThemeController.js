@@ -144,7 +144,7 @@ export async function createAdminTheme(req, res, next) {
     await ensureDefaultAdminThemes();
     const data = req.body;
     let slug = makeSlug(data.slug || data.name);
-    const exists = await AdminTheme.findOne({ slug }).lean();
+    const exists = await AdminTheme.findOne({ slug, deletedAt: null }).lean();
     if (exists) {
       slug = `${slug}-${String(Date.now()).slice(-4)}`;
     }
@@ -173,7 +173,7 @@ export async function updateAdminTheme(req, res, next) {
     const data = req.body;
     if (data.slug && makeSlug(data.slug) !== theme.slug) {
       const nextSlug = makeSlug(data.slug);
-      const conflict = await AdminTheme.findOne({ slug: nextSlug, _id: { $ne: theme._id } }).lean();
+      const conflict = await AdminTheme.findOne({ slug: nextSlug, _id: { $ne: theme._id }, deletedAt: null }).lean();
       if (conflict) return sendError(res, 'Theme slug already in use', 400);
       theme.slug = nextSlug;
     }

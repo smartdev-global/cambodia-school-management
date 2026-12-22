@@ -66,8 +66,13 @@ router.get('/events/:slug', getPublicEventBySlug);
 router.get('/galleries', getPublicGalleries);
 router.get('/documents', getPublicDocuments);
 router.get('/branches', getPublicBranches);
-router.get('/certificates/verify', inquiryLimiter, verifyPublicCertificate);
-router.get('/attendance/branch-info', inquiryLimiter, getPublicQrBranchInfo);
+function noStore(_req, res, next) {
+  res.setHeader('Cache-Control', 'no-store');
+  return next();
+}
+
+router.get('/certificates/verify', noStore, inquiryLimiter, verifyPublicCertificate);
+router.get('/attendance/branch-info', noStore, inquiryLimiter, getPublicQrBranchInfo);
 router.post('/attendance/qr-scan', inquiryLimiter, submitPublicQrAttendanceScan);
 router.get('/grades', getPublicGrades);
 router.get('/teachers', getPublicTeachers);
@@ -80,10 +85,10 @@ router.get('/cambodia-addresses', getCambodiaAddresses);
 router.get('/cambodia-addresses/reverse-geocode', inquiryLimiter, reverseGeocodePublic);
 router.post('/inquiries', inquiryLimiter, validateBody(inquiryCreateSchema), submitPublicInquiry);
 router.post('/enrollments', inquiryLimiter, validateBody(enrollmentCreateSchema), submitPublicEnrollment);
-router.get('/enrollments/status', inquiryLimiter, getPublicEnrollmentStatus);
+router.get('/enrollments/status', noStore, inquiryLimiter, getPublicEnrollmentStatus);
 router.get('/careers', getPublicCareers);
 router.get('/pdf-proxy', inquiryLimiter, proxyCloudinaryPdf);
-router.get('/careers/applications/status', inquiryLimiter, getPublicCareerApplicationStatus);
+router.get('/careers/applications/status', noStore, inquiryLimiter, getPublicCareerApplicationStatus);
 router.post('/careers/upload-cv', inquiryLimiter, uploadMiddleware.single('file'), uploadPublicCareerCv);
 router.get('/careers/:slug', getPublicCareerBySlug);
 router.post('/careers/:slug/apply', inquiryLimiter, validateBody(careerApplicationCreateSchema), submitPublicCareerApplication);

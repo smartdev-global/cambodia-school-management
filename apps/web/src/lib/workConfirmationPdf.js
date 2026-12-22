@@ -98,7 +98,7 @@ export async function downloadWorkConfirmationPdf({
   const primary = '#0a2558';
   const accent = '#d4af37';
 
-  const schoolEn = doc.branchId?.name?.en || schoolSettings?.schoolName?.en || 'SmartEdu Academy';
+  const schoolEn = doc.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap';
   const schoolKm = doc.branchId?.name?.km || schoolSettings?.schoolName?.km || '';
   const tagline = schoolSettings?.tagline?.en || 'Learn • Code • Innovate';
   const logoUrl = doc.branchId?.logoUrl || schoolSettings?.logoUrl || '';

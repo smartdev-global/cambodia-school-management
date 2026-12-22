@@ -18,8 +18,8 @@ export async function generateMetadata({ params }) {
 export default async function DynamicCmsPage({ params }) {
   const { slug } = await params;
   const [res, settingsRes] = await Promise.all([
-    fetchPublicApi(`/pages/${slug}`, { tags: ['cms', 'page'], revalidate: 30 }),
-    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 60 }),
+    fetchPublicApi(`/pages/${slug}`, { tags: ['cms', 'page'], revalidate: 0 }),
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
   ]);
   if (!res?.data) notFound();
   return <CmsPageView page={res.data} settings={settingsRes?.data || null} />;

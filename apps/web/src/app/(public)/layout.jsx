@@ -8,11 +8,11 @@ export const dynamic = 'force-dynamic';
 
 export default async function PublicLayout({ children }) {
   const [settingsRes, headerRes, footerRes, exploreRes, popupsRes] = await Promise.all([
-    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 30 }),
-    fetchPublicApi('/menus?location=header', { tags: ['cms', 'menu'], revalidate: 30 }),
-    fetchPublicApi('/menus?location=footer', { tags: ['cms', 'menu'], revalidate: 30 }),
-    fetchPublicApi('/menus?location=footer_explore', { tags: ['cms', 'menu'], revalidate: 30 }),
-    fetchPublicApi('/popups', { tags: ['cms', 'popup'], revalidate: 30 }),
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
+    fetchPublicApi('/menus?location=header', { tags: ['cms', 'menu'], revalidate: 0 }),
+    fetchPublicApi('/menus?location=footer', { tags: ['cms', 'menu'], revalidate: 0 }),
+    fetchPublicApi('/menus?location=footer_explore', { tags: ['cms', 'menu'], revalidate: 0 }),
+    fetchPublicApi('/popups', { tags: ['cms', 'popup'], revalidate: 0 }),
   ]);
 
   const settings = settingsRes?.data || {};

@@ -606,7 +606,7 @@ export default function StudentCardsPage() {
   );
 
   const schoolNameEn =
-    activeStudent?.branchId?.name?.en || schoolSettings?.schoolName?.en || 'SmartEdu Academy';
+    activeStudent?.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap';
   const schoolNameKm =
     activeStudent?.branchId?.name?.km || schoolSettings?.schoolName?.km || '';
   const tagline = schoolSettings?.tagline?.en || 'Learn • Code • Innovate';

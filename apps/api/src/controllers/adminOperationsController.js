@@ -394,7 +394,7 @@ export async function getAttendanceReport(req, res, next) {
     ]);
 
     const studentIds = agg.map((a) => a._id);
-    const students = await Student.find({ _id: { $in: studentIds } })
+    const students = await Student.find({ _id: { $in: studentIds }, deletedAt: null })
       .select('studentCode fullNameEn fullNameKm gradeLevel classroom photoUrl')
       .lean();
     const stMap = new Map(students.map((s) => [String(s._id), s]));

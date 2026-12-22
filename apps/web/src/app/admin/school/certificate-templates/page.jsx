@@ -225,7 +225,7 @@ export default function CertificateTemplatesPage() {
         framePadding: tpl.framePadding || null,
         contentScale: tpl.contentScale ?? 100,
         verifyPosition: tpl.verifyPosition || 'top-right',
-        schoolNameEn: schoolSettings?.schoolName?.en || 'SmartEdu Academy',
+        schoolNameEn: schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap',
         schoolNameKm: schoolSettings?.schoolName?.km || '',
         logoUrl: schoolSettings?.logoUrl || '',
         tagline: tpl.tagline?.en || schoolSettings?.tagline?.en || 'Learn • Code • Innovate',
@@ -769,7 +769,7 @@ export default function CertificateTemplatesPage() {
               fontStyle={form.fontStyle}
               backgroundPattern={form.backgroundPattern}
               backgroundOpacity={form.backgroundOpacity}
-              schoolNameEn={schoolSettings?.schoolName?.en || 'SmartEdu Academy'}
+              schoolNameEn={schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap'}
               schoolNameKm={schoolSettings?.schoolName?.km || ''}
               logoUrl={schoolSettings?.logoUrl || ''}
               tagline={form.tagline.en || schoolSettings?.tagline?.en || 'Learn • Code • Innovate'}
@@ -1016,7 +1016,7 @@ export default function CertificateTemplatesPage() {
                 fontStyle={viewTemplate.fontStyle || 'classic_serif'}
                 backgroundPattern={viewTemplate.backgroundPattern || 'dots'}
                 backgroundOpacity={viewTemplate.backgroundOpacity ?? 100}
-                schoolNameEn={schoolSettings?.schoolName?.en || 'SmartEdu Academy'}
+                schoolNameEn={schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap'}
                 schoolNameKm={schoolSettings?.schoolName?.km || ''}
                 logoUrl={schoolSettings?.logoUrl || ''}
                 tagline={viewTemplate.tagline?.en || schoolSettings?.tagline?.en || 'Learn • Code • Innovate'}

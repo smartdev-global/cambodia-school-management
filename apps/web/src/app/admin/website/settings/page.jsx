@@ -9,7 +9,7 @@ import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { isValidEmail, isValidPhone } from '@/lib/validators';
 import { CambodiaAddressPicker, formatCambodiaAddress } from '@/components/CambodiaAddressPicker';
-import { LoadingSkeleton } from '@/components/admin/AdminUi';
+import { LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 
 const DEFAULT_THEME = {
   preset: 'navy-gold',
@@ -92,7 +92,12 @@ export default function WebsiteSettingsPage() {
     theme: { ...DEFAULT_THEME },
   });
 
-  useEffect(() => {
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const loadSettings = () => {
+    setLoading(true);
+    setErrorMsg('');
     adminFetch('/admin/website/settings')
       .then((res) => {
         if (res.data && res.data.schoolName) {
@@ -103,12 +108,17 @@ export default function WebsiteSettingsPage() {
           }));
         }
       })
-      .catch(() => {})
+      .catch((err) => setErrorMsg(err?.message || 'Failed to load website settings'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSettings();
   }, []);
 
   const save = async (e) => {
     e.preventDefault();
+    if (saving || errorMsg) return;
     setShowErrors(true);
     const emailInvalid = Boolean(form.email?.trim()) && !isValidEmail(form.email);
     const phoneInvalid = Boolean(form.phone?.trim()) && !isValidPhone(form.phone);
@@ -122,17 +132,21 @@ export default function WebsiteSettingsPage() {
       );
       return;
     }
+    setSaving(true);
     try {
       await adminFetch('/admin/website/settings', { method: 'PUT', body: JSON.stringify(form) });
       setShowErrors(false);
       toast.success('Website settings saved & published');
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <AdminShell title="Website Settings & Footer" subtitle="Configure school branding, contact info, social links, and footer">
+      {errorMsg && <ErrorBanner message={errorMsg} onRetry={loadSettings} />}
       {loading ? (
         <div className="bg-white rounded-xl border border-slate-200 p-6">
           <LoadingSkeleton rows={6} />

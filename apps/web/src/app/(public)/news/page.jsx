@@ -17,8 +17,8 @@ export default async function NewsPage({ searchParams }) {
   if (search) qs.set('search', search);
 
   const [newsRes, catRes, seo] = await Promise.all([
-    fetchPublicApi(`/contents?${qs.toString()}`, { tags: ['cms', 'content'], revalidate: 30 }),
-    fetchPublicApi('/categories', { tags: ['cms', 'category'], revalidate: 30 }),
+    fetchPublicApi(`/contents?${qs.toString()}`, { tags: ['cms', 'content'], revalidate: 0 }),
+    fetchPublicApi('/categories', { tags: ['cms', 'category'], revalidate: 0 }),
     getPublicSeoRecord('news'),
   ]);
 

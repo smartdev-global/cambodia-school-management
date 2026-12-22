@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const res = await fetchPublicApi(`/careers/${slug}`, { tags: ['cms', 'careers'], revalidate: 30 });
+  const res = await fetchPublicApi(`/careers/${slug}`, { tags: ['cms', 'careers'], revalidate: 0 });
   const job = res?.data;
   if (!job) return { title: 'Position Not Found' };
   return {
@@ -18,8 +18,8 @@ export async function generateMetadata({ params }) {
 export default async function CareerDetailPage({ params }) {
   const { slug } = await params;
   const [settingsRes, res] = await Promise.all([
-    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 30 }),
-    fetchPublicApi(`/careers/${slug}`, { tags: ['cms', 'careers'], revalidate: 30 }),
+    fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
+    fetchPublicApi(`/careers/${slug}`, { tags: ['cms', 'careers'], revalidate: 0 }),
   ]);
   if (settingsRes?.data?.careersEnabled === false || !res?.data) notFound();
   return <CareerDetailView job={res.data} />;

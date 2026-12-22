@@ -21,7 +21,7 @@ export function CertificateCanvas({
   fontStyle = 'classic_serif',
   backgroundPattern = 'dots',
   backgroundOpacity = 100,
-  schoolNameEn = 'SmartEdu Academy',
+  schoolNameEn = 'RoboTech Academy Siem Reap',
   schoolNameKm = '',
   logoUrl = '',
   tagline = 'Learn • Code • Innovate',
