@@ -527,6 +527,7 @@ export default function StudentCardsPage() {
   });
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
+  const [checkedIds, setCheckedIds] = useState([]);
   const [activeTab, setActiveTab] = useState('front'); // 'front' | 'back'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -605,22 +606,56 @@ export default function StudentCardsPage() {
     [students, filtered, selectedId]
   );
 
-  const schoolNameEn =
-    activeStudent?.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap';
-  const schoolNameKm =
-    activeStudent?.branchId?.name?.km || schoolSettings?.schoolName?.km || '';
-  const tagline = schoolSettings?.tagline?.en || 'Learn • Code • Innovate';
-  const logoUrl = activeStudent?.branchId?.logoUrl || schoolSettings?.logoUrl || '';
-  const phone = activeStudent?.branchId?.phone || schoolSettings?.phone || '+855 23 456 789';
-  const email = activeStudent?.branchId?.email || schoolSettings?.email || 'info@school.edu.kh';
-  const website = schoolSettings?.websiteUrl || 'www.school.edu.kh';
-  const address = activeStudent?.branchId?.address?.en || schoolSettings?.address?.en || 'Phnom Penh, Cambodia';
+  const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
+  const allFilteredChecked = filtered.length > 0 && filtered.every((s) => checkedSet.has(s._id));
 
-  const courseLabel =
-    courseOverride.trim() ||
-    (activeStudent?.subjectIds?.[0]?.name?.en) ||
-    (activeStudent?.programTrack || 'Bilingual').replace(/_/g, ' ');
-  const gradeLabel = activeStudent?.gradeId?.name?.en || activeStudent?.gradeLevel || '—';
+  const toggleCheck = (id) => {
+    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleAllFiltered = () => {
+    const filteredIds = filtered.map((s) => s._id);
+    if (allFilteredChecked) {
+      const fSet = new Set(filteredIds);
+      setCheckedIds((prev) => prev.filter((id) => !fSet.has(id)));
+    } else {
+      setCheckedIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const printTargets = useMemo(() => {
+    if (checkedIds.length > 0) {
+      return students.filter((s) => checkedSet.has(s._id));
+    }
+    return activeStudent ? [activeStudent] : [];
+  }, [students, checkedIds, checkedSet, activeStudent]);
+
+  const printPages = useMemo(() => {
+    const pages = [];
+    for (let i = 0; i < printTargets.length; i += 2) {
+      pages.push(printTargets.slice(i, i + 2));
+    }
+    return pages;
+  }, [printTargets]);
+
+  const getStudentCardMeta = (st) => ({
+    schoolNameEn: st?.branchId?.name?.en || schoolSettings?.schoolName?.en || 'RoboTech Academy Siem Reap',
+    schoolNameKm: st?.branchId?.name?.km || schoolSettings?.schoolName?.km || '',
+    tagline: schoolSettings?.tagline?.en || 'Learn • Code • Innovate',
+    logoUrl: st?.branchId?.logoUrl || schoolSettings?.logoUrl || '',
+    phone: st?.branchId?.phone || schoolSettings?.phone || '+855 23 456 789',
+    email: st?.branchId?.email || schoolSettings?.email || 'info@school.edu.kh',
+    website: schoolSettings?.websiteUrl || 'www.school.edu.kh',
+    address: st?.branchId?.address?.en || schoolSettings?.address?.en || 'Phnom Penh, Cambodia',
+    courseLabel:
+      courseOverride.trim() ||
+      (st?.subjectIds?.[0]?.name?.en) ||
+      (st?.programTrack || 'Bilingual').replace(/_/g, ' '),
+    gradeLabel: st?.gradeId?.name?.en || st?.gradeLevel || '—',
+  });
+
+  const activeMeta = getStudentCardMeta(activeStudent);
+  const { schoolNameEn, schoolNameKm, tagline, logoUrl, phone, email, website, address, courseLabel, gradeLabel } = activeMeta;
 
   const handlePrintCards = () => {
     const src = document.getElementById('student-card-printable');
@@ -638,10 +673,12 @@ export default function StudentCardsPage() {
     const style = document.createElement('style');
     style.id = 'sc-print-style';
     style.textContent = `
-      @page { size: A4 landscape; margin: 10mm; }
+      @page { size: A4 landscape; margin: 0; }
       @media print {
         html, body {
           background: #ffffff !important;
+          margin: 0 !important;
+          padding: 0 !important;
           height: auto !important;
           overflow: visible !important;
           -webkit-print-color-adjust: exact !important;
@@ -649,11 +686,8 @@ export default function StudentCardsPage() {
         }
         body.printing-sc > *:not(#sc-direct-print-root) { display: none !important; }
         #sc-direct-print-root {
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
+          display: block !important;
           width: 100% !important;
-          min-height: 185mm !important;
           padding: 0 !important;
         }
         #sc-direct-print-root * {
@@ -662,11 +696,31 @@ export default function StudentCardsPage() {
           print-color-adjust: exact !important;
         }
         #sc-direct-print-root #student-card-printable {
+          display: block !important;
+          width: 100% !important;
+          padding: 0 !important;
+        }
+        #sc-direct-print-root .sc-print-page {
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: flex-start !important;
+          gap: 10mm !important;
+          width: 100% !important;
+          min-height: 205mm !important;
+          padding: 12mm 10mm !important;
+          box-sizing: border-box !important;
+          break-after: page !important;
+          page-break-after: always !important;
+        }
+        #sc-direct-print-root .sc-print-page:last-child {
+          break-after: auto !important;
+          page-break-after: auto !important;
+        }
+        #sc-direct-print-root .sc-card-pair {
           display: grid !important;
           grid-template-columns: 1fr 1fr !important;
           gap: 10mm !important;
           width: 100% !important;
-          padding: 0 !important;
           align-items: start !important;
           justify-items: center !important;
           break-inside: avoid !important;
@@ -694,10 +748,13 @@ export default function StudentCardsPage() {
         <button
           type="button"
           onClick={handlePrintCards}
-          disabled={!activeStudent}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-50"
+          disabled={printTargets.length === 0}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
         >
-          <Printer className="w-4 h-4" /> Print Front & Back
+          <Printer className="w-4 h-4" />
+          {checkedIds.length > 0
+            ? `Print Selected (${checkedIds.length})`
+            : 'Print Front & Back'}
         </button>
       }
     >
@@ -724,6 +781,32 @@ export default function StudentCardsPage() {
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#0a2558] outline-none pl-8 pr-3 py-2 text-xs transition"
               />
             </div>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={allFilteredChecked}
+                  onChange={toggleAllFiltered}
+                  disabled={filtered.length === 0}
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#0a2558] accent-[#0a2558] cursor-pointer"
+                />
+                Select All ({filtered.length})
+              </label>
+              {checkedIds.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#0a2558]">
+                    {checkedIds.length} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCheckedIds([])}
+                    className="text-[10.5px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
               {loading ? (
                 <div className="p-3"><LoadingSkeleton rows={4} /></div>
@@ -732,16 +815,24 @@ export default function StudentCardsPage() {
               ) : (
                 filtered.map((s) => {
                   const active = activeStudent?._id === s._id;
+                  const isChecked = checkedSet.has(s._id);
                   return (
-                    <button
+                    <div
                       key={s._id}
-                      type="button"
                       onClick={() => setSelectedId(s._id)}
                       className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left transition cursor-pointer ${
-                        active ? 'bg-blue-50/90 text-[#0a2558]' : 'hover:bg-slate-50 text-slate-700'
+                        active ? 'bg-blue-50/90 text-[#0a2558]' : isChecked ? 'bg-slate-50 text-slate-800' : 'hover:bg-slate-50 text-slate-700'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleCheck(s._id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Select ${s.fullNameEn}`}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-[#0a2558] accent-[#0a2558] shrink-0 cursor-pointer"
+                        />
                         {s.photoUrl ? (
                           <img src={resolveMediaUrl(s.photoUrl)} alt="" className="w-9 h-9 rounded-full object-cover object-top border border-slate-200 shrink-0" />
                         ) : (
@@ -755,7 +846,7 @@ export default function StudentCardsPage() {
                         </div>
                       </div>
                       {active && <Check className="w-4 h-4 text-[#0a2558] shrink-0" />}
-                    </button>
+                    </div>
                   );
                 })
               )}
@@ -935,49 +1026,54 @@ export default function StudentCardsPage() {
         </div>
       </div>
 
-      {/* Off-screen Dual Print Container (always renders BOTH sides cleanly for Print Front & Back) */}
-      {activeStudent && (
+      {/* Off-screen Dual Print Container (paginated 2 students per A4 landscape sheet with consistent margins) */}
+      {printPages.length > 0 && (
         <div className="sr-only pointer-events-none" aria-hidden="true">
-          <div id="student-card-printable" className="grid grid-cols-2 gap-8 items-start justify-items-center p-6 bg-white">
-            <div className="space-y-3 flex flex-col items-center w-full">
-              <span className="px-5 py-1 rounded-full text-xs font-extrabold text-white" style={{ backgroundColor: primaryColor }}>
-                Front Side
-              </span>
-              <StudentCardFront
-                student={activeStudent}
-                schoolNameEn={schoolNameEn}
-                schoolNameKm={schoolNameKm}
-                tagline={tagline}
-                logoUrl={logoUrl}
-                courseLabel={courseLabel}
-                gradeLabel={gradeLabel}
-                validUntil={validUntil}
-                frontQuote={frontQuote}
-                primaryColor={primaryColor}
-                accentColor={accentColor}
-                compact
-              />
-            </div>
-            <div className="space-y-3 flex flex-col items-center w-full">
-              <span className="px-5 py-1 rounded-full text-xs font-extrabold text-white" style={{ backgroundColor: primaryColor }}>
-                Back Side
-              </span>
-              <StudentCardBack
-                student={activeStudent}
-                schoolNameEn={schoolNameEn}
-                schoolNameKm={schoolNameKm}
-                tagline={tagline}
-                logoUrl={logoUrl}
-                phone={phone}
-                email={email}
-                website={website}
-                address={address}
-                backQuote={backQuote}
-                primaryColor={primaryColor}
-                accentColor={accentColor}
-                compact
-              />
-            </div>
+          <div id="student-card-printable" className="bg-white">
+            {printPages.map((pageStudents, pageIdx) => (
+              <div key={pageIdx} className="sc-print-page flex flex-col gap-8 p-6 bg-white">
+                {pageStudents.map((st) => {
+                  const meta = getStudentCardMeta(st);
+                  return (
+                    <div key={st._id} className="sc-card-pair grid grid-cols-2 gap-8 items-start justify-items-center">
+                      <div className="flex flex-col items-center w-full">
+                        <StudentCardFront
+                          student={st}
+                          schoolNameEn={meta.schoolNameEn}
+                          schoolNameKm={meta.schoolNameKm}
+                          tagline={meta.tagline}
+                          logoUrl={meta.logoUrl}
+                          courseLabel={meta.courseLabel}
+                          gradeLabel={meta.gradeLabel}
+                          validUntil={validUntil}
+                          frontQuote={frontQuote}
+                          primaryColor={primaryColor}
+                          accentColor={accentColor}
+                          compact
+                        />
+                      </div>
+                      <div className="flex flex-col items-center w-full">
+                        <StudentCardBack
+                          student={st}
+                          schoolNameEn={meta.schoolNameEn}
+                          schoolNameKm={meta.schoolNameKm}
+                          tagline={meta.tagline}
+                          logoUrl={meta.logoUrl}
+                          phone={meta.phone}
+                          email={meta.email}
+                          website={meta.website}
+                          address={meta.address}
+                          backQuote={backQuote}
+                          primaryColor={primaryColor}
+                          accentColor={accentColor}
+                          compact
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
       )}

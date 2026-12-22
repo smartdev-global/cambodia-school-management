@@ -5,7 +5,7 @@ import { Plus, Trash2, Image as ImageIcon, Video, SquarePen, Save, X } from 'luc
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, EmptyState, LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -25,17 +25,21 @@ export default function GalleryManagementPage() {
   const [editingItemId, setEditingItemId] = useState(null);
   const [itemShowErrors, setItemShowErrors] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const load = async () => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const res = await adminFetch('/admin/website/galleries?limit=50');
       setGalleries(res.data || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load gallery albums');
     } finally {
       setLoadingList(false);
     }
   };
-  useEffect(() => { load().catch(() => {}); }, []);
+  useEffect(() => { load(); }, []);
 
   const loadItems = async (gal) => {
     setSelected(gal);
@@ -125,6 +129,7 @@ export default function GalleryManagementPage() {
 
   return (
     <AdminShell title="Gallery Management" subtitle="Create, edit, delete Photo & Video albums and manage items">
+      <ErrorBanner message={errorMsg} onRetry={load} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <form noValidate onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit shadow-sm">
           <div className="flex items-center justify-between">

@@ -1,4 +1,5 @@
 import { BranchesClient } from '@/components/public/BranchesClient';
+import { PublicPageHero } from '@/components/public/PublicPageHero';
 import { fetchPublicApi } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
@@ -18,19 +19,15 @@ export default async function PublicBranchesPage() {
 
   return (
     <div>
-      <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12 lg:py-16">
-        <div className="max-w-6xl mx-auto px-4 animate-fade-up">
-          <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-3 border border-white/20">
-            Our Campuses
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            School Branches &amp; Locations
-          </h1>
-          <p className="text-slate-200 text-base mt-3 max-w-2xl leading-relaxed">
-            Find the campus nearest to your family, view contact details and Google Maps directions, or apply online directly at your preferred branch.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        maxWidth="max-w-6xl"
+        badge={{ en: 'Our Campuses', km: 'សាខាសាលា' }}
+        title={{ en: 'School Branches & Locations', km: 'សាខាសាលា និងទីតាំងសិក្សា' }}
+        subtitle={{
+          en: 'Find the campus nearest to your family, view contact details and Google Maps directions, or apply online directly at your preferred branch.',
+          km: 'ស្វែងរកសាខាសាលាដែលនៅជិតគ្រួសារអ្នក មើលព័ត៌មានទំនាក់ទំនង ផែនទី Google Maps ឬដាក់ពាក្យចុះឈ្មោះតាមអនឡាញដោយផ្ទាល់។',
+        }}
+      />
 
       <div className="max-w-6xl mx-auto px-4 -mt-6 relative z-10 pb-16">
         <BranchesClient branches={branches} />

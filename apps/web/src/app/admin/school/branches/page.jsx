@@ -14,6 +14,7 @@ import {
   DoorOpen,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import {
   ConfirmModal,
@@ -222,12 +223,13 @@ export default function SchoolBranchesPage() {
           />
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Campus Manager</label>
-            <select value={form.managerId} onChange={(e) => setForm({ ...form, managerId: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-              <option value="">-- Optional --</option>
-              {teachers.map((t) => (
-                <option key={t._id} value={t._id}>{t.fullName?.en || t.staffCode}</option>
-              ))}
-            </select>
+            <SearchableStudentSelect
+              items={teachers}
+              value={form.managerId}
+              isTeacher
+              placeholder="-- Optional --"
+              onChange={(managerId) => setForm({ ...form, managerId })}
+            />
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Google Maps URL</label>

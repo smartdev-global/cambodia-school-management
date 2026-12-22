@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { ClipboardList, Save, Printer, FileText, X, Search } from 'lucide-react';
+import { ClipboardList, Save, Printer, FileText, X, Search, Download } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase } from '@/lib/api';
+import { downloadCsv } from '@/lib/csvExport';
 import { useToast } from '@/context/ToastContext';
 
 const TERMS = [
@@ -189,9 +190,35 @@ export default function GradesPage() {
       title="Grades & Report Cards"
       subtitle="Enter monthly, midterm, and final exam scores with auto A–F grades and printable student Report Cards"
       actions={
-        <button type="button" onClick={handleSaveAll} disabled={saving || rows.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-50 cursor-pointer">
-          <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save All Scores'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={filteredRows.length === 0}
+            onClick={() => {
+              const subjName = options.subjects.find((s) => s._id === subjectId)?.name?.en || 'grades';
+              downloadCsv(
+                `grades-${subjName.toLowerCase().replace(/\s+/g, '-')}-${term}.csv`,
+                ['Student ID', 'Name (EN)', 'Name (KM)', 'Term', 'Score', 'Max Score', 'Grade', 'Remarks'],
+                filteredRows.map(({ r }) => [
+                  r.student?.studentCode || '',
+                  r.student?.fullNameEn || '',
+                  r.student?.fullNameKm || '',
+                  term,
+                  r.score ?? '',
+                  r.maxScore || maxScore,
+                  calcGrade(r.score, r.maxScore || maxScore),
+                  r.remarks || '',
+                ])
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
+          <button type="button" onClick={handleSaveAll} disabled={saving || rows.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-50 cursor-pointer">
+            <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save All Scores'}
+          </button>
+        </div>
       }
     >
       <ErrorBanner message={errorMsg} onRetry={loadSheet} />

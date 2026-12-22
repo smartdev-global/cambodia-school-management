@@ -38,11 +38,14 @@ const tuitionInvoiceSchema = new mongoose.Schema(
     branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolBranch', default: null, index: true },
     academicYearId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicYear', default: null },
     gradeId: { type: mongoose.Schema.Types.ObjectId, ref: 'GradeLevel', default: null },
+    subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },
     promotionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion', default: null },
     billingMonth: { type: String, required: true, trim: true, index: true }, // YYYY-MM
     dueDate: { type: String, required: true, trim: true }, // YYYY-MM-DD
     items: { type: [invoiceItemSchema], default: [] },
     subtotalUsd: { type: Number, required: true, min: 0, default: 0 },
+    discountType: { type: String, enum: ['fixed', 'percentage'], default: 'fixed' },
+    discountValue: { type: Number, min: 0, default: 0 },
     discountUsd: { type: Number, min: 0, default: 0 },
     totalUsd: { type: Number, required: true, min: 0, default: 0 },
     paidUsd: { type: Number, min: 0, default: 0 },

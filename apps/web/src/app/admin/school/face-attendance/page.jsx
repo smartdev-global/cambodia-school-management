@@ -38,6 +38,7 @@ import {
   Legend,
 } from 'recharts';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
@@ -1087,29 +1088,16 @@ export default function FaceAttendancePage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   {isTeacher ? 'Teacher / Staff *' : 'Student *'}
                 </label>
-                <select
+                <SearchableStudentSelect
+                  items={students}
                   value={selectedStudentId}
-                  onChange={(e) => {
-                    setSelectedStudentId(e.target.value);
+                  isTeacher={isTeacher}
+                  enrolledIds={enrolledIds}
+                  onChange={(val) => {
+                    setSelectedStudentId(val);
                     setConsentGuardianName('');
                   }}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                >
-                  <option value="">{isTeacher ? '-- Select Teacher / Staff --' : '-- Select Student --'}</option>
-                  {students.map((st) => {
-                    const code = isTeacher ? st.staffCode : st.studentCode;
-                    const name = isTeacher ? st.fullName?.en || st.fullName?.km || st.staffCode : st.fullNameEn;
-                    const extra = isTeacher ? st.position?.en || st.department || '' : st.gradeLevel || '';
-                    return (
-                      <option key={st._id} value={st._id}>
-                        {code} — {name}
-                        {extra ? ` (${extra})` : ''}
-                        {enrolledIds.has(String(st._id)) ? ' ✓ Enrolled' : ''}
-                      </option>
-                    );
-                  })}
-                </select>
+                />
               </div>
 
               <div className="flex items-center justify-between gap-2">

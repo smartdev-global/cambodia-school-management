@@ -206,22 +206,22 @@ export function CambodiaAddressPicker({
       </div>
 
       {enableGpsLookup && (
-        <div className="flex flex-wrap sm:flex-nowrap gap-2">
+        <div className="flex items-center gap-1.5">
           <input
             type="text"
             value={gpsInput}
             onChange={(e) => setGpsInput(e.target.value)}
-            placeholder="GPS Lat, Lng (e.g. 13.353017, 103.861196)"
-            className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            placeholder="GPS Lat, Lng (e.g. 13.35, 103.86)"
+            className="flex-1 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#1d6ef5]/25 focus:border-[#1d6ef5]"
           />
           <button
             type="button"
             disabled={gpsLoading}
             onClick={handleGpsLookup}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold disabled:opacity-60 shrink-0"
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-[11px] font-bold disabled:opacity-60 shrink-0 whitespace-nowrap transition cursor-pointer"
           >
-            <Navigation className="w-3 h-3" />
-            {gpsLoading ? 'Finding...' : 'Find from GPS'}
+            <Navigation className="w-3 h-3 shrink-0" />
+            {gpsLoading ? 'Finding...' : 'Find GPS'}
           </button>
         </div>
       )}
@@ -284,27 +284,27 @@ export function CambodiaAddressPicker({
       </div>
 
       {showStreetDetail && (
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <input
             type="text"
             placeholder="Street / House No. (e.g. Street 26 Watbo)"
             value={addr.streetDetail || ''}
             onChange={(e) => onChange({ ...addr, streetDetail: e.target.value })}
-            className="sm:col-span-2 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            className="col-span-2 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
           />
           <input
             type="text"
-            placeholder="Postal Code (e.g. 171209)"
+            placeholder="Postal Code"
             value={addr.postalCode || ''}
             onChange={(e) => onChange({ ...addr, postalCode: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
           />
           <input
             type="text"
-            placeholder="Country (e.g. Cambodia)"
+            placeholder="Country"
             value={addr.countryEn || (addr.provinceCode ? 'Cambodia' : '')}
             onChange={(e) => onChange({ ...addr, countryEn: e.target.value, countryKm: addr.countryKm || 'ព្រះរាជាណាចក្រកម្ពុជា' })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
           />
         </div>
       )}

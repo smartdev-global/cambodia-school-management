@@ -56,6 +56,7 @@ import {
   teacherCrud,
   toggleTeacherPublicApproval,
   studentCrud,
+  getStudentOverview,
   listAuditLogs,
 } from '../../controllers/adminRbacSchoolController.js';
 import {
@@ -128,6 +129,7 @@ import {
   createInvoice,
   bulkGenerateInvoices,
   recordInvoicePayment,
+  voidInvoicePayment,
   updateInvoiceNotes,
   deleteInvoice,
   getScoreSheet,
@@ -137,6 +139,7 @@ import {
   generateMonthlyPayroll,
   updatePayroll,
   markPayrollPaid,
+  voidPaidPayroll,
   deletePayroll,
 } from '../../controllers/adminBillingErpController.js';
 import {
@@ -302,6 +305,7 @@ router.delete('/school/teachers/:id', requirePermission('school.teachers.manage'
 
 // School Management: Private Students
 router.get('/school/students/session-stats', requirePermission('school.students.manage'), getStudentSessionStats);
+router.get('/school/students/:id/overview', requirePermission('school.students.manage'), getStudentOverview);
 router.post('/school/students/:id/new-course', requirePermission('school.students.manage'), replaceStudentCourse);
 router.get('/school/students', requirePermission('school.students.manage'), studentCrud.list);
 router.post('/school/students', requirePermission('school.students.manage'), studentCrud.create);
@@ -419,6 +423,7 @@ router.get('/school/invoices/summary', requirePermission('school.invoices.manage
 router.get('/school/invoices', requirePermission('school.invoices.manage'), listInvoices);
 router.post('/school/invoices/bulk-generate', requirePermission('school.invoices.manage'), bulkGenerateInvoices);
 router.post('/school/invoices/:id/payments', requirePermission('school.invoices.manage'), recordInvoicePayment);
+router.delete('/school/invoices/:id/payments/:paymentId', requirePermission('school.invoices.manage'), voidInvoicePayment);
 router.patch('/school/invoices/:id/notes', requirePermission('school.invoices.manage'), updateInvoiceNotes);
 router.post('/school/invoices', requirePermission('school.invoices.manage'), createInvoice);
 router.delete('/school/invoices/:id', requirePermission('school.invoices.manage'), deleteInvoice);
@@ -432,6 +437,7 @@ router.get('/school/grades/report-card/:studentId', requirePermission('school.gr
 router.get('/school/payroll', requirePermission('school.payroll.manage'), listPayrolls);
 router.post('/school/payroll/generate', requirePermission('school.payroll.manage'), generateMonthlyPayroll);
 router.post('/school/payroll/:id/pay', requirePermission('school.payroll.manage'), markPayrollPaid);
+router.post('/school/payroll/:id/void', requirePermission('school.payroll.manage'), voidPaidPayroll);
 router.put('/school/payroll/:id', requirePermission('school.payroll.manage'), updatePayroll);
 router.delete('/school/payroll/:id', requirePermission('school.payroll.manage'), deletePayroll);
 

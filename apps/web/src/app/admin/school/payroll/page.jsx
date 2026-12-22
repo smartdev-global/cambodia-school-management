@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Banknote, Sparkles, CheckCircle2, Printer, Trash2, X, Download } from 'lucide-react';
+import { Banknote, Sparkles, CheckCircle2, Printer, Trash2, X, Download, RotateCcw } from 'lucide-react';
 import { downloadCsv } from '@/lib/csvExport';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
@@ -26,6 +26,8 @@ export default function PayrollPage() {
   const [schoolSettings, setSchoolSettings] = useState(null);
   const [printSlip, setPrintSlip] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [voidTarget, setVoidTarget] = useState(null);
+  const [autoDeductAbsent, setAutoDeductAbsent] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -65,7 +67,7 @@ export default function PayrollPage() {
     try {
       const res = await adminFetch('/admin/school/payroll/generate', {
         method: 'POST',
-        body: JSON.stringify({ month, branchId: branchFilter || undefined }),
+        body: JSON.stringify({ month, branchId: branchFilter || undefined, autoDeductAbsent }),
       });
       toast.success(res.message || 'Payroll generated');
       load();
@@ -163,6 +165,15 @@ export default function PayrollPage() {
           >
             <Download className="w-3.5 h-3.5" /> Export CSV
           </button>
+          <label className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 cursor-pointer" title="Deduct Base/26 per absent day from Teacher Attendance">
+            <input
+              type="checkbox"
+              checked={autoDeductAbsent}
+              onChange={(e) => setAutoDeductAbsent(e.target.checked)}
+              className="accent-[#0a2558]"
+            />
+            Auto-deduct absent
+          </label>
           <button type="button" onClick={handleGenerate} disabled={generating} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold cursor-pointer disabled:opacity-60">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" /> {generating ? 'Generating...' : 'Generate Payroll'}
           </button>
@@ -211,6 +222,7 @@ export default function PayrollPage() {
                     <td className="py-3 px-3">
                       <div className="font-bold text-slate-900">{s.teacherId?.fullName?.en || s.payrollCode}</div>
                       <div className="text-[10px] font-mono text-slate-500">{s.payrollCode} • {s.teacherId?.position?.en || 'Staff'}</div>
+                      {s.notes && <div className="text-[10px] text-slate-500 mt-0.5">{s.notes}</div>}
                     </td>
                     <td className="py-3 px-3 text-right font-semibold">{formatUsd(s.baseSalaryUsd)}</td>
                     <td className="py-3 px-3 text-right">
@@ -230,6 +242,16 @@ export default function PayrollPage() {
                         {s.status !== 'paid' && (
                           <button type="button" onClick={() => handleMarkPaid(s)} className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">
                             Mark Paid
+                          </button>
+                        )}
+                        {s.status === 'paid' && (
+                          <button
+                            type="button"
+                            onClick={() => setVoidTarget(s)}
+                            title="Void paid slip & reverse Finance salary expense"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" /> Void
                           </button>
                         )}
                         <button type="button" onClick={() => setPrintSlip(s)} className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-[#0a2558] cursor-pointer"><Printer className="w-3.5 h-3.5" /></button>
@@ -280,6 +302,23 @@ export default function PayrollPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(voidTarget)}
+        title="Void Paid Payroll Slip"
+        message={`Revert payroll slip ${voidTarget?.payrollCode} (${formatUsd(voidTarget?.netPayUsd)}) back to Draft and reverse its salary expense in Finance?`}
+        onCancel={() => setVoidTarget(null)}
+        onConfirm={async () => {
+          try {
+            const res = await adminFetch(`/admin/school/payroll/${voidTarget._id}/void`, { method: 'POST' });
+            toast.success(res.message || 'Payroll payment voided');
+            setVoidTarget(null);
+            load();
+          } catch (err) {
+            toast.error(err.message);
+          }
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

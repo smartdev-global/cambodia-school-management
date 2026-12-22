@@ -13,6 +13,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { CertificateCanvas } from '@/components/admin/CertificateCanvas';
 import {
   ConfirmModal,
@@ -22,6 +23,7 @@ import {
 } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase } from '@/lib/api';
 import { downloadCertificatePdf } from '@/lib/certificatePdf';
+import { downloadCsv } from '@/lib/csvExport';
 import { useToast } from '@/context/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -71,6 +73,7 @@ export default function CertificatesPage() {
   );
 
   const [form, setForm] = useState(INITIAL);
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [signatoryMode, setSignatoryMode] = useState('custom'); // 'branch' | 'custom'
   const [editingId, setEditingId] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
@@ -343,8 +346,13 @@ export default function CertificatesPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setShowErrors(true);
-    if (!form.studentId || !form.title.en.trim() || !form.title.km.trim()) {
-      toast.error('Please select a student and enter bilingual certificate titles');
+    const hasStudent = editingId ? Boolean(form.studentId) : selectedStudentIds.length > 0;
+    if (!hasStudent || !form.title.en.trim() || !form.title.km.trim()) {
+      toast.error(
+        editingId
+          ? 'Please select a student and enter bilingual certificate titles'
+          : 'Please select at least one student and enter bilingual certificate titles'
+      );
       return;
     }
     setSaving(true);
@@ -353,10 +361,22 @@ export default function CertificatesPage() {
         await adminFetch(`/admin/school/certificates/${editingId}`, { method: 'PUT', body: JSON.stringify(form) });
         toast.success('Certificate updated');
       } else {
-        await adminFetch('/admin/school/certificates', { method: 'POST', body: JSON.stringify(form) });
-        toast.success('Certificate issued');
+        let issuedCount = 0;
+        for (const sid of selectedStudentIds) {
+          await adminFetch('/admin/school/certificates', {
+            method: 'POST',
+            body: JSON.stringify({ ...form, studentId: sid }),
+          });
+          issuedCount += 1;
+        }
+        toast.success(
+          issuedCount === 1
+            ? 'Certificate issued'
+            : `${issuedCount} certificates issued`
+        );
       }
       setForm(INITIAL);
+      setSelectedStudentIds([]);
       setEditingId(null);
       setShowErrors(false);
       load();
@@ -388,17 +408,26 @@ export default function CertificatesPage() {
     >
       <ErrorBanner message={errorMsg} onRetry={load} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <form noValidate onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 h-fit">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <form noValidate onSubmit={handleSubmit} className="xl:col-span-4 bg-white rounded-xl border border-slate-200 p-5 space-y-3 h-fit">
           <h2 className="text-sm font-bold">{editingId ? 'Edit Certificate' : 'Issue Certificate'}</h2>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Student <span className="text-rose-500">*</span></label>
-            <select value={form.studentId} onChange={(e) => setForm({ ...form, studentId: e.target.value })} className={inputCls(showErrors && !form.studentId, 'bg-white text-xs')}>
-              <option value="">-- Select Student --</option>
-              {students.map((s) => (
-                <option key={s._id} value={s._id}>{s.fullNameEn} ({s.studentCode})</option>
-              ))}
-            </select>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              {editingId ? 'Student' : 'Student(s)'} <span className="text-rose-500">*</span>
+            </label>
+            <SearchableStudentSelect
+              items={students}
+              multiple={!editingId}
+              value={editingId ? form.studentId : selectedStudentIds}
+              onChange={(val) => {
+                if (editingId) {
+                  setForm({ ...form, studentId: val });
+                } else {
+                  setSelectedStudentIds(Array.isArray(val) ? val : val ? [val] : []);
+                }
+              }}
+              error={showErrors && (editingId ? !form.studentId : selectedStudentIds.length === 0)}
+            />
           </div>
           {templates.length > 0 && (
             <div>
@@ -537,18 +566,25 @@ export default function CertificatesPage() {
             </div>
           </div>
           <div className="flex gap-2 pt-1">
-            <button type="submit" disabled={saving} className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition disabled:opacity-60">
-              <Plus className="w-4 h-4" /> {editingId ? 'Save Changes' : 'Issue Certificate'}
+            <button type="submit" disabled={saving} className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-sm font-semibold transition disabled:opacity-60 cursor-pointer">
+              <Plus className="w-4 h-4" />{' '}
+              {saving
+                ? 'Issuing...'
+                : editingId
+                  ? 'Save Changes'
+                  : selectedStudentIds.length > 1
+                    ? `Issue ${selectedStudentIds.length} Certificates`
+                    : 'Issue Certificate'}
             </button>
             {editingId && (
-              <button type="button" onClick={() => { setEditingId(null); setForm(INITIAL); setShowErrors(false); }} className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold">
+              <button type="button" onClick={() => { setEditingId(null); setForm(INITIAL); setSelectedStudentIds([]); setShowErrors(false); }} className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">
                 Cancel
               </button>
             )}
           </div>
         </form>
 
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
+        <div className="xl:col-span-8 min-w-0 bg-white rounded-xl border border-slate-200 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex gap-2 flex-1">
               <input
@@ -565,7 +601,34 @@ export default function CertificatesPage() {
                 ))}
               </select>
             </div>
-            <span className="text-xs font-semibold text-slate-500">{certs.length} certificate(s)</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-500">{certs.length} certificate(s)</span>
+              <button
+                type="button"
+                disabled={certs.length === 0}
+                onClick={() =>
+                  downloadCsv(
+                    'certificates-registry.csv',
+                    ['Certificate Code', 'Verification Code', 'Student ID', 'Student (EN)', 'Student (KM)', 'Title (EN)', 'Type', 'Course', 'Issue Date', 'Status'],
+                    certs.map((c) => [
+                      c.certificateCode || '',
+                      c.verificationCode || '',
+                      c.studentId?.studentCode || '',
+                      c.studentId?.fullNameEn || '',
+                      c.studentId?.fullNameKm || '',
+                      c.title?.en || '',
+                      TYPE_LABELS[c.type] || c.type || '',
+                      c.subjectId?.name?.en || '',
+                      c.issueDate ? String(c.issueDate).slice(0, 10) : '',
+                      c.status || '',
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -574,43 +637,43 @@ export default function CertificatesPage() {
             <EmptyState title="No certificates issued yet" message="Issue your first student certificate on the left." />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full min-w-[660px] text-left text-sm border-collapse">
+              <table className="w-full text-left text-sm border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase font-bold text-slate-500">
                     <th className="py-3 px-3">Certificate</th>
-                    <th className="py-3 px-3">Student</th>
-                    <th className="py-3 px-3">Type / Course</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3 text-right">Actions</th>
+                    <th className="py-3 px-2.5">Student</th>
+                    <th className="py-3 px-2.5">Type / Course</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Status</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {certs.map((c) => (
                     <tr key={c._id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 min-w-[175px]">
                         <div className="text-xs font-bold text-slate-900">{c.title?.en}</div>
                         <div className="text-[11px] text-slate-500 font-khmer">{c.title?.km}</div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-500">
                           {c.certificateCode} • VRF: {c.verificationCode}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-xs">
+                      <td className="py-3 px-2.5 text-xs min-w-[120px]">
                         <div className="font-semibold text-slate-800">{c.studentId?.fullNameEn || '—'}</div>
                         <div className="text-[11px] text-slate-500 font-khmer">{c.studentId?.fullNameKm}</div>
                       </td>
-                      <td className="py-3 px-3 text-xs">
-                        <span className="inline-block px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                      <td className="py-3 px-2.5 text-xs min-w-[120px]">
+                        <span className="inline-block px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold whitespace-nowrap">
                           {TYPE_LABELS[c.type] || c.type}
                         </span>
                         {c.subjectId?.name?.en && (
                           <div className="text-[11px] text-slate-500 mt-0.5">{c.subjectId.name.en}</div>
                         )}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => toggleStatus(c)}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
                             c.status === 'issued' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
                           }`}
                         >
@@ -618,12 +681,12 @@ export default function CertificatesPage() {
                           {c.status === 'issued' ? 'Issued' : 'Revoked'}
                         </button>
                       </td>
-                      <td className="py-3 px-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button type="button" onClick={() => handleDownloadCertificate(c)} title="Download PDF" className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button type="button" onClick={() => handleDownloadCertificate(c)} title="Download PDF" className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
                             <Download className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => setPreviewCert(c)} title="Preview & Print" className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700">
+                          <button type="button" onClick={() => setPreviewCert(c)} title="Preview & Print" className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 cursor-pointer">
                             <Printer className="w-3.5 h-3.5" />
                           </button>
                           <button
@@ -645,11 +708,12 @@ export default function CertificatesPage() {
                                 signatoryTitle: c.signatoryTitle || { en: 'Director', km: 'នាយកសាលា' },
                               });
                             }}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600"
+                            title="Edit Certificate"
+                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
                           >
                             <SquarePen className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => setDeleteTarget(c)} className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600">
+                          <button type="button" onClick={() => setDeleteTarget(c)} title="Delete Certificate" className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer">
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>

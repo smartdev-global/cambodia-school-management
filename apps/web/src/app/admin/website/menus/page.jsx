@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { Plus, ArrowUp, ArrowDown, Trash2, SquarePen, Eye, EyeOff, GripVertical } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { BilingualInput } from '@/components/admin/BilingualInput';
-import { StatusBadge, ConfirmModal, LoadingSkeleton } from '@/components/admin/AdminUi';
+import { StatusBadge, ConfirmModal, LoadingSkeleton, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 
@@ -44,9 +44,11 @@ export default function MenuManagementPage() {
   const [dragOverId, setDragOverId] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const loadData = async () => {
     setLoadingList(true);
+    setErrorMsg('');
     try {
       const [mRes, pRes, cRes, fRes] = await Promise.all([
         adminFetch('/admin/website/menus?limit=100'),
@@ -59,6 +61,7 @@ export default function MenuManagementPage() {
       setCategories(cRes.data || []);
       setFormsList(fRes.data || []);
     } catch (err) {
+      setErrorMsg(err.message || 'Failed to load navigation menus');
       toast.error(err.message);
     } finally {
       setLoadingList(false);
@@ -188,6 +191,7 @@ export default function MenuManagementPage() {
       title="Menu Management"
       subtitle="Build nested bilingual header & footer navigation menus"
     >
+      <ErrorBanner message={errorMsg} onRetry={loadData} />
       {/* Live Published Navigation Preview */}
       <div className="mb-6 bg-white rounded-xl border border-slate-200 p-4">
         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">

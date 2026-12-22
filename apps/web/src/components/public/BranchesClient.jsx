@@ -258,7 +258,7 @@ export function HomeCampusesStrip({ branches = [] }) {
           </Link>
         </div>
 
-        <div className={`grid grid-cols-1 gap-5 ${branches.length === 1 ? 'max-w-2xl' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
+        <div className={`grid grid-cols-1 gap-5 ${branches.length === 1 ? 'max-w-md' : branches.length === 2 ? 'md:grid-cols-2 max-w-4xl' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
           {branches.slice(0, 3).map((branch) => {
             const name = isKm
               ? branch.name?.km || branch.name?.en
@@ -269,9 +269,9 @@ export function HomeCampusesStrip({ branches = [] }) {
             return (
               <div
                 key={branch._id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md hover:border-[#1d6ef5]/40 transition flex flex-col justify-between gap-4"
+                className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-md hover:border-[#1d6ef5]/40 transition flex flex-col justify-between gap-4"
               >
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   {branch.logoUrl ? (
                     <img
                       src={resolveMediaUrl(branch.logoUrl)}
@@ -279,52 +279,68 @@ export function HomeCampusesStrip({ branches = [] }) {
                       className="w-11 h-11 rounded-xl object-contain bg-slate-50 border border-slate-200 p-1 shrink-0"
                     />
                   ) : (
-                    <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#0a2558] flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 text-[#0a2558] flex items-center justify-center shrink-0">
                       <Building2 className="w-5 h-5" />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-[#0a2558] truncate">{name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm sm:text-base font-extrabold text-[#0a2558] truncate">{name}</h3>
                       {branch.isMain && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#facc15] text-[#0a2558] text-[9px] font-black uppercase shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[#facc15] text-[#0a2558] text-[10px] font-black uppercase tracking-wide shrink-0">
                           {isKm ? 'សាខាធំ' : 'Main'}
                         </span>
                       )}
                     </div>
                     {addr && (
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">{addr}</p>
+                      <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed flex items-start gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                        <span>{addr}</span>
+                      </p>
                     )}
-                    {branch.phone && (
-                      <a
-                        href={`tel:${branch.phone.replace(/\s+/g, '')}`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-[#1d6ef5] mt-1.5"
-                      >
-                        <Phone className="w-3 h-3 text-[#1d6ef5]" />
-                        {branch.phone}
-                      </a>
-                    )}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
+                      {branch.phone && (
+                        <a
+                          href={`tel:${branch.phone.replace(/\s+/g, '')}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-[#1d6ef5] transition"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-[#1d6ef5]" />
+                          {branch.phone}
+                        </a>
+                      )}
+                      {branch.email && (
+                        <a
+                          href={`mailto:${branch.email}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#1d6ef5] transition truncate"
+                        >
+                          <Mail className="w-3.5 h-3.5 text-[#1d6ef5] shrink-0" />
+                          <span className="truncate">{branch.email}</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
+                <div className="grid grid-cols-2 gap-2.5 pt-3.5 border-t border-slate-100">
                   {mapLink && (
                     <a
                       href={mapLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 transition"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-xs font-bold text-slate-700 transition whitespace-nowrap"
                     >
-                      <MapPin className="w-3 h-3" />
-                      {isKm ? 'ផែនទី' : 'Maps'}
+                      <MapPin className="w-3.5 h-3.5 text-[#1d6ef5]" />
+                      {isKm ? 'មើលផែនទី' : 'View Map'}
                     </a>
                   )}
                   <Link
                     href={`/apply?branch=${branch._id}`}
-                    className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#0a2558] hover:bg-[#154296] text-white text-[11px] font-bold transition"
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold shadow-xs hover:shadow transition whitespace-nowrap ${
+                      !mapLink ? 'col-span-2' : ''
+                    }`}
                   >
-                    {isKm ? 'ចុះឈ្មោះ' : 'Apply Here'}
-                    <ArrowRight className="w-3 h-3" />
+                    {isKm ? 'ចុះឈ្មោះសិក្សា' : 'Apply Here'}
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               </div>

@@ -328,6 +328,8 @@ export async function convertApplicationToTeacher(req, res, next) {
       fullName: { en: appDoc.fullName, km: appDoc.fullName },
       position: { en: positionEn, km: positionKm },
       department: dept,
+      branchId: appDoc.jobId?.branchId || req.body?.branchId || null,
+      salaryUsd: Math.max(Number(req.body?.salaryUsd || 0), 0),
       qualifications: {
         en: [appDoc.specialization, ...(appDoc.skills || [])].filter(Boolean).join(', '),
         km: [appDoc.specialization, ...(appDoc.skills || [])].filter(Boolean).join(', '),

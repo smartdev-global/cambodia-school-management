@@ -1,4 +1,5 @@
 import { EnrollmentWizard } from '@/components/public/EnrollmentWizard';
+import { PublicPageHero } from '@/components/public/PublicPageHero';
 
 export const metadata = {
   title: 'Online Student Enrollment & Application Status',
@@ -13,19 +14,15 @@ export default async function ApplyOnlinePage({ searchParams }) {
 
   return (
     <div>
-      <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12 lg:py-16">
-        <div className="max-w-5xl mx-auto px-4 animate-fade-up">
-          <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-3 border border-white/20">
-            Online Admissions
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Student Enrollment &amp; Application Portal
-          </h1>
-          <p className="text-slate-200 text-base mt-3 max-w-2xl leading-relaxed">
-            Complete our 4-step bilingual enrollment wizard to apply for upcoming classes, or enter your reference code to track your application progress.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        maxWidth="max-w-5xl"
+        badge={{ en: 'Online Admissions', km: 'ការចុះឈ្មោះតាមអនឡាញ' }}
+        title={{ en: 'Student Enrollment & Application Portal', km: 'ចុះឈ្មោះសិស្ស និងតាមដានពាក្យស្នើសុំ' }}
+        subtitle={{
+          en: 'Complete our 4-step bilingual enrollment wizard to apply for upcoming classes, or enter your reference code to track your application progress.',
+          km: 'បំពេញទម្រង់ចុះឈ្មោះសិស្ស ៤ ជំហាន ដើម្បីដាក់ពាក្យចូលរៀន ឬបញ្ចូលលេខកូដយោង ដើម្បីតាមដានស្ថានភាពពាក្យស្នើសុំ។',
+        }}
+      />
 
       <div className="max-w-5xl mx-auto px-4 -mt-6 relative z-10 pb-14">
         <EnrollmentWizard

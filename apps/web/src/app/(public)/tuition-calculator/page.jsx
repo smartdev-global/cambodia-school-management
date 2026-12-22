@@ -1,4 +1,5 @@
 import { TuitionCalculator } from '@/components/public/TuitionCalculator';
+import { PublicPageHero } from '@/components/public/PublicPageHero';
 
 export const metadata = {
   title: 'Tuition Fee & STEM Program Calculator',
@@ -8,19 +9,15 @@ export const metadata = {
 export default function TuitionCalculatorPage() {
   return (
     <div>
-      <section className="bg-gradient-to-r from-[#0a2558] via-[#154296] to-[#1d6ef5] text-white py-12 lg:py-16">
-        <div className="max-w-5xl mx-auto px-4 animate-fade-up">
-          <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-3 border border-white/20">
-            Tuition &amp; Programs
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Tuition Fee &amp; STEM Program Finder
-          </h1>
-          <p className="text-slate-200 text-base mt-3 max-w-2xl leading-relaxed">
-            Select your child&apos;s age, preferred study shift, and billing cycle to see the recommended STEM track and estimated tuition.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        maxWidth="max-w-5xl"
+        badge={{ en: 'Tuition & Programs', km: 'តម្លៃសិក្សា និងកម្មវិធី' }}
+        title={{ en: 'Tuition Fee & STEM Program Finder', km: 'គណនាតម្លៃសិក្សា និងជ្រើសរើសកម្មវិធី STEM' }}
+        subtitle={{
+          en: "Select your child's age, preferred study shift, and billing cycle to see the recommended STEM track and estimated tuition.",
+          km: 'ជ្រើសរើសអាយុសិស្ស វេនសិក្សា និងវដ្តបង់ប្រាក់ ដើម្បីមើលកម្មវិធីសិក្សា STEM ដែលសមស្រប និងតម្លៃសិក្សាប៉ាន់ស្មាន។',
+        }}
+      />
 
       <div className="max-w-5xl mx-auto px-4 -mt-6 relative z-10 pb-14">
         <TuitionCalculator />

@@ -19,6 +19,7 @@ import {
   Download,
 } from 'lucide-react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SearchableStudentSelect } from '@/components/admin/SearchableStudentSelect';
 import { ConfirmModal, LoadingSkeleton, ErrorBanner, EmptyState } from '@/components/admin/AdminUi';
 import { adminFetch, getApiBase, resolveMediaUrl } from '@/lib/api';
 import { downloadWorkConfirmationPdf } from '@/lib/workConfirmationPdf';
@@ -316,14 +317,13 @@ export default function WorkConfirmationsPage() {
           <h2 className="text-sm font-bold">{editingId ? 'Edit Work Confirmation' : 'Issue Work Confirmation'}</h2>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teacher / Staff <span className="text-rose-500">*</span></label>
-            <select value={form.teacherId} onChange={(e) => handleTeacherChange(e.target.value)} className={`${inputCls(showErrors && !form.teacherId)} bg-white`}>
-              <option value="">-- Select Teacher / Staff --</option>
-              {teachers.map((t) => (
-                <option key={t._id} value={t._id}>
-                  {t.fullName?.en || t.staffCode} ({t.staffCode})
-                </option>
-              ))}
-            </select>
+            <SearchableStudentSelect
+              items={teachers}
+              value={form.teacherId}
+              isTeacher
+              error={showErrors && !form.teacherId}
+              onChange={(teacherId) => handleTeacherChange(teacherId)}
+            />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>

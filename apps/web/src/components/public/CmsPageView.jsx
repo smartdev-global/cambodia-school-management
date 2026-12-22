@@ -6,7 +6,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { t, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
 import { InquiryForm } from './InquiryForm';
 import { ContentBlocksView } from './ContentBlocksView';
-import { useMenuBanner } from './PublicShell';
+import { useMenuBanner, PageBreadcrumb } from './PublicShell';
 
 export function CmsPageView({ page, settings = null }) {
   const { lang } = useLanguage();
@@ -54,6 +54,7 @@ export function CmsPageView({ page, settings = null }) {
         className="text-white py-12 lg:py-16"
       >
         <div className={`${containerWidth} mx-auto px-4 animate-fade-up`}>
+          <PageBreadcrumb currentTitle={t(page.title, lang)} />
           <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-3 border border-white/20">
             {String(page.template || 'page').replace(/_/g, ' ')}
           </span>
