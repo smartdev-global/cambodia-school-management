@@ -43,6 +43,23 @@ function PageBanner({ title, subtitle, backgroundImage = '' }) {
 
 export function TeachersView({ teachers = [], seo = null }) {
   const { lang } = useLanguage();
+  const [selectedIdx, setSelectedIdx] = useState(null);
+  const activeTeacher = selectedIdx !== null ? teachers[selectedIdx] || null : null;
+
+  useEffect(() => {
+    if (selectedIdx === null) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setSelectedIdx(null);
+      else if (e.key === 'ArrowRight' && teachers.length > 1) {
+        setSelectedIdx((prev) => (prev === null ? null : (prev + 1) % teachers.length));
+      } else if (e.key === 'ArrowLeft' && teachers.length > 1) {
+        setSelectedIdx((prev) => (prev === null ? null : (prev - 1 + teachers.length) % teachers.length));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedIdx, teachers.length]);
+
   return (
     <div>
       <PageBanner
@@ -65,31 +82,149 @@ export function TeachersView({ teachers = [], seo = null }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
         {teachers.map((teacher, i) => (
           <Reveal key={teacher._id} delay={(i % 6) * 70} className="h-full">
-            <div className="group flex flex-col h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
+            <button
+              type="button"
+              onClick={() => setSelectedIdx(i)}
+              className="group w-full text-left flex flex-col h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:-translate-y-1.5 hover:shadow-xl hover:border-[#1d6ef5]/50 transition-all duration-300 cursor-pointer"
+            >
               {teacher.photoUrl && (
-                <div className="h-64 overflow-hidden bg-slate-100 shrink-0">
-                  <img src={resolveMediaUrl(teacher.photoUrl)} alt={t(teacher.fullName, lang)} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <div className="h-64 w-full overflow-hidden bg-slate-100 shrink-0">
+                  <img src={resolveMediaUrl(teacher.photoUrl)} alt={t(teacher.fullName, lang)} loading="lazy" decoding="async" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500" />
                 </div>
               )}
-              <div className="p-6 flex-1 flex flex-col">
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold uppercase">
-                  {teacher.department?.replace('_', ' ')}
+              <div className="p-6 flex-1 flex flex-col items-start w-full">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[#1d6ef5] text-[11px] font-bold uppercase tracking-wider">
+                  {teacher.department?.replace(/_/g, ' ')}
                 </span>
-                <h2 className="text-lg font-bold text-[#0a2558] mt-2">{t(teacher.fullName, lang)}</h2>
+                <h2 className="text-lg font-bold text-[#0a2558] mt-2 group-hover:text-[#1d6ef5] transition-colors">{t(teacher.fullName, lang)}</h2>
                 <div className="text-sm font-semibold text-[#1d6ef5]">{t(teacher.position, lang)}</div>
                 {teacher.qualifications && (
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-2">
-                    <Award className="w-3.5 h-3.5 text-[#facc15]" /> {t(teacher.qualifications, lang)}
+                    <Award className="w-3.5 h-3.5 text-[#facc15] shrink-0" /> {t(teacher.qualifications, lang)}
                   </div>
                 )}
-                {teacher.bio && <p className="text-xs text-slate-600 mt-3 leading-relaxed">{t(teacher.bio, lang)}</p>}
+                {teacher.bio && <p className="text-xs text-slate-600 mt-3 leading-relaxed line-clamp-3 flex-1">{t(teacher.bio, lang)}</p>}
+                <div className="mt-4 pt-3 border-t border-slate-100 w-full flex items-center justify-between text-xs font-bold text-[#1d6ef5]">
+                  <span>{lang === 'km' ? 'មើលព័ត៌មានលម្អិត' : 'View Details'}</span>
+                  <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
               </div>
-            </div>
+            </button>
           </Reveal>
         ))}
         </div>
         )}
       </div>
+
+      {/* Teacher Profile Detail Modal */}
+      <AnimatePresence>
+        {activeTeacher && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSelectedIdx(null)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedIdx(null)}
+                aria-label="Close teacher profile"
+                className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12">
+                {activeTeacher.photoUrl && (
+                  <div className="sm:col-span-5 bg-slate-100 min-h-[260px] sm:min-h-[340px]">
+                    <img
+                      src={resolveMediaUrl(activeTeacher.photoUrl)}
+                      alt={t(activeTeacher.fullName, lang)}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                )}
+                <div className={`${activeTeacher.photoUrl ? 'sm:col-span-7' : 'sm:col-span-12'} p-6 sm:p-8 flex flex-col justify-between gap-5`}>
+                  <div className="space-y-3">
+                    {activeTeacher.department && (
+                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[#1d6ef5] text-[11px] font-bold uppercase tracking-wider">
+                        {activeTeacher.department.replace(/_/g, ' ')}
+                      </span>
+                    )}
+                    <div>
+                      <h2 className="text-2xl font-extrabold text-[#0a2558] leading-tight">
+                        {t(activeTeacher.fullName, lang)}
+                      </h2>
+                      {lang === 'en' && activeTeacher.fullName?.km && activeTeacher.fullName.km !== activeTeacher.fullName.en && (
+                        <div className="text-sm font-semibold text-slate-500 font-khmer mt-0.5">
+                          {activeTeacher.fullName.km}
+                        </div>
+                      )}
+                      {lang === 'km' && activeTeacher.fullName?.en && activeTeacher.fullName.en !== activeTeacher.fullName.km && (
+                        <div className="text-sm font-semibold text-slate-500 mt-0.5">
+                          {activeTeacher.fullName.en}
+                        </div>
+                      )}
+                      <div className="text-sm font-bold text-[#1d6ef5] mt-1">
+                        {t(activeTeacher.position, lang)}
+                      </div>
+                    </div>
+
+                    {activeTeacher.qualifications && (
+                      <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3.5 py-2.5 flex items-start gap-2 text-xs text-slate-700">
+                        <Award className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                        <span>{t(activeTeacher.qualifications, lang)}</span>
+                      </div>
+                    )}
+
+                    {activeTeacher.bio && (
+                      <div className="pt-1">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                          {lang === 'km' ? 'ប្រវត្តិសង្ខេប' : 'Biography'}
+                        </div>
+                        <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                          {t(activeTeacher.bio, lang)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {teachers.length > 1 && (
+                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIdx((prev) => (prev - 1 + teachers.length) % teachers.length)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" /> {lang === 'km' ? 'មុន' : 'Previous'}
+                      </button>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {selectedIdx + 1} / {teachers.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIdx((prev) => (prev + 1) % teachers.length)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+                      >
+                        {lang === 'km' ? 'បន្ទាប់' : 'Next'} <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -46,6 +46,8 @@ import {
   QuickPageUrlInput,
   createEmptyItemForType,
   AUTO_SYNCED_DYNAMIC_SECTIONS,
+  CARD_ICON_OPTIONS,
+  ICON_COLOR_PRESETS,
 } from '@/components/admin/HomepageItemsEditor';
 import { ConfirmModal, LoadingSkeleton, StatusBadge, ErrorBanner } from '@/components/admin/AdminUi';
 import { adminFetch, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
@@ -1082,25 +1084,55 @@ export default function HomepageBuilderPage() {
                         className="grid gap-3"
                         style={{ gridTemplateColumns: `repeat(${Math.min(editing.layout?.columns ?? 3, Math.max(editing.items.length, 1))}, minmax(0, 1fr))` }}
                       >
-                        {(editing.items || []).map((item, i) => (
-                          <div key={i} className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs space-y-1.5">
-                            {item.value && <div className="text-xl font-extrabold text-[#0a2558]">{item.value}</div>}
-                            {(item.titleEn || item.labelEn || item.name) && (
-                              <div className="text-xs font-bold text-[#0a2558]">
-                                {previewLang === 'km'
-                                  ? item.titleKm || item.labelKm || item.name || item.titleEn || item.labelEn
-                                  : item.titleEn || item.labelEn || item.name}
-                              </div>
-                            )}
-                            {(item.descEn || item.textEn || item.quoteEn) && (
-                              <p className="text-[11px] text-slate-600 line-clamp-3">
-                                {previewLang === 'km'
-                                  ? item.descKm || item.textKm || item.quoteKm || item.descEn || item.textEn || item.quoteEn
-                                  : item.descEn || item.textEn || item.quoteEn}
-                              </p>
-                            )}
-                          </div>
-                        ))}
+                        {(editing.items || []).map((item, i) => {
+                          const align = item.textAlign || editing.layout?.cardAlign || 'left';
+                          const alignCls =
+                            align === 'center'
+                              ? 'text-center'
+                              : align === 'right'
+                                ? 'text-right'
+                                : align === 'justify'
+                                  ? 'text-justify'
+                                  : 'text-left';
+                          const iconOpt = CARD_ICON_OPTIONS.find((o) => o.key === item.icon);
+                          const PreviewIcon = iconOpt?.icon || null;
+                          const themePreset = ICON_COLOR_PRESETS.find((p) => p.key === (item.iconTheme || ''));
+                          const iconBgCls = themePreset?.key ? themePreset.preview : 'bg-[#0a2558] text-[#facc15]';
+                          return (
+                            <div key={i} className={`rounded-xl bg-white border border-slate-200 p-4 shadow-xs space-y-1.5 ${alignCls}`}>
+                              {PreviewIcon && item.icon !== 'none' && (
+                                <div
+                                  className={`w-9 h-9 rounded-xl ${iconBgCls} flex items-center justify-center mb-2 ${
+                                    align === 'center' ? 'mx-auto' : align === 'right' ? 'ml-auto' : ''
+                                  }`}
+                                >
+                                  <PreviewIcon className="w-4 h-4" />
+                                </div>
+                              )}
+                              {item.value && <div className="text-xl font-extrabold text-[#0a2558]">{item.value}</div>}
+                              {(item.titleEn || item.labelEn || item.name) && (
+                                <div
+                                  style={item.titleColor ? { color: item.titleColor } : undefined}
+                                  className="text-xs font-bold text-[#0a2558]"
+                                >
+                                  {previewLang === 'km'
+                                    ? item.titleKm || item.labelKm || item.name || item.titleEn || item.labelEn
+                                    : item.titleEn || item.labelEn || item.name}
+                                </div>
+                              )}
+                              {(item.descEn || item.textEn || item.quoteEn) && (
+                                <p
+                                  style={item.textColor ? { color: item.textColor } : undefined}
+                                  className="text-[11px] text-slate-600 line-clamp-3 whitespace-pre-line"
+                                >
+                                  {previewLang === 'km'
+                                    ? item.descKm || item.textKm || item.quoteKm || item.descEn || item.textEn || item.quoteEn
+                                    : item.descEn || item.textEn || item.quoteEn}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

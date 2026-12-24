@@ -28,9 +28,82 @@ import {
   Bot,
   Cpu,
   BrainCircuit,
+  Eye,
+  Lightbulb,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { t, resolveMediaUrl, stripDangerousHtml } from '@/lib/api';
+
+const CARD_ICON_MAP = {
+  compass: Compass,
+  target: Target,
+  eye: Eye,
+  lightbulb: Lightbulb,
+  sparkles: Sparkles,
+  graduation: GraduationCap,
+  award: Award,
+  trophy: Trophy,
+  shield: ShieldCheck,
+  building: Building2,
+  code: Code2,
+  bot: Bot,
+  cpu: Cpu,
+  brain: BrainCircuit,
+  check: CheckCircle2,
+  users: Users,
+};
+
+const ICON_THEME_MAP = {
+  navy: 'bg-[#0a2558] text-[#facc15]',
+  gold: 'bg-[#facc15] text-[#0a2558]',
+  blue: 'bg-[#1d6ef5] text-white',
+  emerald: 'bg-emerald-600 text-white',
+  rose: 'bg-rose-600 text-white',
+  purple: 'bg-violet-600 text-white',
+};
+
+function getCardIconComponent(iconKey, FallbackIcon) {
+  return (iconKey && CARD_ICON_MAP[iconKey]) || FallbackIcon;
+}
+
+function getCardAlignClass(itemAlign, fallbackAlign = 'left') {
+  const align = itemAlign || fallbackAlign || 'left';
+  if (align === 'center') return 'text-center';
+  if (align === 'right') return 'text-right';
+  if (align === 'justify') return 'text-justify';
+  return 'text-left';
+}
+
+function getCardIconPosClass(itemAlign, fallbackAlign = 'left') {
+  const align = itemAlign || fallbackAlign || 'left';
+  if (align === 'center') return 'mx-auto';
+  if (align === 'right') return 'ml-auto';
+  return '';
+}
+
+function pickBi(enVal, kmVal, lang) {
+  return lang === 'km' ? (kmVal || enVal || '') : (enVal || kmVal || '');
+}
+
+function SectionCtaButton({ sec, lang, align = 'center', dark = false }) {
+  if (!sec?.ctaUrl) return null;
+  const label = t(sec.ctaLabel, lang) || (lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Learn More');
+  const alignCls = align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left';
+  return (
+    <div className={`mt-8 ${alignCls}`}>
+      <Link
+        href={sec.ctaUrl}
+        className={`group inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-extrabold transition shadow-sm ${
+          dark
+            ? 'bg-[#facc15] text-[#0a2558] hover:bg-yellow-300'
+            : 'bg-[#0a2558] text-white hover:bg-[#154296]'
+        }`}
+      >
+        {label} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+      </Link>
+    </div>
+  );
+}
 
 function buildDescriptionStyle(secStyle) {
   if (!secStyle || typeof secStyle !== 'object') return undefined;
@@ -665,40 +738,173 @@ export function HomeView({ homepage, settings }) {
         const overlapsHero = idx > 0 && sections[idx - 1]?.sectionType === 'hero_banner';
         const subText = t(sec.subtitle, lang);
         const descText = t(sec.description, lang);
+        const welcomeItems = Array.isArray(sec.items) ? sec.items : [];
+        const layout = getSectionLayout(sec, { columns: Math.min(Math.max(welcomeItems.length, 1), 3), headerAlign: 'left', cardAlign: 'left', justifyCards: 'left' });
         return (
           <section
             key={sec._id}
             className={`max-w-7xl mx-auto px-4 relative z-10 ${overlapsHero ? '-mt-6 pt-2' : 'py-10'}`}
           >
             <Reveal>
-              <div className="bg-white rounded-3xl border border-slate-200/90 border-t-4 border-t-[#1d6ef5] p-7 lg:p-10 shadow-xl shadow-slate-900/5 hover:shadow-2xl transition-shadow duration-300 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                <div className="max-w-2xl">
-                  {subText && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#1d6ef5] text-xs font-bold uppercase tracking-wider">
-                      <Sparkles className="w-3.5 h-3.5" /> {subText}
-                    </span>
-                  )}
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-2.5">{t(sec.title, lang)}</h2>
-                  {descText && <RichDescription content={descText} secStyle={sec.style} className="text-slate-600 mt-2.5 leading-relaxed" />}
-                </div>
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 shrink-0">
+              <div className="bg-white rounded-3xl border border-slate-200/90 border-t-4 border-t-[#1d6ef5] p-6 sm:p-8 lg:p-10 shadow-xl shadow-slate-900/5 hover:shadow-2xl transition-shadow duration-300 space-y-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-10">
+                  <div className={sec.imageUrl ? 'lg:col-span-7 min-w-0' : 'lg:col-span-12 max-w-3xl'}>
+                    {subText && (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#1d6ef5] text-xs font-bold uppercase tracking-wider">
+                        <Sparkles className="w-3.5 h-3.5" /> {subText}
+                      </span>
+                    )}
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0a2558] mt-2.5">{t(sec.title, lang)}</h2>
+                    {descText && <RichDescription content={descText} secStyle={sec.style} className="text-slate-600 mt-3 leading-relaxed" />}
+                    {sec.ctaUrl && (
+                      <div className="mt-6">
+                        <Link
+                          href={sec.ctaUrl}
+                          style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
+                          className="group inline-flex items-center gap-2 px-6 py-3 rounded-full hover:brightness-105 hover:-translate-y-0.5 text-sm font-extrabold shadow-md transition-all"
+                        >
+                          {t(sec.ctaLabel, lang, 'Read More')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
                   {sec.imageUrl && (
-                    <img
-                      src={resolveMediaUrl(sec.imageUrl)}
-                      alt={t(sec.title, lang)}
-                      className="w-36 h-24 rounded-2xl object-cover border border-slate-200 shadow-sm"
-                    />
-                  )}
-                  {sec.ctaUrl && (
-                    <Link
-                      href={sec.ctaUrl}
-                      style={{ backgroundColor: 'var(--brand-accent, #facc15)', color: 'var(--brand-primary, #0a2558)' }}
-                      className="group shrink-0 inline-flex items-center gap-2 px-6 py-3.5 rounded-full hover:brightness-105 text-sm font-extrabold shadow-md transition"
-                    >
-                      {t(sec.ctaLabel, lang, 'Read More')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </Link>
+                    <div className="lg:col-span-5 w-full h-full">
+                      <div className="relative w-full h-60 sm:h-72 lg:h-full lg:min-h-[260px] rounded-2xl overflow-hidden border border-slate-200/80 shadow-md ring-4 ring-blue-50/70">
+                        <img
+                          src={resolveMediaUrl(sec.imageUrl)}
+                          alt={t(sec.title, lang)}
+                          className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-500"
+                        />
+                      </div>
+                    </div>
                   )}
                 </div>
+
+                {welcomeItems.length === 1 && (() => {
+                  const item = welcomeItems[0];
+                  const badge = pickBi(item.badgeEn, item.badgeKm, lang);
+                  const titleText = pickBi(item.titleEn, item.titleKm, lang);
+                  const itemDesc = pickBi(item.descEn ?? item.textEn, item.descKm ?? item.textKm, lang);
+                  const ctaText = pickBi(item.ctaLabelEn, item.ctaLabelKm, lang);
+                  return (
+                    <div className="pt-6 border-t border-slate-100">
+                      <div className="bg-slate-50/80 rounded-2xl border border-slate-200/90 overflow-hidden hover:border-[#1d6ef5]/50 hover:shadow-md transition grid grid-cols-1 md:grid-cols-12 items-center">
+                        {item.imageUrl && (
+                          <div className="md:col-span-5 h-52 sm:h-60 md:h-full md:min-h-[220px] bg-slate-200 overflow-hidden">
+                            <img
+                              src={resolveMediaUrl(item.imageUrl)}
+                              alt={titleText || ''}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                            />
+                          </div>
+                        )}
+                        <div className={`${item.imageUrl ? 'md:col-span-7' : 'md:col-span-12'} p-6 sm:p-7 space-y-2.5 ${getCardAlignClass(item.textAlign, layout.cardAlign)}`}>
+                          {badge && (
+                            <span className={`inline-block w-fit px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[#1d6ef5] text-[11px] font-bold uppercase tracking-wider ${getCardIconPosClass(item.textAlign, layout.cardAlign)}`}>
+                              {badge}
+                            </span>
+                          )}
+                          {titleText && (
+                            <h3
+                              style={item.titleColor ? { color: item.titleColor } : undefined}
+                              className="font-extrabold text-[#0a2558] text-xl sm:text-2xl leading-snug"
+                            >
+                              {titleText}
+                            </h3>
+                          )}
+                          {itemDesc && (
+                            <p
+                              style={item.textColor ? { color: item.textColor } : undefined}
+                              className="text-sm text-slate-600 leading-relaxed whitespace-pre-line"
+                            >
+                              {itemDesc}
+                            </p>
+                          )}
+                          {item.url && (
+                            <div className="pt-2">
+                              <Link
+                                href={item.url}
+                                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0a2558] hover:bg-[#154296] text-white text-xs font-bold shadow-xs transition"
+                              >
+                                {ctaText || (lang === 'km' ? 'មើលលម្អិត' : 'Learn More')} <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {welcomeItems.length > 1 && (
+                  <div className="pt-6 border-t border-slate-100">
+                    {renderCardGrid(
+                      layout,
+                      welcomeItems,
+                      (item, i) => {
+                        const badge = pickBi(item.badgeEn, item.badgeKm, lang);
+                        const titleText = pickBi(item.titleEn, item.titleKm, lang);
+                        const itemDesc = pickBi(item.descEn ?? item.textEn, item.descKm ?? item.textKm, lang);
+                        const ctaText = pickBi(item.ctaLabelEn, item.ctaLabelKm, lang);
+                        return (
+                          <div
+                            key={i}
+                            className={`h-full bg-slate-50/70 rounded-2xl border border-slate-200 overflow-hidden hover:border-[#1d6ef5]/50 hover:shadow-md transition flex flex-col ${getCardAlignClass(item.textAlign, layout.cardAlign)}`}
+                          >
+                            {item.imageUrl && (
+                              <div className="aspect-[16/10] bg-slate-200 overflow-hidden">
+                                <img
+                                  src={resolveMediaUrl(item.imageUrl)}
+                                  alt={titleText || ''}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                                />
+                              </div>
+                            )}
+                            <div className="p-5 flex-1 flex flex-col">
+                              {badge && (
+                                <span className={`inline-block w-fit px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold mb-2 ${getCardIconPosClass(item.textAlign, layout.cardAlign)}`}>
+                                  {badge}
+                                </span>
+                              )}
+                              {titleText && (
+                                <h3
+                                  style={item.titleColor ? { color: item.titleColor } : undefined}
+                                  className="font-bold text-[#0a2558] text-base"
+                                >
+                                  {titleText}
+                                </h3>
+                              )}
+                              {itemDesc && (
+                                <p
+                                  style={item.textColor ? { color: item.textColor } : undefined}
+                                  className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed flex-1 whitespace-pre-line"
+                                >
+                                  {itemDesc}
+                                </p>
+                              )}
+                              {item.url && (
+                                <div className="mt-3 pt-1">
+                                  <Link
+                                    href={item.url}
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1d6ef5] hover:underline"
+                                  >
+                                    {ctaText || (lang === 'km' ? 'មើលលម្អិត' : 'Learn More')} <ArrowRight className="w-3.5 h-3.5" />
+                                  </Link>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      },
+                      'gap-5'
+                    )}
+                  </div>
+                )}
               </div>
             </Reveal>
           </section>
@@ -737,7 +943,9 @@ export function HomeView({ homepage, settings }) {
                           <div className="text-3xl font-extrabold text-[#0a2558]">
                             <AnimatedCounter value={stat.value} />
                           </div>
-                          <div className="text-xs font-medium text-slate-500 mt-1.5">{lang === 'km' ? stat.labelKm : stat.labelEn}</div>
+                          <div className="text-xs font-medium text-slate-500 mt-1.5">
+                            {pickBi(stat.labelEn || stat.titleEn, stat.labelKm || stat.titleKm, lang)}
+                          </div>
                           <div className="mt-3 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
                             <motion.div
                               initial={{ scaleX: 0 }}
@@ -778,22 +986,41 @@ export function HomeView({ homepage, settings }) {
               {renderCardGrid(
                 layout,
                 sec.items || [],
-                (item, i) => (
+                (item, i) => {
+                  const CardIcon = getCardIconComponent(item.icon, i === 0 ? Compass : Target);
+                  const iconThemeCls =
+                    ICON_THEME_MAP[item.iconTheme] ||
+                    (i === 0 ? 'bg-[#0a2558] text-[#facc15]' : 'bg-[#facc15] text-[#0a2558]');
+                  return (
                   <Reveal key={i} delay={i * 120} direction={i % 2 === 0 ? 'right' : 'left'} className="h-full flex-1">
                     <TiltCard className="h-full">
-                      <div className={`relative overflow-hidden h-full bg-white rounded-3xl border border-slate-200 p-8 shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/40 transition-all duration-300 ${alignTextClass(layout.cardAlign)}`}>
+                      <div className={`relative overflow-hidden h-full bg-white rounded-3xl border border-slate-200 p-8 shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/40 transition-all duration-300 ${getCardAlignClass(item.textAlign, layout.cardAlign)}`}>
                         <div className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${i === 0 ? 'from-[#0a2558] to-[#1d6ef5]' : 'from-[#eab308] to-[#facc15]'}`} />
-                        <div className={`w-12 h-12 rounded-2xl ${i === 0 ? 'bg-[#0a2558] text-[#facc15]' : 'bg-[#facc15] text-[#0a2558]'} flex items-center justify-center mb-4 shadow-sm ${layout.cardAlign === 'center' ? 'mx-auto' : layout.cardAlign === 'right' ? 'ml-auto' : ''}`}>
-                          {i === 0 ? <Compass className="w-6 h-6" /> : <Target className="w-6 h-6" />}
-                        </div>
-                        <h3 className="text-xl font-extrabold text-[#0a2558]">{lang === 'km' ? item.titleKm : item.titleEn}</h3>
-                        <p className="text-slate-600 mt-2.5 text-sm sm:text-base leading-relaxed">{lang === 'km' ? item.textKm : item.textEn}</p>
+                        {item.icon !== 'none' && (
+                          <div className={`w-12 h-12 rounded-2xl ${iconThemeCls} flex items-center justify-center mb-4 shadow-sm ${getCardIconPosClass(item.textAlign, layout.cardAlign)}`}>
+                            <CardIcon className="w-6 h-6" />
+                          </div>
+                        )}
+                        <h3
+                          style={item.titleColor ? { color: item.titleColor } : undefined}
+                          className="text-xl font-extrabold text-[#0a2558]"
+                        >
+                          {pickBi(item.titleEn, item.titleKm, lang)}
+                        </h3>
+                        <p
+                          style={item.textColor ? { color: item.textColor } : undefined}
+                          className="text-slate-600 mt-2.5 text-sm sm:text-base leading-relaxed whitespace-pre-line"
+                        >
+                          {pickBi(item.textEn ?? item.descEn, item.textKm ?? item.descKm, lang)}
+                        </p>
                       </div>
                     </TiltCard>
                   </Reveal>
-                ),
+                  );
+                },
                 'gap-6'
               )}
+              <SectionCtaButton sec={sec} lang={lang} align={layout.headerAlign} />
             </div>
           </section>
         );
@@ -818,24 +1045,35 @@ export function HomeView({ homepage, settings }) {
                 layout,
                 sec.items || [],
                 (prog, i) => {
-                  const ProgIcon = programIcons[i % programIcons.length];
+                  const ProgIcon = getCardIconComponent(prog.icon, programIcons[i % programIcons.length]);
+                  const iconThemeCls = ICON_THEME_MAP[prog.iconTheme] || 'bg-[#0a2558] text-[#facc15]';
                   return (
                   <Reveal key={i} delay={i * 80} className="h-full flex-1">
                     <Link
                       href={prog.url || '/programs'}
-                      className={`group flex flex-col h-full rounded-2xl border border-slate-200 p-6 hover:border-[#1d6ef5] hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300 bg-gradient-to-b from-white to-slate-50/70 ${alignTextClass(layout.cardAlign)}`}
+                      className={`group flex flex-col h-full rounded-2xl border border-slate-200 p-6 hover:border-[#1d6ef5] hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300 bg-gradient-to-b from-white to-slate-50/70 ${getCardAlignClass(prog.textAlign, layout.cardAlign)}`}
                     >
                       <div className="flex items-center justify-between mb-5">
-                        <div className="w-11 h-11 rounded-xl bg-[#0a2558] text-[#facc15] flex items-center justify-center font-bold group-hover:bg-[#1d6ef5] group-hover:text-white group-hover:scale-105 transition-all duration-300">
-                          <ProgIcon className="w-5 h-5" />
-                        </div>
+                        {prog.icon !== 'none' ? (
+                          <div className={`w-11 h-11 rounded-xl ${iconThemeCls} flex items-center justify-center font-bold group-hover:bg-[#1d6ef5] group-hover:text-white group-hover:scale-105 transition-all duration-300`}>
+                            <ProgIcon className="w-5 h-5" />
+                          </div>
+                        ) : (
+                          <span />
+                        )}
                         <span className="text-xs font-bold text-slate-300 group-hover:text-[#1d6ef5] transition-colors">0{i + 1}</span>
                       </div>
-                      <h3 className="font-bold text-lg text-[#0a2558] group-hover:text-[#1d6ef5]">
-                        {lang === 'km' ? prog.titleKm : prog.titleEn}
+                      <h3
+                        style={prog.titleColor ? { color: prog.titleColor } : undefined}
+                        className="font-bold text-lg text-[#0a2558] group-hover:text-[#1d6ef5]"
+                      >
+                        {pickBi(prog.titleEn, prog.titleKm, lang)}
                       </h3>
-                      <p className="text-xs text-slate-600 mt-2 leading-relaxed flex-1">
-                        {lang === 'km' ? prog.descKm : prog.descEn}
+                      <p
+                        style={prog.textColor ? { color: prog.textColor } : undefined}
+                        className="text-xs text-slate-600 mt-2 leading-relaxed flex-1 whitespace-pre-line"
+                      >
+                        {pickBi(prog.descEn, prog.descKm, lang)}
                       </p>
                       <div className="mt-4 pt-2 inline-flex items-center gap-1 text-xs font-bold text-[#1d6ef5] opacity-80 group-hover:opacity-100">
                         {lang === 'km' ? 'មើលលម្អិត' : 'Explore Program'} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
@@ -846,6 +1084,7 @@ export function HomeView({ homepage, settings }) {
                 },
                 'gap-5'
               )}
+              <SectionCtaButton sec={sec} lang={lang} align={layout.headerAlign} />
             </div>
           </section>
         );
@@ -880,21 +1119,40 @@ export function HomeView({ homepage, settings }) {
               {renderCardGrid(
                 layout,
                 sec.items || [],
-                (item, i) => (
+                (item, i) => {
+                  const CardIcon = getCardIconComponent(item.icon, isFacilities ? Building2 : CheckCircle2);
+                  const iconThemeCls =
+                    ICON_THEME_MAP[item.iconTheme] ||
+                    (isFacilities ? 'bg-blue-50 text-[#1d6ef5]' : 'bg-amber-50 text-amber-600');
+                  return (
                   <Reveal key={i} delay={i * 90} className="h-full flex-1">
                     <TiltCard className="h-full">
-                      <div className={`h-full bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/50 transition-all duration-300 ${alignTextClass(layout.cardAlign)}`}>
-                        <div className={`w-11 h-11 rounded-xl ${isFacilities ? 'bg-blue-50 text-[#1d6ef5]' : 'bg-amber-50 text-amber-600'} flex items-center justify-center mb-4 ${layout.cardAlign === 'center' ? 'mx-auto' : layout.cardAlign === 'right' ? 'ml-auto' : ''}`}>
-                          {isFacilities ? <Building2 className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
-                        </div>
-                        <h3 className="font-bold text-[#0a2558] text-base">{lang === 'km' ? item.titleKm : item.titleEn}</h3>
-                        <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">{lang === 'km' ? item.descKm : item.descEn}</p>
+                      <div className={`h-full bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/50 transition-all duration-300 ${getCardAlignClass(item.textAlign, layout.cardAlign)}`}>
+                        {item.icon !== 'none' && (
+                          <div className={`w-11 h-11 rounded-xl ${iconThemeCls} flex items-center justify-center mb-4 ${getCardIconPosClass(item.textAlign, layout.cardAlign)}`}>
+                            <CardIcon className="w-5 h-5" />
+                          </div>
+                        )}
+                        <h3
+                          style={item.titleColor ? { color: item.titleColor } : undefined}
+                          className="font-bold text-[#0a2558] text-base"
+                        >
+                          {pickBi(item.titleEn, item.titleKm, lang)}
+                        </h3>
+                        <p
+                          style={item.textColor ? { color: item.textColor } : undefined}
+                          className="text-sm text-slate-600 mt-1.5 leading-relaxed whitespace-pre-line"
+                        >
+                          {pickBi(item.descEn, item.descKm, lang)}
+                        </p>
                       </div>
                     </TiltCard>
                   </Reveal>
-                ),
+                  );
+                },
                 'gap-5'
               )}
+              <SectionCtaButton sec={sec} lang={lang} align={layout.headerAlign} />
             </div>
           </section>
         );
@@ -902,7 +1160,8 @@ export function HomeView({ homepage, settings }) {
 
       case 'latest_news': {
         const layout = getSectionLayout(sec, { columns: 3, headerAlign: 'left', cardAlign: 'left', justifyCards: 'left' });
-        const newsList = latestNews.slice(0, 4);
+        const newsCount = layout.columns === 3 ? 3 : layout.columns === 1 ? 3 : 4;
+        const newsList = latestNews.slice(0, newsCount);
         return (
           <section key={sec._id} className="bg-slate-100/90 py-16 border-y border-slate-200/70">
             <div className="max-w-7xl mx-auto px-4">
@@ -1010,7 +1269,8 @@ export function HomeView({ homepage, settings }) {
 
       case 'gallery': {
         const layout = getSectionLayout(sec, { columns: 3, headerAlign: 'left', cardAlign: 'left', justifyCards: 'left' });
-        const galleryList = galleries.slice(0, 4);
+        const galleryCount = layout.columns === 3 ? 3 : layout.columns === 1 ? 3 : 4;
+        const galleryList = galleries.slice(0, galleryCount);
         return (
           <section key={sec._id} className="max-w-7xl mx-auto px-4 py-12">
             <div className={`flex flex-wrap items-center justify-between gap-3 mb-6 ${layout.headerAlign === 'center' ? 'flex-col text-center' : ''}`}>
@@ -1066,28 +1326,47 @@ export function HomeView({ homepage, settings }) {
               layout,
               sec.items || [],
               (item, i) => {
-                const badge = lang === 'km' ? item.badgeKm || item.badgeEn : item.badgeEn || item.badgeKm;
-                const titleText = lang === 'km' ? item.titleKm || item.titleEn : item.titleEn || item.titleKm;
-                const descText = lang === 'km' ? item.descKm || item.descEn : item.descEn || item.descKm;
-                const ctaText = lang === 'km' ? item.ctaLabelKm || item.ctaLabelEn : item.ctaLabelEn || item.ctaLabelKm;
+                const badge = pickBi(item.badgeEn, item.badgeKm, lang);
+                const titleText = pickBi(item.titleEn, item.titleKm, lang);
+                const descText = pickBi(item.descEn, item.descKm, lang);
+                const ctaText = pickBi(item.ctaLabelEn, item.ctaLabelKm, lang);
+                const CustomIcon = item.icon && item.icon !== 'none' ? CARD_ICON_MAP[item.icon] : null;
+                const iconThemeCls = ICON_THEME_MAP[item.iconTheme] || 'bg-blue-50 text-[#1d6ef5]';
 
                 return (
                   <Reveal key={i} delay={i * 80} className="h-full flex-1">
                     <TiltCard className="h-full">
-                      <div className={`h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/50 transition-all duration-300 flex flex-col ${alignTextClass(layout.cardAlign)}`}>
+                      <div className={`h-full bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-[#1d6ef5]/50 transition-all duration-300 flex flex-col ${getCardAlignClass(item.textAlign, layout.cardAlign)}`}>
                         {item.imageUrl && (
                           <div className="h-44 bg-slate-100 overflow-hidden">
                             <img src={resolveMediaUrl(item.imageUrl)} alt={titleText || ''} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </div>
                         )}
                         <div className="p-6 flex-1 flex flex-col">
+                          {CustomIcon && (
+                            <div className={`w-11 h-11 rounded-xl ${iconThemeCls} flex items-center justify-center mb-3 ${getCardIconPosClass(item.textAlign, layout.cardAlign)}`}>
+                              <CustomIcon className="w-5 h-5" />
+                            </div>
+                          )}
                           {badge && (
-                            <span className={`inline-block w-fit px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold mb-2 ${layout.cardAlign === 'center' ? 'mx-auto' : layout.cardAlign === 'right' ? 'ml-auto' : ''}`}>
+                            <span className={`inline-block w-fit px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d6ef5] text-[11px] font-bold mb-2 ${getCardIconPosClass(item.textAlign, layout.cardAlign)}`}>
                               {badge}
                             </span>
                           )}
-                          <h3 className="font-bold text-[#0a2558] text-lg">{titleText}</h3>
-                          {descText && <p className="text-sm text-slate-600 mt-2 leading-relaxed flex-1">{descText}</p>}
+                          <h3
+                            style={item.titleColor ? { color: item.titleColor } : undefined}
+                            className="font-bold text-[#0a2558] text-lg"
+                          >
+                            {titleText}
+                          </h3>
+                          {descText && (
+                            <p
+                              style={item.textColor ? { color: item.textColor } : undefined}
+                              className="text-sm text-slate-600 mt-2 leading-relaxed flex-1 whitespace-pre-line"
+                            >
+                              {descText}
+                            </p>
+                          )}
                           {item.url && (
                             <div className="mt-4 pt-2">
                               <Link
@@ -1121,12 +1400,13 @@ export function HomeView({ homepage, settings }) {
         );
       }
 
-      case 'testimonials':
+      case 'testimonials': {
+        const layout = getSectionLayout(sec, { headerAlign: 'center' });
         return (
           <section key={sec._id} className="bg-gradient-to-br from-[#0a2558] via-[#154296] to-[#081e47] text-white py-16 overflow-hidden">
             <div className="max-w-7xl mx-auto px-4">
               <Reveal>
-                <div className="text-center max-w-2xl mx-auto mb-10">
+                <div className={`max-w-2xl mb-10 ${layout.headerAlign === 'center' ? 'mx-auto text-center' : layout.headerAlign === 'right' ? 'ml-auto text-right' : 'text-left'}`}>
                   {t(sec.subtitle, lang) && (
                     <span className="inline-block px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[#facc15] text-xs font-bold uppercase tracking-wider mb-2">
                       {t(sec.subtitle, lang)}
@@ -1139,11 +1419,14 @@ export function HomeView({ homepage, settings }) {
                 </div>
               </Reveal>
               <TestimonialsCarousel items={sec.items || []} lang={lang} />
+              <SectionCtaButton sec={sec} lang={lang} align={layout.headerAlign} dark />
             </div>
           </section>
         );
+      }
 
       case 'partners': {
+        const layout = getSectionLayout(sec, { headerAlign: 'center' });
         const titleText = t(sec.title, lang);
         const subText = t(sec.subtitle, lang);
         const descText = t(sec.description, lang);
@@ -1152,7 +1435,7 @@ export function HomeView({ homepage, settings }) {
             <div className="max-w-7xl mx-auto px-4">
               {(titleText || subText || descText) && (
                 <Reveal>
-                  <div className="text-center max-w-2xl mx-auto mb-6">
+                  <div className={`max-w-2xl mb-6 ${layout.headerAlign === 'center' ? 'mx-auto text-center' : layout.headerAlign === 'right' ? 'ml-auto text-right' : 'text-left'}`}>
                     {subText && (
                       <span
                         style={{
@@ -1170,6 +1453,7 @@ export function HomeView({ homepage, settings }) {
                 </Reveal>
               )}
               <PartnersCarousel items={sec.items || []} lang={lang} />
+              <SectionCtaButton sec={sec} lang={lang} align={layout.headerAlign} />
             </div>
           </section>
         );
