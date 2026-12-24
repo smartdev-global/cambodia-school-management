@@ -563,8 +563,8 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
       className="relative overflow-hidden text-slate-300 mt-20 border-t-4"
     >
       <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-[#1d6ef5]/10 blur-3xl" />
-      <div className="relative max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
-        <Reveal delay={0} className="lg:col-span-4">
+      <div className="relative max-w-7xl mx-auto px-4 py-12 sm:py-14 grid grid-cols-2 lg:grid-cols-12 gap-x-5 gap-y-8 lg:gap-10">
+        <Reveal delay={0} className="col-span-2 lg:col-span-4">
           <div className="flex items-center gap-3 mb-4">
             <img
               src={resolveMediaUrl(settings?.logoUrl || '/images/school-logo.jpg')}
@@ -635,11 +635,11 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
           </div>
         </Reveal>
 
-        <Reveal delay={80} className="lg:col-span-2">
-          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
+        <Reveal delay={80} className="col-span-1 lg:col-span-2 min-w-0">
+          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-3.5">
             {t(settings?.footerQuickLinksTitle, lang, lang === 'km' ? 'តំណភ្ជាប់រហ័ស' : 'Quick Links')}
           </h3>
-          <ul className="space-y-2.5 text-sm">
+          <ul className="space-y-2.5 text-xs sm:text-sm">
             {footerMenus.slice(0, 8).map((m) => (
               <li key={m._id}>
                 <Link
@@ -656,11 +656,11 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
           </ul>
         </Reveal>
 
-        <Reveal delay={140} className="lg:col-span-2">
-          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
+        <Reveal delay={140} className="col-span-1 lg:col-span-2 min-w-0">
+          <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-3.5">
             {t(settings?.footerExploreTitle, lang, lang === 'km' ? 'ស្វែងយល់បន្ថែម' : 'Explore School')}
           </h3>
-          <ul className="space-y-2.5 text-sm">
+          <ul className="space-y-2.5 text-xs sm:text-sm">
             {exploreItems.slice(0, 8).map((item) => {
               const Icon = item.icon || ChevronRight;
               return (
@@ -680,7 +680,7 @@ export function PublicFooter({ settings, footerMenus = [], exploreMenus = [] }) 
           </ul>
         </Reveal>
 
-        <Reveal delay={200} className="lg:col-span-4">
+        <Reveal delay={200} className="col-span-2 lg:col-span-4">
           <h3 className="text-xs font-extrabold text-[#facc15] uppercase tracking-wider mb-4">
             {t(settings?.footerContactTitle, lang, lang === 'km' ? 'ព័ត៌មានទំនាក់ទំនង' : 'Campus Contact')}
           </h3>

@@ -8,10 +8,7 @@ const SERVER_API_BASE = (RAW_API_BASE || `http://127.0.0.1:${process.env.API_POR
 
 export function getApiBase() {
   if (RAW_API_BASE) return RAW_API_BASE;
-  if (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-    return '/api/v1';
-  }
-  return 'http://localhost:5000/api/v1';
+  return '/api/v1';
 }
 
 export function getApiOrigin() {

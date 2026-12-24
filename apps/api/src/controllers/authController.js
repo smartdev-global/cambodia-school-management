@@ -41,18 +41,19 @@ function parseCookieHeader(cookieHeader = '') {
 
 function setAuthCookies(res, tokens) {
   const isProd = env.nodeEnv === 'production';
+  const sessionMaxAgeMs = 30 * 60 * 1000;
   res.cookie('cms_access_token', tokens.accessToken, {
     httpOnly: true,
     sameSite: 'lax',
     secure: isProd,
-    maxAge: 24 * 60 * 60 * 1000,
+    maxAge: sessionMaxAgeMs,
     path: '/',
   });
   res.cookie('cms_refresh_token', tokens.refreshToken, {
     httpOnly: true,
     sameSite: 'lax',
     secure: isProd,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: sessionMaxAgeMs,
     path: '/api/v1/auth',
   });
 }
