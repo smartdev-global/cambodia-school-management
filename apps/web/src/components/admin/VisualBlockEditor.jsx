@@ -784,10 +784,10 @@ export function VisualBlockEditor({
                   <div
                     key={blk.id}
                     draggable
-                    onDragStart={() => setDragIndex(webIdx)}
+                    onDragStart={() => setDragIdx(webIdx)}
                     onDragOver={(e) => {
                       e.preventDefault();
-                      setDropIndex(webIdx);
+                      setDragOverIdx(webIdx);
                     }}
                     onDrop={(e) => {
                       e.preventDefault();
@@ -795,19 +795,19 @@ export function VisualBlockEditor({
                       const toolType = e.dataTransfer.getData('text/block-type');
                       if (toolType) {
                         addBlock(toolType);
-                      } else if (dragIndex !== null && dragIndex !== webIdx) {
-                        reorderBlock(dragIndex, webIdx);
+                      } else if (dragIdx !== null && dragIdx !== webIdx) {
+                        reorderBlock(dragIdx, webIdx);
                       }
-                      setDragIndex(null);
-                      setDropIndex(null);
+                      setDragIdx(null);
+                      setDragOverIdx(null);
                     }}
                     onDragEnd={() => {
-                      setDragIndex(null);
-                      setDropIndex(null);
+                      setDragIdx(null);
+                      setDragOverIdx(null);
                     }}
                     onClick={() => setSelectedId(blk.id)}
                     className={`relative rounded-xl p-2.5 cursor-grab active:cursor-grabbing transition ${
-                      dropIndex === webIdx && dragIndex !== webIdx
+                      dragOverIdx === webIdx && dragIdx !== webIdx
                         ? 'ring-2 ring-dashed ring-[#1d6ef5] bg-blue-50/40'
                         : isWebSelected
                           ? 'ring-2 ring-blue-500 bg-blue-50/20'

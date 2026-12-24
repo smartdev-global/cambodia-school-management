@@ -228,24 +228,24 @@ export function PublicHeader({ settings, menus = [] }) {
         </div>
       )}
       {/* Top Utility Bar */}
-      <div style={{ backgroundColor: 'var(--brand-primary, #0a2558)' }} className="text-slate-200 text-xs border-b border-white/10">
+      <div style={{ backgroundColor: 'var(--brand-primary, #0a2558)' }} className="text-slate-200 text-[11px] sm:text-xs border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             {settings?.phone && (
-              <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-1.5 hover:text-white transition">
-                <Phone className="w-3.5 h-3.5 text-[#facc15]" />
+              <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-1.5 hover:text-white transition whitespace-nowrap">
+                <Phone className="w-3.5 h-3.5 text-[#facc15] shrink-0" />
                 <span>{settings.phone}</span>
               </a>
             )}
             {settings?.email && (
-              <a href={`mailto:${settings.email}`} className="hidden sm:inline-flex items-center gap-1.5 hover:text-white transition">
-                <Mail className="w-3.5 h-3.5 text-[#facc15]" />
-                <span>{settings.email}</span>
+              <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-1.5 hover:text-white transition min-w-0">
+                <Mail className="w-3.5 h-3.5 text-[#facc15] shrink-0" />
+                <span className="truncate max-w-[190px] sm:max-w-none">{settings.email}</span>
               </a>
             )}
             {settings?.workingHours && (
-              <span className="hidden lg:inline-flex items-center gap-1.5 text-slate-300">
-                <Clock className="w-3.5 h-3.5 text-[#facc15]" /> {t(settings.workingHours, lang)}
+              <span className="inline-flex items-center gap-1.5 text-slate-300 whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 text-[#facc15] shrink-0" /> {t(settings.workingHours, lang)}
               </span>
             )}
           </div>

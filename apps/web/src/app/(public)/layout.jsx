@@ -5,6 +5,7 @@ import { AdPopupOverlay } from '@/components/public/AdPopupOverlay';
 import { SmoothScrollProvider, PageLoader } from '@/components/public/Motion';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function PublicLayout({ children }) {
   const [settingsRes, headerRes, footerRes, exploreRes, popupsRes] = await Promise.all([
