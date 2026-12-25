@@ -261,12 +261,24 @@ export async function getPublicPages(req, res, next) {
 
 export async function getPublicPageBySlug(req, res, next) {
   try {
-    const slug = String(req.params.slug).toLowerCase();
+    const slug = decodeURIComponent(String(req.params.slug || '')).toLowerCase().replace(/^\/+|\/+$/g, '');
     const cacheKey = `public:page:${slug}`;
     const cached = getCache(cacheKey);
     if (cached) return sendSuccess(res, cached);
 
-    const page = await WebsitePage.findOne({ slug, ...isPublishedNowFilter() }).lean();
+    const baseCandidates = [slug];
+    if (slug.startsWith('programs-')) {
+      const bare = slug.slice('programs-'.length);
+      baseCandidates.push(`programs/${bare}`, bare);
+    } else if (slug.startsWith('programs/')) {
+      const bare = slug.slice('programs/'.length);
+      baseCandidates.push(`programs-${bare}`, bare);
+    } else {
+      baseCandidates.push(`programs-${slug}`, `programs/${slug}`);
+    }
+    const candidates = Array.from(new Set([...baseCandidates, ...baseCandidates.map((s) => `/${s}`)]));
+
+    const page = await WebsitePage.findOne({ slug: { $in: candidates }, ...isPublishedNowFilter() }).lean();
     if (!page) return sendError(res, 'Page not found', 404);
 
     setCache(cacheKey, page);

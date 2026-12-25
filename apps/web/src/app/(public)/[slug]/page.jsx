@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const res = await fetchPublicApi(`/pages/${slug}`, { tags: ['cms', 'page'] });
+  const res = await fetchPublicApi(`/pages/${encodeURIComponent(slug)}`, { tags: ['cms', 'page'], revalidate: 0 });
   const page = res?.data;
   if (!page) return { title: 'Page Not Found' };
   return {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }) {
 export default async function DynamicCmsPage({ params }) {
   const { slug } = await params;
   const [res, settingsRes] = await Promise.all([
-    fetchPublicApi(`/pages/${slug}`, { tags: ['cms', 'page'], revalidate: 0 }),
+    fetchPublicApi(`/pages/${encodeURIComponent(slug)}`, { tags: ['cms', 'page'], revalidate: 0 }),
     fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
   ]);
   if (!res?.data) notFound();

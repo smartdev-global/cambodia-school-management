@@ -8,10 +8,14 @@ import {
   me,
   updateProfile,
   changePassword,
+  forgotPassword,
+  resetPassword,
   loginSchema,
   refreshSchema,
   updateProfileSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../../controllers/authController.js';
 import { authenticate } from '../../middlewares/auth.js';
 import { validateBody } from '../../middlewares/validate.js';
@@ -21,6 +25,8 @@ const router = Router();
 
 router.post('/login', authLimiter, validateBody(loginSchema), login);
 router.post('/refresh', authLimiter, validateBody(refreshSchema), refresh);
+router.post('/forgot-password', authLimiter, validateBody(forgotPasswordSchema), forgotPassword);
+router.post('/reset-password', authLimiter, validateBody(resetPasswordSchema), resetPassword);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, me);
 router.put('/profile', authenticate, validateBody(updateProfileSchema), updateProfile);

@@ -191,6 +191,9 @@ export const pageCrud = createCrudHandlers({
     return payload;
   },
   beforeUpdate: async (payload) => {
+    if (typeof payload.slug === 'string') {
+      payload.slug = payload.slug.trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+    }
     if (payload.content) payload.content = sanitizeBilingualHtml(payload.content);
     if (payload.status === 'published' && !payload.publishedAt) payload.publishedAt = new Date();
     return payload;
