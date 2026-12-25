@@ -6,14 +6,16 @@ import { NewsDetailView } from '@/components/public/PublicViews';
 export const dynamic = 'force-dynamic';
 
 async function resolveProgramData(slug) {
-  const [pageRes, contentRes, prefixedContentRes, settingsRes] = await Promise.all([
-    fetchPublicApi(`/pages/programs-${slug}`, { tags: ['cms', 'page'], revalidate: 0 }),
-    fetchPublicApi(`/contents/${slug}`, { tags: ['cms', 'content'], revalidate: 0 }),
-    fetchPublicApi(`/contents/programs-${slug}`, { tags: ['cms', 'content'], revalidate: 0 }),
+  const cleanSlug = decodeURIComponent(String(slug || '')).toLowerCase().replace(/^\/+|\/+$/g, '');
+  const [pageRes, barePageRes, contentRes, prefixedContentRes, settingsRes] = await Promise.all([
+    fetchPublicApi(`/pages/programs-${encodeURIComponent(cleanSlug)}`, { tags: ['cms', 'page'], revalidate: 0 }),
+    fetchPublicApi(`/pages/${encodeURIComponent(cleanSlug)}`, { tags: ['cms', 'page'], revalidate: 0 }),
+    fetchPublicApi(`/contents/${encodeURIComponent(cleanSlug)}`, { tags: ['cms', 'content'], revalidate: 0 }),
+    fetchPublicApi(`/contents/programs-${encodeURIComponent(cleanSlug)}`, { tags: ['cms', 'content'], revalidate: 0 }),
     fetchPublicApi('/settings', { tags: ['cms', 'settings'], revalidate: 0 }),
   ]);
 
-  const page = pageRes?.data || null;
+  const page = pageRes?.data || barePageRes?.data || null;
   const content = contentRes?.data || prefixedContentRes?.data || null;
 
   if (!page && !content) return { mode: null, data: null, settings: null };
